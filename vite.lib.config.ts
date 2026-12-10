@@ -27,6 +27,10 @@ export default defineConfig({
     },
     rollupOptions: {
       external: ['react', 'react-dom', 'react/jsx-runtime'],
+      output: {
+        // 组件用到 hooks 和 portal，Next.js App Router 里必须显式声明客户端组件
+        banner: "'use client';",
+      },
     },
   },
 })

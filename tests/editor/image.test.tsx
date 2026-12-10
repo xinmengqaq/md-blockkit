@@ -107,11 +107,14 @@ describe('DocumentEditor', () => {
     upload.focus()
     fireEvent.click(upload)
 
-    fireEvent.change(container.querySelector('input[type="file"]')!, {
-      target: {
-        files: [new File(['gif'], 'cursor.gif', { type: 'image/gif' })],
+    fireEvent.change(
+      container.querySelector('input[type="file"][accept*="image"]')!,
+      {
+        target: {
+          files: [new File(['gif'], 'cursor.gif', { type: 'image/gif' })],
+        },
       },
-    })
+    )
     fireEvent.click(screen.getByRole('button', { name: '确认 GIF' }))
 
     expect(onChange).toHaveBeenLastCalledWith(

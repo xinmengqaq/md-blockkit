@@ -36,13 +36,15 @@
 
 ## 快速开始
 
-包尚未发布到 npm，可从本地目录安装：
+包已发布到 npm，直接安装：
 
 ```bash
-npm install file:../md-blockkit
+npm install md-blockkit
 ```
 
 需要 `react` 与 `react-dom` `>= 18`。
+
+如果你在 Next.js App Router 中使用，编辑器已带 `"use client"` 声明，导入即可。
 
 ```tsx
 import { useState } from 'react'
