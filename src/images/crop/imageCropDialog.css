@@ -11,7 +11,7 @@
 }
 
 .image-crop-modal .ui-modal__header {
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--mbk-color-border);
 }
 
 .image-crop-modal .ui-modal__content {
@@ -20,11 +20,11 @@
 }
 
 .image-crop-modal .ui-modal__footer {
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--mbk-color-border);
 }
 
 .image-crop-dialog {
-  color: var(--color-text);
+  color: var(--mbk-color-text);
 }
 
 .image-crop-dialog__close-copy {
@@ -45,7 +45,7 @@
 }
 
 .image-crop-dialog__sidebar {
-  border-left: 1px solid var(--color-border);
+  border-left: 1px solid var(--mbk-color-border);
   display: grid;
   gap: 22px;
   grid-template-rows: auto 1fr;
@@ -67,7 +67,7 @@
 .image-crop-dialog__control > span,
 .image-crop-dialog__preview-title {
   align-items: center;
-  color: var(--color-text);
+  color: var(--mbk-color-text);
   display: flex;
   font-size: 13px;
   font-weight: 590;
@@ -82,19 +82,19 @@
 }
 
 .image-crop-dialog__control > span > output {
-  color: var(--color-text-muted);
+  color: var(--mbk-color-text-muted);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
 
 .image-crop-dialog__control input {
-  accent-color: var(--color-accent);
+  accent-color: var(--mbk-color-accent);
   cursor: pointer;
   width: 100%;
 }
 
 .image-crop-dialog__control input:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--mbk-color-accent);
   outline-offset: 3px;
 }
 
@@ -109,8 +109,8 @@
 }
 
 .image-crop-dialog__preview {
-  background: var(--color-surface-muted);
-  border: 1px solid var(--color-border);
+  background: var(--mbk-color-surface-muted);
+  border: 1px solid var(--mbk-color-border);
   min-width: 0;
   overflow: hidden;
   position: relative;
@@ -129,7 +129,7 @@
 }
 
 .image-crop-dialog__error {
-  color: var(--color-danger);
+  color: var(--mbk-color-danger);
   font-size: 13px;
   line-height: 1.5;
   margin: 0;
@@ -143,7 +143,7 @@
 
 .image-crop-dialog__gif-preview {
   align-items: center;
-  background: var(--color-surface-muted);
+  background: var(--mbk-color-surface-muted);
   display: grid;
   justify-items: center;
   min-height: 440px;
@@ -159,7 +159,7 @@
 
 .image-crop-dialog__file-info {
   align-content: start;
-  border-left: 1px solid var(--color-border);
+  border-left: 1px solid var(--mbk-color-border);
   display: grid;
   gap: 0;
   margin: 0;
@@ -167,7 +167,7 @@
 }
 
 .image-crop-dialog__file-info > div {
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--mbk-color-border);
   display: grid;
   gap: 5px;
   padding: 13px 0;
@@ -178,12 +178,12 @@
 }
 
 .image-crop-dialog__file-info dt {
-  color: var(--color-text-muted);
+  color: var(--mbk-color-text-muted);
   font-size: 13px;
 }
 
 .image-crop-dialog__file-info dd {
-  color: var(--color-text);
+  color: var(--mbk-color-text);
   font-size: 14px;
   margin: 0;
   overflow-wrap: anywhere;
@@ -230,7 +230,7 @@
   .image-crop-dialog__sidebar,
   .image-crop-dialog__file-info {
     border-left: 0;
-    border-top: 1px solid var(--color-border);
+    border-top: 1px solid var(--mbk-color-border);
   }
 
   .image-crop-dialog__sidebar {

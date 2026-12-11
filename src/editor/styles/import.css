@@ -13,9 +13,9 @@
 }
 
 .block-editor__markdown-import-feedback--success {
-  color: var(--color-success);
+  color: var(--mbk-color-success);
 }
 
 .block-editor__markdown-import-feedback--error {
-  color: var(--color-danger);
+  color: var(--mbk-color-danger);
 }

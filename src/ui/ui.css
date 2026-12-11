@@ -2,8 +2,8 @@
   align-items: center;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  color: var(--color-text);
+  border-radius: var(--mbk-radius-md);
+  color: var(--mbk-color-text);
   cursor: pointer;
   display: inline-flex;
   font: inherit;
@@ -25,7 +25,7 @@
 }
 
 .ui-button:focus-visible {
-  box-shadow: 0 0 0 3px var(--color-focus-ring);
+  box-shadow: 0 0 0 3px var(--mbk-color-focus-ring);
   outline: none;
 }
 
@@ -46,38 +46,38 @@
 }
 
 .ui-button--primary {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
+  background: var(--mbk-color-primary);
+  border-color: var(--mbk-color-primary);
   color: #ffffff;
 }
 
 .ui-button--primary:hover:not(:disabled) {
-  background: var(--color-primary-hover);
-  border-color: var(--color-primary-hover);
+  background: var(--mbk-color-primary-hover);
+  border-color: var(--mbk-color-primary-hover);
 }
 
 .ui-button--secondary {
-  background: var(--color-surface);
-  border-color: var(--color-border-strong);
+  background: var(--mbk-color-surface);
+  border-color: var(--mbk-color-border-strong);
 }
 
 .ui-button--secondary:hover:not(:disabled) {
-  background: var(--color-surface-subtle);
-  border-color: var(--color-text-muted);
+  background: var(--mbk-color-surface-subtle);
+  border-color: var(--mbk-color-text-muted);
 }
 
 .ui-button--ghost {
-  color: var(--color-text-muted);
+  color: var(--mbk-color-text-muted);
 }
 
 .ui-button--ghost:hover:not(:disabled) {
-  background: var(--color-surface-subtle);
-  color: var(--color-text);
+  background: var(--mbk-color-surface-subtle);
+  color: var(--mbk-color-text);
 }
 
 .ui-button--danger {
-  background: var(--color-danger);
-  border-color: var(--color-danger);
+  background: var(--mbk-color-danger);
+  border-color: var(--mbk-color-danger);
   color: #ffffff;
 }
 
@@ -87,13 +87,13 @@
 }
 
 .ui-button--link {
-  color: var(--color-accent);
+  color: var(--mbk-color-accent);
   min-height: auto;
   padding: 2px 0;
 }
 
 .ui-button--link:hover:not(:disabled) {
-  color: var(--color-accent-hover);
+  color: var(--mbk-color-accent-hover);
 }
 
 .ui-button__icon {
@@ -213,10 +213,10 @@
 }
 
 .ui-modal__panel {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
+  background: var(--mbk-color-surface);
+  border: 1px solid var(--mbk-color-border-strong);
+  border-radius: var(--mbk-radius-lg);
+  box-shadow: var(--mbk-shadow-lg);
   display: grid;
   gap: 20px;
   max-width: min(420px, calc(100vw - 40px));
@@ -251,7 +251,7 @@
 }
 
 .ui-modal__content {
-  color: var(--color-text-muted);
+  color: var(--mbk-color-text-muted);
   line-height: 1.7;
 }
 

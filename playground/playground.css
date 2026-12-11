@@ -9,8 +9,8 @@ body,
 }
 
 body {
-  background: var(--color-bg, #f5f5f2);
-  color: var(--color-text, #2b2a28);
+  background: var(--mbk-color-bg, #f5f5f2);
+  color: var(--mbk-color-text, #2b2a28);
   font-family:
     'Segoe UI',
     system-ui,
@@ -32,6 +32,6 @@ body {
 }
 
 .playground__header p {
-  color: var(--color-text-muted, #706d68);
+  color: var(--mbk-color-text-muted, #706d68);
   margin: 0;
 }

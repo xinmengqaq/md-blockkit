@@ -1,6 +1,6 @@
 .block-editor__shortcut-drawer {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
+  background: var(--mbk-color-surface);
+  border: 1px solid var(--mbk-color-border-strong);
   border-radius: 6px;
   max-height: min(680px, calc(100vh - 48px));
   overflow: auto;
@@ -14,8 +14,8 @@
 
 .block-editor__shortcut-drawer header {
   align-items: center;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
+  background: var(--mbk-color-surface);
+  border-bottom: 1px solid var(--mbk-color-border);
   display: flex;
   justify-content: space-between;
   padding: 14px 0 12px;
@@ -36,14 +36,14 @@
 }
 
 .block-editor__shortcut-drawer h3 {
-  color: var(--color-text-muted);
+  color: var(--mbk-color-text-muted);
   font-size: 13px;
   font-weight: 650;
   padding: 16px 0 7px;
 }
 
 .block-editor__shortcut-groups section + section {
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--mbk-color-border);
 }
 
 .block-editor__shortcut-drawer dl,
@@ -65,14 +65,14 @@
 }
 
 .block-editor__shortcut-drawer dt {
-  color: var(--color-text);
+  color: var(--mbk-color-text);
 }
 
 .block-editor__shortcut-drawer kbd {
-  background: var(--color-surface-muted);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-text-muted);
+  background: var(--mbk-color-surface-muted);
+  border: 1px solid var(--mbk-color-border);
+  border-radius: var(--mbk-radius-md);
+  color: var(--mbk-color-text-muted);
   font:
     12px/1.5 Consolas,
     'Courier New',

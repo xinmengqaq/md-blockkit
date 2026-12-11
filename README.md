@@ -38,12 +38,12 @@
 ## 快速开始
 
 ```bash
-npm install md-blockkit
+npm install md-blockkit gsap
 ```
 
-需要 `react` 与 `react-dom` `>= 18`。
+需要 `react` 与 `react-dom` `>= 18`，以及 `gsap` `>= 3.12`。
 
-包为纯 ESM，只外置 `react` / `react-dom`，其余依赖已打进产物，不需要额外安装。
+包为纯 ESM。`react` / `react-dom` / `gsap` 由宿主提供，其余依赖已打进产物。`gsap` 必须外置安装：它自带全局 ticker 和插件注册表，内联会让页面出现两套动画时钟。
 
 如果你在 Next.js App Router 中使用，编辑器已带 `"use client"` 声明，导入即可。
 
@@ -166,22 +166,40 @@ releaseAllImageDrafts(drafts: ImageDraft[]): void
 
 ## 主题
 
-引入 `md-blockkit/style.css` 后覆盖 CSS 变量：
+引入 `md-blockkit/style.css` 后覆盖 CSS 变量。变量统一带 `--mbk-` 前缀，不会和宿主自己的 `--color-*` 撞名：
 
 ```css
 :root {
-  --color-primary: #292826;
-  --color-accent: #a7543a;
-  --color-text: #2b2a28;
-  --color-text-muted: #706d68;
-  --color-surface: #ffffff;
-  --color-border: #dfded9;
-  --color-danger: #b63b3b;
-  --radius-md: 4px;
+  --mbk-color-primary: #292826;
+  --mbk-color-accent: #a7543a;
+  --mbk-color-text: #2b2a28;
+  --mbk-color-text-muted: #706d68;
+  --mbk-color-surface: #ffffff;
+  --mbk-color-border: #dfded9;
+  --mbk-color-danger: #b63b3b;
+  --mbk-radius-md: 4px;
 }
 ```
 
 完整变量见 [`src/styles/variables.css`](./src/styles/variables.css)。
+
+## 动效与滚动联动
+
+编辑器内部动画用的 `gsap` 实例会一并导出，宿主直接用它做滚动联动，不必另装一份：
+
+```tsx
+import { gsap } from 'md-blockkit'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+
+gsap.registerPlugin(ScrollTrigger)
+
+gsap.to('.hero', {
+  scrollTrigger: { trigger: '.hero', scrub: true },
+  opacity: 0.2,
+})
+```
+
+调 `gsap.ticker.fps()`、`gsap.globalTimeline.timeScale()` 等全局设置时，改的也是编辑器实际在跑的那份时钟。
 
 ## 快捷键
 
@@ -244,13 +262,13 @@ npm run build      # 产出 dist/
 | [react-easy-crop](https://github.com/ValentinH/react-easy-crop)                                                                                                                                                                                                                          | 图片裁剪                       |
 | [@floating-ui/react-dom](https://github.com/floating-ui/floating-ui)                                                                                                                                                                                                                     | 工具条定位                     |
 | [lucide-react](https://lucide.dev/)                                                                                                                                                                                                                                                      | 图标                           |
-| [Prism](https://github.com/PrismJS/prism)                                                                                                                                                                                                                                                | 代码块高亮                     |
+| [refractor](https://github.com/wooorm/refractor) / [hast-util-to-html](https://github.com/syntax-tree/hast-util-to-html)                                                                                                                                                                 | 代码块高亮，无全局状态         |
 | [react-simple-code-editor](https://github.com/react-simple-code-editor/react-simple-code-editor)                                                                                                                                                                                         | 代码块编辑                     |
-| [GSAP](https://github.com/greensock/GSAP) / [@gsap/react](https://github.com/greensock/react)                                                                                                                                                                                            | 弹层与提示动画                 |
+| [GSAP](https://github.com/greensock/GSAP) / [@gsap/react](https://github.com/greensock/react)                                                                                                                                                                                            | 弹层与提示动画，由宿主安装     |
 
 开发构建另用 Vite、TypeScript、Vitest、ESLint、Prettier。
 
-除 React 外，上表依赖都会打进 `dist/index.js`，使用者无需单独安装。产物约 671 KB（gzip 184 KB），样式约 29 KB（gzip 5.6 KB）。
+除 React 与 GSAP 外，上表依赖都会打进 `dist/index.js`。产物约 636 KB（gzip 175 KB），样式约 30 KB（gzip 5.7 KB）。
 
 ## 许可证
 

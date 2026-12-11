@@ -5,7 +5,7 @@
 }
 
 .block-editor__editable:empty::before {
-  color: var(--color-text-subtle);
+  color: var(--mbk-color-text-subtle);
   content: attr(data-placeholder);
   pointer-events: none;
 }
@@ -42,8 +42,8 @@
 }
 
 .block-editor__quote {
-  border-left: 3px solid var(--color-border-strong);
-  color: var(--color-text-muted);
+  border-left: 3px solid var(--mbk-color-border-strong);
+  color: var(--mbk-color-text-muted);
   line-height: 1.75;
   margin: 6px 0;
   padding: 4px 0 4px 18px;
@@ -73,7 +73,7 @@
 }
 
 .block-editor__list--task-list input {
-  accent-color: var(--color-accent);
+  accent-color: var(--mbk-color-accent);
   margin-top: 7px;
 }
 
@@ -85,7 +85,7 @@
 .block-editor__code {
   background: #292826;
   border: 1px solid #292826;
-  border-radius: var(--radius-md);
+  border-radius: var(--mbk-radius-md);
   display: grid;
   margin: 8px 0;
   max-width: 100%;
@@ -133,7 +133,7 @@
 }
 
 .block-editor__code-expand:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--color-focus-ring);
+  box-shadow: inset 0 0 0 2px var(--mbk-color-focus-ring);
   outline: none;
 }
 
@@ -173,6 +173,6 @@
 
 .block-editor__divider {
   border: 0;
-  border-top: 1px solid var(--color-border-strong);
+  border-top: 1px solid var(--mbk-color-border-strong);
   margin: 18px 0;
 }
