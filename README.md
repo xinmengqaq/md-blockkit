@@ -4,6 +4,7 @@
 
 块状文档编辑器。标题、列表、图片、表格按块来写。
 
+[![npm version](https://img.shields.io/npm/v/md-blockkit.svg)](https://www.npmjs.com/package/md-blockkit)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![React](https://img.shields.io/badge/react-%3E%3D18-61DAFB?logo=react&logoColor=222)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/typescript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -36,13 +37,13 @@
 
 ## 快速开始
 
-包已发布到 npm，直接安装：
-
 ```bash
 npm install md-blockkit
 ```
 
 需要 `react` 与 `react-dom` `>= 18`。
+
+包为纯 ESM，只外置 `react` / `react-dom`，其余依赖已打进产物，不需要额外安装。
 
 如果你在 Next.js App Router 中使用，编辑器已带 `"use client"` 声明，导入即可。
 
@@ -208,8 +209,12 @@ npm run dev        # playground
 npm run test:run
 npm run typecheck
 npm run lint
-npm run build
+npm run build      # 产出 dist/
 ```
+
+`npm run build` 会先做类型检查，再走 `vite.lib.config.ts` 打库。产物首行带 `"use client"`，供 App Router 使用。
+
+发布由 `prepublishOnly` 兜底：先跑全部测试，再构建，失败就不发。
 
 ### 目录约定
 
@@ -244,6 +249,8 @@ npm run build
 | [GSAP](https://github.com/greensock/GSAP) / [@gsap/react](https://github.com/greensock/react)                                                                                                                                                                                            | 弹层与提示动画                 |
 
 开发构建另用 Vite、TypeScript、Vitest、ESLint、Prettier。
+
+除 React 外，上表依赖都会打进 `dist/index.js`，使用者无需单独安装。产物约 671 KB（gzip 184 KB），样式约 29 KB（gzip 5.6 KB）。
 
 ## 许可证
 
