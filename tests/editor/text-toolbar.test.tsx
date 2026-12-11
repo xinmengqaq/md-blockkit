@@ -216,4 +216,51 @@ describe('DocumentEditor', () => {
       screen.queryByRole('toolbar', { name: '文字工具' }),
     ).not.toBeInTheDocument()
   })
+
+  it('宿主自定义色板应替换工具栏选项且颜色能写入', () => {
+    const onChange = vi.fn()
+    render(
+      <DocumentEditor
+        colorSwatches={{
+          text: ['#a7543a', 'rgb(1, 2, 3)'],
+          background: ['#fdf6e3'],
+        }}
+        onChange={onChange}
+        value="正文"
+      />,
+    )
+    selectText(screen.getByText('正文'))
+
+    fireEvent.mouseDown(screen.getByRole('button', { name: '文字颜色' }))
+    fireEvent.click(screen.getByRole('button', { name: '文字颜色' }))
+    expect(
+      screen.queryByRole('button', { name: '文字颜色 #dc2626' }),
+    ).not.toBeInTheDocument()
+    const custom = screen.getByRole('button', { name: '文字颜色 #a7543a' })
+    fireEvent.mouseDown(custom)
+    fireEvent.click(custom)
+
+    expect(onChange).toHaveBeenLastCalledWith(
+      '<span style="color:#a7543a">正文</span>',
+    )
+  })
+
+  it('自定义色板中的危险色值应被丢弃', () => {
+    render(
+      <DocumentEditor
+        colorSwatches={{ text: ['red;background:url(x)', '#16a34a'] }}
+        onChange={vi.fn()}
+        value="正文"
+      />,
+    )
+    selectText(screen.getByText('正文'))
+
+    fireEvent.mouseDown(screen.getByRole('button', { name: '文字颜色' }))
+    fireEvent.click(screen.getByRole('button', { name: '文字颜色' }))
+
+    expect(
+      screen.getByRole('button', { name: '文字颜色 #16a34a' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /url/ })).not.toBeInTheDocument()
+  })
 })

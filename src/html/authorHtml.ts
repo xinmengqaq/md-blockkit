@@ -41,10 +41,13 @@ export const allowedHtmlTags = [
   'col',
 ] as const
 
-const textColors = new Set<string>(allowedTextColors)
-const backgroundColors = new Set<string>(allowedBackgroundColors)
 const safeAlignments = new Set(['left', 'center', 'right'])
 const safeWidth = /^(?:[1-9]\d{0,3}px|(?:100|[1-9]?\d)%)$/
+const safeColor =
+  /^(?:#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(?:rgb|hsl)a?\([0-9a-z.,%/\s-]*\))$/
+
+// 按语法而非固定色板校验：宿主自定义色板只决定工具栏选项，净化器不能把它剥掉
+export const isSafeColor = (value: string) => safeColor.test(value)
 
 const sanitizeStyle = (style: string) =>
   style
@@ -56,9 +59,8 @@ const sanitizeStyle = (style: string) =>
       const property = name.toLowerCase()
       const normalized = value?.toLowerCase()
       if (!normalized) return false
-      if (property === 'color') return textColors.has(normalized)
-      if (property === 'background-color') {
-        return backgroundColors.has(normalized)
+      if (property === 'color' || property === 'background-color') {
+        return isSafeColor(normalized)
       }
       if (property === 'text-align') return safeAlignments.has(normalized)
       return property === 'width' && safeWidth.test(normalized)

@@ -1,5 +1,6 @@
 import { BlockEditorSurface } from './surface/BlockEditorSurface'
 import { EditorImageDialogs } from './surface/EditorImageDialogs'
+import { ColorSwatchesContext, resolveColorSwatches } from './colorSwatches'
 import { useBlockEditorInteractions } from './input/useBlockEditorInteractions'
 import { useEditorImageUpload } from './session/useEditorImageUpload'
 import { useBlockEditorModel } from './session/useBlockEditorModel'
@@ -13,6 +14,7 @@ export const DocumentEditor = ({
   disabled = false,
   placeholder = '输入正文',
   className,
+  colorSwatches,
   onSaveShortcut,
   imageDrafts = new Map(),
   onImageDraftCreate,
@@ -33,7 +35,7 @@ export const DocumentEditor = ({
   )
 
   return (
-    <>
+    <ColorSwatchesContext.Provider value={resolveColorSwatches(colorSwatches)}>
       <BlockEditorSurface
         className={className}
         disabled={disabled}
@@ -44,6 +46,6 @@ export const DocumentEditor = ({
         readOnly={readOnly}
       />
       <EditorImageDialogs disabled={disabled} imageUpload={imageUpload} />
-    </>
+    </ColorSwatchesContext.Provider>
   )
 }

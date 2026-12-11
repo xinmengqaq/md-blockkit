@@ -1,4 +1,5 @@
 import type { ImageDraft } from '@/images/types'
+import type { ColorSwatches } from './colorSwatches'
 
 export type DocumentEditorProps = {
   value: string
@@ -7,6 +8,7 @@ export type DocumentEditorProps = {
   disabled?: boolean
   placeholder?: string
   className?: string
+  colorSwatches?: ColorSwatches
   onSaveShortcut?: () => void
   imageDrafts?: ReadonlyMap<string, ImageDraft>
   onImageDraftCreate?: (draft: ImageDraft) => void

@@ -140,12 +140,28 @@ export function App() {
 | `disabled`            | `boolean`                         | `false`      | 禁用编辑和图片操作                |
 | `placeholder`         | `string`                          | `'输入正文'` | 空文档时的提示                    |
 | `className`           | `string`                          |              | 根节点 class                      |
+| `colorSwatches`       | `{ text?: string[], background?: string[] }` | 见下 | 文字工具里的色板             |
 | `onSaveShortcut`      | `() => void`                      |              | 按下`Ctrl+S` / `Cmd+S`            |
 | `imageDrafts`         | `ReadonlyMap<string, ImageDraft>` | `new Map()`  | 本地图片表，用`previewUrl` 当 key |
 | `onImageDraftCreate`  | `(draft: ImageDraft) => void`     |              | 裁完图或确认 GIF 之后             |
 | `onImageDraftRelease` | `(previewUrl: string) => void`    |              | 图片被替换或删除时                |
 
 `onSaveShortcut` 只表示按下了保存快捷键，不会上传图片，也不会替页面写文件。
+
+`colorSwatches` 决定文字工具里显示哪些颜色，不传时用内置色板（文字 10 色、背景 10 色）。色值须为 `#rgb` / `#rrggbb` / `#rrggbbaa` / `rgb()` / `hsl()` 之一，非法值会被丢弃：
+
+```tsx
+<DocumentEditor
+  value={doc}
+  onChange={setDoc}
+  colorSwatches={{
+    text: ['#a7543a', '#2b2a28', '#2563eb'],
+    background: ['#fdf6e3', '#dfded9'],
+  }}
+/>
+```
+
+净化器按颜色语法校验，不看色板，所以宿主此前存下的其他合法颜色不会被剥掉。`colorSwatches` 只影响工具栏选项。
 
 ### Helpers
 

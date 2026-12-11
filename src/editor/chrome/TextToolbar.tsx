@@ -17,9 +17,9 @@ import {
   Underline,
   Unlink,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 
-import { allowedBackgroundColors, allowedTextColors } from '@/html/authorHtml'
+import { ColorSwatchesContext } from '../colorSwatches'
 import type { EditorSelection } from '../input/dom'
 import { createRangeReference } from '../input/dom'
 
@@ -81,8 +81,8 @@ export const TextToolbar = ({
     return () => document.removeEventListener('keydown', closeOnEscape)
   }, [onClose])
 
-  const colors =
-    colorMenu === 'color' ? allowedTextColors : allowedBackgroundColors
+  const swatches = useContext(ColorSwatchesContext)
+  const colors = colorMenu === 'color' ? swatches.text : swatches.background
   const colorLabel = colorMenu === 'color' ? '文字颜色' : '背景高亮'
 
   return (

@@ -59,6 +59,16 @@ describe('Markdown HTML 清理', () => {
     expect(clean).toContain('style="text-align:right"')
   })
 
+  it('白名单外的合法颜色字面量应保留，注入向量应剥除', () => {
+    const clean = sanitizeEditorHtml(
+      '<span style="color:#a7543a;background-color:rgb(253, 246, 227)">自定义</span><span style="color:red;background-image:url(x)">危险</span>',
+    )
+
+    expect(clean).toContain('color:#a7543a')
+    expect(clean).toContain('background-color:rgb(253, 246, 227)')
+    expect(clean).not.toMatch(/url\(|red/)
+  })
+
   it('危险标签属性样式和链接经过净化后应全部失效', () => {
     // Given 作者内容混入危险标签、事件属性、未知样式、背景图片和危险 URL
     const html =
