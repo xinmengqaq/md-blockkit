@@ -6,4 +6,4 @@ coverage
 .vite
 
 # 内部工作规范，不打包不进版本库
-EXTENSION-CONTRACT.md
+AGENTS.md
