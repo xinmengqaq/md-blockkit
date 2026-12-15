@@ -1,5 +1,6 @@
 import { sanitizeAuthorHtml } from '@/html/authorHtml'
 import { inlineHtmlToMarkdown } from '@/html/inlineMarkdown'
+import { assertNever } from '@/model/assertNever'
 import { getTableDimensions } from '@/model/commands'
 import type { EditorBlock, TableBlock, TextAlign } from '@/model/types'
 import { serializeAlignedImageHtml } from './imageHtml'
@@ -73,7 +74,7 @@ const serializeHtmlTable = (table: TableBlock) => {
   )
 }
 
-const serializeBlock = (block: EditorBlock) => {
+const serializeBlock = (block: EditorBlock): string => {
   switch (block.type) {
     case 'paragraph':
       return htmlToMarkdown(block.html)
@@ -117,6 +118,8 @@ const serializeBlock = (block: EditorBlock) => {
         : serializeHtmlTable(block)
     case 'divider':
       return '---'
+    default:
+      return assertNever(block)
   }
 }
 

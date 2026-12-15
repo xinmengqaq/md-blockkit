@@ -10,6 +10,14 @@ export type BlockType =
   | 'table'
   | 'divider'
 
+export type HeadingLevel = 1 | 2 | 3 | 4
+
+// 插入与转换共用的目标类型；菜单只负责图标和文案
+export type BlockTypeChoice = {
+  type: BlockType
+  level?: HeadingLevel
+}
+
 export type TextAlign = 'left' | 'center' | 'right'
 
 export type EditorBlockBase = {
@@ -24,7 +32,7 @@ export type TextBlock = EditorBlockBase & {
 
 export type HeadingBlock = EditorBlockBase & {
   type: 'heading'
-  level: 1 | 2 | 3 | 4
+  level: HeadingLevel
   html: string
 }
 

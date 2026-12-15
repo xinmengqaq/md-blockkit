@@ -2,10 +2,10 @@ import { ImageUp, Keyboard } from 'lucide-react'
 
 import { parseMarkdownToBlocks } from '@/markdown/parseMarkdown'
 import { serializeBlocksToMarkdown } from '@/markdown/serializeMarkdown'
-import { MarkdownImportControl } from '../chrome/MarkdownImportControl'
-import type { BlockEditorInteractions } from '../input/useBlockEditorInteractions'
-import type { BlockEditorModel } from '../session/useBlockEditorModel'
-import type { EditorImageUpload } from '../session/useEditorImageUpload'
+import { MarkdownImportControl } from './MarkdownImportControl'
+import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
+import type { BlockEditorModel } from '../useBlockEditorModel'
+import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
 
 type EditorUtilityBarProps = {
   disabled: boolean

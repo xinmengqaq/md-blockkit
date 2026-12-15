@@ -1,7 +1,7 @@
 import { type MutableRefObject, useCallback, useEffect } from 'react'
 
-import type { BlockEditorModel } from '../session/useBlockEditorModel'
-import type { EditorSelection } from './selectionRange'
+import type { BlockEditorModel } from '../useBlockEditorModel'
+import type { EditorSelection } from '../selection/selectionRange'
 
 const floatingUiInteractiveSelector = [
   '.block-editor__text-toolbar',

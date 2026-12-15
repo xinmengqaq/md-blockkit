@@ -1,6 +1,6 @@
 import type { ClipboardEvent } from 'react'
 
-import type { BlockEditorModel } from '../session/useBlockEditorModel'
+import type { BlockEditorModel } from '../useBlockEditorModel'
 import { getClipboardBlocks } from './clipboard'
 
 export const createPasteBlocksHandler = (

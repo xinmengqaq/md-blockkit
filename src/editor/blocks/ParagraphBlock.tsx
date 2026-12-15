@@ -1,7 +1,7 @@
 import { memo, useRef, type KeyboardEvent } from 'react'
 
 import type { TextBlock } from '@/model/types'
-import { preserveEditorCaretAfterUpdate } from '../input/dom'
+import { preserveEditorCaretAfterUpdate } from '@/editor/selection/caret'
 
 type ParagraphBlockProps = {
   block: TextBlock

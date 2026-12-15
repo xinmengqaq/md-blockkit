@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { ImageCropDialog } from '@/images/crop'
 import { Button, Modal, Toast } from '@/ui'
 
-import type { EditorImageUpload } from '../session/useEditorImageUpload'
+import type { EditorImageUpload } from './useEditorImageUpload'
 
 type EditorImageDialogsProps = {
   disabled: boolean

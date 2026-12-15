@@ -1,4 +1,5 @@
 import { getPlainTextFromHtml } from '@/html/plainText'
+import { assertNever } from '@/model/assertNever'
 import { createBlockId } from '@/model/ids'
 import {
   createDefaultTableBlock,
@@ -60,28 +61,26 @@ export const duplicateBlock = (blocks: EditorBlock[], blockId: string) => {
     : blocks
 }
 
-const blockText = (block: EditorBlock) => {
-  if (
-    block.type === 'paragraph' ||
-    block.type === 'quote' ||
-    block.type === 'heading'
-  ) {
-    return block.html
+const blockText = (block: EditorBlock): string => {
+  switch (block.type) {
+    case 'paragraph':
+    case 'quote':
+    case 'heading':
+      return block.html
+    case 'code':
+      return block.code
+    case 'unordered-list':
+    case 'ordered-list':
+    case 'task-list':
+      return block.items.map((item) => item.html).join('<br>')
+    case 'image':
+      return block.alt ?? block.url
+    case 'table':
+    case 'divider':
+      return ''
+    default:
+      return assertNever(block)
   }
-  if (block.type === 'code') {
-    return block.code
-  }
-  if (
-    block.type === 'unordered-list' ||
-    block.type === 'ordered-list' ||
-    block.type === 'task-list'
-  ) {
-    return block.items.map((item) => item.html).join('<br>')
-  }
-  if (block.type === 'image') {
-    return block.alt ?? block.url
-  }
-  return ''
 }
 
 export const createBlockByType = (type: BlockType): EditorBlock => {

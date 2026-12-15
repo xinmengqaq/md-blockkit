@@ -1,7 +1,7 @@
 import { memo, useRef, type KeyboardEvent } from 'react'
 
 import type { HeadingBlock as HeadingBlockType } from '@/model/types'
-import { preserveEditorCaretAfterUpdate } from '../input/dom'
+import { preserveEditorCaretAfterUpdate } from '@/editor/selection/caret'
 
 type HeadingBlockProps = {
   block: HeadingBlockType

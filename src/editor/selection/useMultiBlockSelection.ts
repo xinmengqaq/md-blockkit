@@ -6,12 +6,15 @@ import {
   removeSelectedBlocks,
   type BulkInlineFormat,
 } from '@/model/commands'
-import type { DocumentSession } from './useDocumentSession'
+import type { DocumentSession } from '../document/useDocumentSession'
 
-export const useMultiBlockSelection = (session: DocumentSession) => {
+export const useMultiBlockSelection = (
+  session: DocumentSession,
+  focusBlock: (blockId: string) => void,
+) => {
   const [selectedBlockIds, setSelectedBlockIds] = useState<string[]>([])
   const selectionAnchorRef = useRef<string | null>(null)
-  const { blocksRef, commit, emit, focusBlock } = session
+  const { blocksRef, commit, emit } = session
 
   const selectBlock = useCallback(
     (blockId: string, mode: 'toggle' | 'range') => {

@@ -3,7 +3,7 @@ import { type ChangeEvent, useRef, useState } from 'react'
 import type { ImageDraft } from '@/images/types'
 
 import type { ImageBlock } from '@/model/types'
-import type { BlockEditorModel } from './useBlockEditorModel'
+import type { BlockEditorModel } from '../useBlockEditorModel'
 
 const CONTENT_FILE_ACCEPT =
   '.jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif'

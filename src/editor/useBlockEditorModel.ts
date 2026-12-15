@@ -1,13 +1,14 @@
 import { useCallback } from 'react'
 
 import { isBlockEmpty } from '@/model/blockModel'
-import { useBlockMutations } from './useBlockMutations'
+import { useBlockMutations } from './document/useBlockMutations'
 import {
   useDocumentSession,
   useExternalDocumentValue,
-} from './useDocumentSession'
-import { useEditorChrome } from './useEditorChrome'
-import { useMultiBlockSelection } from './useMultiBlockSelection'
+} from './document/useDocumentSession'
+import { useBlockFocus } from './selection/useBlockFocus'
+import { useEditorChrome } from './toolbars/useEditorChrome'
+import { useMultiBlockSelection } from './selection/useMultiBlockSelection'
 
 export const useBlockEditorModel = (
   value: string,
@@ -15,8 +16,15 @@ export const useBlockEditorModel = (
 ) => {
   const session = useDocumentSession(value, onChange)
   const chrome = useEditorChrome()
-  const selection = useMultiBlockSelection(session)
-  const mutations = useBlockMutations(session, chrome)
+  const focus = useBlockFocus()
+  const selection = useMultiBlockSelection(session, focus.focusBlock)
+  const mutations = useBlockMutations({
+    blocksRef: session.blocksRef,
+    commit: session.commit,
+    focusBlock: focus.focusBlock,
+    insertAfterId: chrome.insertAfterId,
+    setInsertAfterId: chrome.setInsertAfterId,
+  })
 
   session.afterEmitRef.current = (next) => {
     selection.pruneSelection(next.map((block) => block.id))
@@ -38,7 +46,7 @@ export const useBlockEditorModel = (
     ],
   )
 
-  const handleEditorBlur = useExternalDocumentValue({
+  const handleEditorFocusChange = useExternalDocumentValue({
     ...session,
     applyExternalValue,
   })
@@ -46,10 +54,10 @@ export const useBlockEditorModel = (
   return {
     blocks: session.blocks,
     blocksRef: session.blocksRef,
-    editorRef: session.editorRef,
+    editorRef: focus.editorRef,
     lastFocusedBlockIdRef: chrome.lastFocusedBlockIdRef,
     focusedRef: session.focusedRef,
-    handleEditorBlur,
+    handleEditorFocusChange,
     insertAfterId: chrome.insertAfterId,
     setInsertAfterId: chrome.setInsertAfterId,
     toolbarBlockId: chrome.toolbarBlockId,
@@ -64,7 +72,7 @@ export const useBlockEditorModel = (
     formatSelected: selection.formatSelected,
     commit: session.commit,
     applyHistory: session.applyHistory,
-    focusBlock: session.focusBlock,
+    focusBlock: focus.focusBlock,
     ...mutations,
   }
 }

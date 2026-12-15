@@ -15,8 +15,8 @@ import {
   setTableCellsAlignment,
 } from '@/model/commands'
 import type { TableBlock as TableBlockType, TextAlign } from '@/model/types'
-import { TableToolbar } from '../../chrome/TableToolbar'
-import { preserveEditorCaretAfterUpdate } from '../../input/dom'
+import { TableToolbar } from './TableToolbar'
+import { preserveEditorCaretAfterUpdate } from '@/editor/selection/caret'
 import { useTableColumnResize } from './useTableColumnResize'
 import { useTableMenu } from './useTableMenu'
 import { useTableSelection } from './useTableSelection'

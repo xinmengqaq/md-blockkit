@@ -6,15 +6,15 @@ import {
   useState,
 } from 'react'
 
-import type { BlockEditorModel } from '../session/useBlockEditorModel'
+import type { BlockEditorModel } from '../useBlockEditorModel'
 import {
   commitEditorSelection,
   getEditorSelection,
   resolveEditorSelection,
   type EditorSelection,
-} from './selectionRange'
-import { selectEditorWordAtPoint } from './caret'
-import { normalizeEditorLink, setSelectionLink } from './inlineFormat'
+} from '../selection/selectionRange'
+import { selectEditorWordAtPoint } from '../selection/caret'
+import { normalizeEditorLink, setSelectionLink } from '../selection/inlineFormat'
 
 const isSameTextSelection = (
   current: EditorSelection | null,

@@ -3,10 +3,10 @@ import type { KeyboardEvent, MutableRefObject } from 'react'
 import { isBlockEmpty } from '@/model/blockModel'
 import { moveBlock, removeBlock } from '@/model/commands'
 import type { EditorBlock } from '@/model/types'
-import type { BlockEditorModel } from '../session/useBlockEditorModel'
-import { splitEditorAtCaret } from './selectionRange'
-import { toggleInlineTag } from './inlineFormat'
-import type { EditorSelection } from './selectionRange'
+import type { BlockEditorModel } from '../useBlockEditorModel'
+import { splitEditorAtCaret } from '../selection/selectionRange'
+import { toggleInlineTag } from '../selection/inlineFormat'
+import type { EditorSelection } from '../selection/selectionRange'
 
 export const createEditorKeyboardHandlers = (
   model: BlockEditorModel,

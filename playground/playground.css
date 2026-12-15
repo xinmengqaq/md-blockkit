@@ -11,10 +11,7 @@ body,
 body {
   background: var(--mbk-color-bg, #f5f5f2);
   color: var(--mbk-color-text, #2b2a28);
-  font-family:
-    'Segoe UI',
-    system-ui,
-    sans-serif;
+  font-family: 'Segoe UI', system-ui, sans-serif;
   margin: 0;
 }
 
@@ -33,5 +30,55 @@ body {
 
 .playground__header p {
   color: var(--mbk-color-text-muted, #706d68);
+  margin: 0;
+}
+
+.playground__sandbox {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.playground__sandbox h2 {
+  font-size: 20px;
+  margin: 0;
+}
+
+.playground__sandbox p {
+  color: var(--mbk-color-text-muted, #706d68);
+  margin: 0;
+}
+
+.playground__host-input {
+  border: 1px solid #c9c6c0;
+  border-radius: 6px;
+  font: inherit;
+  max-width: 420px;
+  padding: 8px 10px;
+  width: 100%;
+}
+
+.playground__instances {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  min-width: 0;
+}
+
+.playground__instance {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.playground__instance--narrow {
+  max-width: 375px;
+  width: 100%;
+}
+
+.playground__instance h3 {
+  color: var(--mbk-color-text-muted, #706d68);
+  font-size: 14px;
   margin: 0;
 }

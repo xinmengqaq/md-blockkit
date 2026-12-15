@@ -1,14 +1,14 @@
 import type { MouseEvent as ReactMouseEvent } from 'react'
 
-import type { BlockEditorInteractions } from '../input/useBlockEditorInteractions'
-import { useBlockSelectionDrag } from '../session/useBlockSelectionDrag'
-import type { BlockEditorModel } from '../session/useBlockEditorModel'
-import type { EditorImageUpload } from '../session/useEditorImageUpload'
-import { useSelectedEditorImage } from '../session/useSelectedEditorImage'
+import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
+import { useBlockSelectionDrag } from '../selection/useBlockSelectionDrag'
+import type { BlockEditorModel } from '../useBlockEditorModel'
+import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
+import { useSelectedEditorImage } from '../blocks/image/useSelectedEditorImage'
 import type { DocumentEditorProps } from '../types'
 import { EditorBlockRow } from './EditorBlockRow'
 import { EditorFloatingLayers } from './EditorFloatingLayers'
-import { EditorUtilityBar } from './EditorUtilityBar'
+import { EditorUtilityBar } from '../toolbars/EditorUtilityBar'
 
 const cx = (...classes: Array<string | false | undefined>) =>
   classes.filter(Boolean).join(' ')
@@ -31,7 +31,7 @@ export const BlockEditorSurface = ({
   interactions,
   imageUpload,
 }: BlockEditorSurfaceProps) => {
-  const selectedImage = useSelectedEditorImage(model)
+  const selectedImage = useSelectedEditorImage(model.blocks)
   const selectionDrag = useBlockSelectionDrag(!readOnly && !disabled)
 
   const applyDraggedSelection = (blockIds: string[] | null | undefined) => {
@@ -49,12 +49,17 @@ export const BlockEditorSurface = ({
         readOnly && 'block-editor--readonly',
         className,
       )}
-      onBlur={() => {
-        requestAnimationFrame(model.handleEditorBlur)
+      onBlur={(event) => {
+        const editor = event.currentTarget
+        requestAnimationFrame(() =>
+          model.handleEditorFocusChange(
+            editor.contains(document.activeElement),
+          ),
+        )
       }}
       onClickCapture={selectionDrag.onClickCapture}
       onFocus={() => {
-        model.focusedRef.current = true
+        model.handleEditorFocusChange(true)
       }}
       onFocusCapture={(event) => {
         const target = event.target as HTMLElement

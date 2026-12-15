@@ -20,8 +20,8 @@ import {
 import { useContext, useEffect, useState } from 'react'
 
 import { ColorSwatchesContext } from '../colorSwatches'
-import type { EditorSelection } from '../input/dom'
-import { createRangeReference } from '../input/dom'
+import type { EditorSelection } from '@/editor/selection/selectionRange'
+import { createRangeReference } from '@/editor/selection/selectionRange'
 
 type TextToolbarProps = {
   selection: EditorSelection

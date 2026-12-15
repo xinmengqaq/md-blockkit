@@ -14,16 +14,11 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import type { BlockType } from '@/model/types'
-
-export type BlockInsertChoice = {
-  type: BlockType
-  level?: 1 | 2 | 3 | 4
-}
+import type { BlockType, BlockTypeChoice, HeadingLevel } from '@/model/types'
 
 type BlockInsertMenuProps = {
   disabled: boolean
-  onSelect: (choice: BlockInsertChoice) => void
+  onSelect: (choice: BlockTypeChoice) => void
   onClose: () => void
 }
 
@@ -43,7 +38,7 @@ const menuItems = [
 ] satisfies Array<{
   label: string
   type: BlockType
-  level?: 1 | 2 | 3
+  level?: HeadingLevel
   icon: typeof Pilcrow
 }>
 

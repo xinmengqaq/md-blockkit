@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react'
 
-import type { ImageBlock } from '@/model/types'
-import type { BlockEditorModel } from './useBlockEditorModel'
+import type { EditorBlock, ImageBlock } from '@/model/types'
 
-export const useSelectedEditorImage = (model: BlockEditorModel) => {
+export const useSelectedEditorImage = (blocks: EditorBlock[]) => {
   const [selection, setSelection] = useState<{
     blockId: string
     anchor: HTMLElement
   } | null>(null)
-  const block = model.blocks.find(
+  const block = blocks.find(
     (item): item is ImageBlock =>
       item.id === selection?.blockId && item.type === 'image',
   )

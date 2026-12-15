@@ -1,12 +1,13 @@
 import { CodeBlock } from '../blocks/CodeBlock'
 import { HeadingBlock } from '../blocks/HeadingBlock'
-import { ImageBlock } from '../blocks/ImageBlock'
+import { ImageBlock } from '../blocks/image/ImageBlock'
 import { ListBlock } from '../blocks/ListBlock'
 import { ParagraphBlock } from '../blocks/ParagraphBlock'
 import { QuoteBlock } from '../blocks/QuoteBlock'
 import { TableBlock } from '../blocks/table/TableBlock'
-import type { BlockEditorInteractions } from '../input/useBlockEditorInteractions'
-import type { BlockEditorModel } from '../session/useBlockEditorModel'
+import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
+import type { BlockEditorModel } from '../useBlockEditorModel'
+import { assertNever } from '@/model/assertNever'
 import type { EditorBlock } from '@/model/types'
 
 type EditorBlockContentProps = {
@@ -39,7 +40,9 @@ export const EditorBlockContent = ({
           readOnly={readOnly}
           onChange={model.replaceBlock}
           onKeyDown={onKeyDown}
-          onTextChange={(text) => model.convertShortcut(block.id, text)}
+          onTextChange={(text) =>
+            interactions.applyMarkdownShortcut(block.id, text)
+          }
         />
       )
     case 'heading':
@@ -101,5 +104,7 @@ export const EditorBlockContent = ({
       )
     case 'divider':
       return <hr className="block-editor__divider" />
+    default:
+      return assertNever(block)
   }
 }

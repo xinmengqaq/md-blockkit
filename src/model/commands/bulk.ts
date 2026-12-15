@@ -1,3 +1,4 @@
+import { assertNever } from '@/model/assertNever'
 import type { EditorBlock } from '@/model/types'
 import { ensureNonEmptyDocument } from '@/model/predicates'
 import { convertBlockType } from './document'
@@ -11,35 +12,35 @@ const applyToBlock = (
   block: EditorBlock,
   tag: BulkInlineFormat,
 ): EditorBlock => {
-  if (
-    block.type === 'paragraph' ||
-    block.type === 'heading' ||
-    block.type === 'quote'
-  ) {
-    return { ...block, html: wrap(block.html, tag) }
+  switch (block.type) {
+    case 'paragraph':
+    case 'heading':
+    case 'quote':
+      return { ...block, html: wrap(block.html, tag) }
+    case 'unordered-list':
+    case 'ordered-list':
+    case 'task-list':
+      return {
+        ...block,
+        items: block.items.map((item) => ({
+          ...item,
+          html: wrap(item.html, tag),
+        })),
+      }
+    case 'table':
+      return {
+        ...block,
+        rows: block.rows.map((row) =>
+          row.map((cell) => ({ ...cell, html: wrap(cell.html, tag) })),
+        ),
+      }
+    case 'code':
+    case 'image':
+    case 'divider':
+      return block
+    default:
+      return assertNever(block)
   }
-  if (
-    block.type === 'unordered-list' ||
-    block.type === 'ordered-list' ||
-    block.type === 'task-list'
-  ) {
-    return {
-      ...block,
-      items: block.items.map((item) => ({
-        ...item,
-        html: wrap(item.html, tag),
-      })),
-    }
-  }
-  if (block.type === 'table') {
-    return {
-      ...block,
-      rows: block.rows.map((row) =>
-        row.map((cell) => ({ ...cell, html: wrap(cell.html, tag) })),
-      ),
-    }
-  }
-  return block
 }
 
 export const removeSelectedBlocks = (

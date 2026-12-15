@@ -26,8 +26,12 @@ import {
   Trash2,
 } from 'lucide-react'
 
-import type { BlockType, EditorBlock } from '@/model/types'
-import type { BlockInsertChoice } from './BlockInsertMenu'
+import type {
+  BlockType,
+  BlockTypeChoice,
+  EditorBlock,
+  HeadingLevel,
+} from '@/model/types'
 
 export type BlockSelectionModifiers = {
   ctrlKey: boolean
@@ -45,7 +49,7 @@ type BlockToolbarProps = {
   selected: boolean
   onToggle: (modifiers: BlockSelectionModifiers) => void
   onClose: () => void
-  onConvert: (choice: BlockInsertChoice) => void
+  onConvert: (choice: BlockTypeChoice) => void
   onInsert: (type: BlockType) => void
   onMove: (direction: 'up' | 'down') => void
   onDuplicate: () => void
@@ -65,7 +69,7 @@ const typeActions = [
 ] satisfies Array<{
   label: string
   type: BlockType
-  level?: 1 | 2 | 3 | 4
+  level?: HeadingLevel
   icon: typeof Pilcrow
 }>
 
@@ -80,7 +84,7 @@ const insertActions = [
   icon: typeof Pilcrow
 }>
 
-const isCurrentType = (block: EditorBlock, choice: BlockInsertChoice) =>
+const isCurrentType = (block: EditorBlock, choice: BlockTypeChoice) =>
   block.type === choice.type &&
   (block.type !== 'heading' || block.level === choice.level)
 

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { MarkdownImportControl } from '@/editor/chrome/MarkdownImportControl'
+import { MarkdownImportControl } from '@/editor/toolbars/MarkdownImportControl'
 import { normalizeMarkdownImport } from '@/markdown/markdownImport'
 
 const markdownFile = (name: string, content: string) =>

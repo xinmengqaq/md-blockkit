@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, type MutableRefObject } from 'react'
 
 import { createParagraphBlock } from '@/model/blockModel'
 import {
@@ -11,19 +11,28 @@ import {
   removeBlock,
   updateBlock,
 } from '@/model/commands'
-import type { EditorBlock, ImageBlock } from '@/model/types'
-import type { BlockInsertChoice } from '../chrome/BlockInsertMenu'
-import { getMarkdownBlockShortcut } from '../input/keyboard'
-import type { EditorChrome } from './useEditorChrome'
-import type { DocumentSession } from './useDocumentSession'
+import type { BlockTypeChoice, EditorBlock, ImageBlock } from '@/model/types'
 
-export const useBlockMutations = (
-  session: DocumentSession,
-  chrome: EditorChrome,
-) => {
-  const { blocksRef, commit, focusBlock } = session
-  const { setInsertAfterId } = chrome
+type BlockMutationOptions = {
+  // 快捷语法用触发文字换类型，转换完成后丢弃触发文字
+  resetContent?: boolean
+}
 
+type BlockMutationDeps = {
+  blocksRef: MutableRefObject<EditorBlock[]>
+  commit: (next: EditorBlock[]) => void
+  focusBlock: (blockId: string) => void
+  insertAfterId: string | null
+  setInsertAfterId: (blockId: string | null) => void
+}
+
+export const useBlockMutations = ({
+  blocksRef,
+  commit,
+  focusBlock,
+  insertAfterId,
+  setInsertAfterId,
+}: BlockMutationDeps) => {
   const replaceBlock = useCallback(
     (block: EditorBlock) =>
       commit(updateBlock(blocksRef.current, block.id, block)),
@@ -31,17 +40,17 @@ export const useBlockMutations = (
   )
 
   const insertBlock = useCallback(
-    (choice: BlockInsertChoice) => {
-      if (!chrome.insertAfterId) return
+    (choice: BlockTypeChoice) => {
+      if (!insertAfterId) return
       let block = createBlockByType(choice.type)
       if (block.type === 'heading' && choice.level) {
         block = { ...block, level: choice.level }
       }
-      commit(insertBlockAfter(blocksRef.current, chrome.insertAfterId, block))
+      commit(insertBlockAfter(blocksRef.current, insertAfterId, block))
       setInsertAfterId(null)
       focusBlock(block.id)
     },
-    [blocksRef, chrome.insertAfterId, commit, focusBlock, setInsertAfterId],
+    [blocksRef, commit, focusBlock, insertAfterId, setInsertAfterId],
   )
 
   const insertToolbarBlock = useCallback(
@@ -71,13 +80,22 @@ export const useBlockMutations = (
     [blocksRef, commit, setInsertAfterId],
   )
 
-  const convertToolbarBlock = useCallback(
-    (blockId: string, choice: BlockInsertChoice) => {
-      const current = blocksRef.current.find((block) => block.id === blockId)
-      const nextType = current?.type === choice.type ? 'paragraph' : choice.type
-      let next = convertBlockType(blocksRef.current, blockId, nextType)
+  const convertBlock = useCallback(
+    (
+      blockId: string,
+      choice: BlockTypeChoice,
+      options?: BlockMutationOptions,
+    ) => {
+      let next = convertBlockType(blocksRef.current, blockId, choice.type)
       if (choice.type === 'heading' && choice.level) {
         next = updateBlock(next, blockId, { level: choice.level })
+      }
+      if (options?.resetContent) {
+        if (choice.type === 'heading') {
+          next = updateBlock(next, blockId, { html: '' })
+        } else if (choice.type !== 'divider') {
+          next = updateBlock(next, blockId, { html: '', code: '' })
+        }
       }
       commit(next)
       focusBlock(blockId)
@@ -150,33 +168,16 @@ export const useBlockMutations = (
     [blocksRef, commit, focusBlock],
   )
 
-  const convertShortcut = useCallback(
-    (blockId: string, text: string) => {
-      const shortcut = getMarkdownBlockShortcut(text)
-      if (!shortcut) return
-      let next = convertBlockType(blocksRef.current, blockId, shortcut.type)
-      if (shortcut.type === 'heading' && shortcut.level) {
-        next = updateBlock(next, blockId, { level: shortcut.level, html: '' })
-      } else if (shortcut.type !== 'divider') {
-        next = updateBlock(next, blockId, { html: '', code: '' })
-      }
-      commit(next)
-      focusBlock(blockId)
-    },
-    [blocksRef, commit, focusBlock],
-  )
-
   return {
     replaceBlock,
     insertBlock,
     insertToolbarBlock,
     insertImageBlock,
-    convertToolbarBlock,
+    convertBlock,
     moveToolbarBlock,
     duplicateToolbarBlock,
     deleteToolbarBlock,
     exitListBlockItem,
     splitTextBlock,
-    convertShortcut,
   }
 }

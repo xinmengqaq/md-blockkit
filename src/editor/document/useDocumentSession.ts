@@ -15,7 +15,6 @@ export const useDocumentSession = (
   onChange: (value: string) => void,
 ) => {
   const [blocks, setBlocks] = useState(() => parseMarkdownToBlocks(value))
-  const editorRef = useRef<HTMLDivElement>(null)
   const blocksRef = useRef(blocks)
   const historyRef = useRef(createHistory(blocks))
   const focusedRef = useRef(false)
@@ -61,30 +60,16 @@ export const useDocumentSession = (
     [emit],
   )
 
-  const focusBlock = useCallback((blockId: string) => {
-    requestAnimationFrame(() => {
-      Array.from(
-        editorRef.current?.querySelectorAll<HTMLElement>('[data-block-id]') ??
-          [],
-      )
-        .find((element) => element.dataset.blockId === blockId)
-        ?.querySelector<HTMLElement>('[data-editor-input]')
-        ?.focus()
-    })
-  }, [])
-
   return {
     blocks,
     setBlocks,
     blocksRef,
-    editorRef,
     focusedRef,
     pendingExternalValueRef,
     applyExternalValue,
     emit,
     commit,
     applyHistory,
-    focusBlock,
     value,
     afterEmitRef,
   }
@@ -96,7 +81,6 @@ export const useExternalDocumentValue = (session: DocumentSession) => {
   const {
     applyExternalValue,
     blocksRef,
-    editorRef,
     focusedRef,
     pendingExternalValueRef,
     value,
@@ -120,14 +104,14 @@ export const useExternalDocumentValue = (session: DocumentSession) => {
     value,
   ])
 
-  const handleEditorBlur = useCallback(() => {
-    const stillFocused = Boolean(
-      editorRef.current?.contains(document.activeElement),
-    )
-    focusedRef.current = stillFocused
-    if (stillFocused || pendingExternalValueRef.current === null) return
-    applyExternalValue(pendingExternalValueRef.current)
-  }, [applyExternalValue, editorRef, focusedRef, pendingExternalValueRef])
+  const handleEditorFocusChange = useCallback(
+    (stillFocused: boolean) => {
+      focusedRef.current = stillFocused
+      if (stillFocused || pendingExternalValueRef.current === null) return
+      applyExternalValue(pendingExternalValueRef.current)
+    },
+    [applyExternalValue, focusedRef, pendingExternalValueRef],
+  )
 
-  return handleEditorBlur
+  return handleEditorFocusChange
 }

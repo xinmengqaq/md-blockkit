@@ -4,5 +4,5 @@
 @import './toolbars.css';
 @import './shortcuts.css';
 @import './blocks.css';
-@import './image.css';
-@import './table.css';
+@import '../blocks/image/image.css';
+@import '../blocks/table/table.css';

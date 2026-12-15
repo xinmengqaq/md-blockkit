@@ -1,14 +1,14 @@
 import { Plus } from 'lucide-react'
 
 import type { EditorBlock } from '@/model/types'
-import { BlockInsertMenu } from '../chrome/BlockInsertMenu'
-import { BlockToolbar } from '../chrome/BlockToolbar'
-import type { BlockEditorInteractions } from '../input/useBlockEditorInteractions'
+import { BlockInsertMenu } from '../toolbars/BlockInsertMenu'
+import { BlockToolbar } from '../toolbars/BlockToolbar'
+import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
 import {
   isEmptyEditorBlock,
   type BlockEditorModel,
-} from '../session/useBlockEditorModel'
-import type { EditorImageUpload } from '../session/useEditorImageUpload'
+} from '../useBlockEditorModel'
+import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
 import { EditorBlockContent } from './EditorBlockContent'
 
 type EditorBlockRowProps = {
@@ -71,7 +71,10 @@ export const EditorBlockRow = ({
                 imageUpload.openInsert(block.id)
                 return
               }
-              model.convertToolbarBlock(block.id, choice)
+              model.convertBlock(
+                block.id,
+                block.type === choice.type ? { type: 'paragraph' } : choice,
+              )
             }}
             onDelete={deleteBlock}
             onDuplicate={() => model.duplicateToolbarBlock(block.id)}

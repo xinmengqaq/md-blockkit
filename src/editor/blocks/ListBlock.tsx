@@ -5,12 +5,23 @@ import {
   insertListItemAfter,
   splitListItem,
 } from '@/model/commands'
-import {
-  preserveEditorCaretAfterUpdate,
-  splitEditorAtCaret,
-} from '../input/dom'
 import type { ListBlock as ListBlockType } from '@/model/types'
-import { getListKeyboardAction } from '../input/keyboard'
+import { preserveEditorCaretAfterUpdate } from '@/editor/selection/caret'
+import { splitEditorAtCaret } from '@/editor/selection/selectionRange'
+
+const getListKeyboardAction = (
+  key: string,
+  options: { shiftKey: boolean; isEmpty: boolean },
+) => {
+  if (key === 'Tab') {
+    return options.shiftKey ? 'decrease-indent' : 'increase-indent'
+  }
+  if (key === 'Enter' && !options.shiftKey) {
+    return options.isEmpty ? 'exit-list' : 'insert-item'
+  }
+  if (key === 'Backspace' && options.isEmpty) return 'exit-list'
+  return null
+}
 
 type ListBlockProps = {
   block: ListBlockType

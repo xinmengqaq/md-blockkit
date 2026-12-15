@@ -41,6 +41,16 @@ describe('DocumentEditor', () => {
     ).toBeInTheDocument()
   })
 
+  it('再次选择当前块类型应切回段落并保留内容', () => {
+    render(<DocumentEditor value="## 标题" onChange={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '打开块工具' }))
+    fireEvent.click(screen.getByRole('button', { name: '切换为二级标题' }))
+
+    expect(screen.queryByRole('heading', { name: '标题' })).toBeNull()
+    expect(screen.getByText('标题').tagName).toBe('P')
+  })
+
   it('块工具应支持移动、复制和删除块', () => {
     const onChange = vi.fn()
     const { container } = render(

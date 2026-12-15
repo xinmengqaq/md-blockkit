@@ -221,6 +221,18 @@ describe('DocumentEditor', () => {
     expect(screen.getByRole('heading', { level: 2 })).toBeInTheDocument()
   })
 
+  it('编辑中的快捷语法应保留转换结果且不写入触发文字', () => {
+    const onChange = vi.fn()
+    render(<DocumentEditor value="正文" onChange={onChange} />)
+    const paragraph = screen.getByText('正文')
+    paragraph.focus()
+    paragraph.innerHTML = '## '
+    fireEvent.input(paragraph)
+
+    expect(screen.getByRole('heading', { level: 2 })).toBeInTheDocument()
+    expect(onChange).toHaveBeenLastCalledWith('##')
+  })
+
   it('列表项 Enter 应按光标位置拆分前后文字', () => {
     const onChange = vi.fn()
     render(<DocumentEditor value="- 前半段后半段" onChange={onChange} />)

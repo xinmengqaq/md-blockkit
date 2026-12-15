@@ -1,3 +1,4 @@
+import { assertNever } from './assertNever'
 import type { EditorBlock } from './types'
 import { createBlockId } from './ids'
 import { createParagraphBlock } from './factories'
@@ -6,7 +7,7 @@ import { getPlainTextFromHtml } from '@/html/plainText'
 export const ensureNonEmptyDocument = (blocks: EditorBlock[]) =>
   blocks.length > 0 ? blocks : [createParagraphBlock()]
 
-export const isBlockEmpty = (block: EditorBlock) => {
+export const isBlockEmpty = (block: EditorBlock): boolean => {
   switch (block.type) {
     case 'paragraph':
     case 'quote':
@@ -30,6 +31,8 @@ export const isBlockEmpty = (block: EditorBlock) => {
       )
     case 'divider':
       return false
+    default:
+      return assertNever(block)
   }
 }
 
