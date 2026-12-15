@@ -12,6 +12,7 @@ import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
 import type { ImageBlock } from '@/model/types'
+import { text } from '../text'
 
 type EditorFloatingLayersProps = {
   disabled: boolean
@@ -34,19 +35,46 @@ export const EditorFloatingLayers = ({
 }: EditorFloatingLayersProps) => {
   const selection = selectedImage.selection
   const image = selection ? selectedImage.block : undefined
+  const hasMultiSelection = model.selectedBlockIds.length > 0
+  const selectedBlocks = hasMultiSelection
+    ? model.blocks.filter((block) =>
+        model.selectedBlockIds.includes(block.id),
+      )
+    : []
+  const moveLabel = model.moveState
+    ? model.moveState.targetBoundary >= model.blocks.length
+      ? text.selection.moveEnd
+      : text.selection.moveBefore(model.moveState.targetBoundary + 1)
+    : null
   return (
     <>
-      {model.selectedBlockIds.length ? (
+      {hasMultiSelection ? (
         <BlockSelectionToolbar
+          anchorRef={model.editorRef}
+          clipboardStatus={interactions.selectionClipboardStatus}
+          canMove={
+            model.selectedBlockIds.length > 0 &&
+            model.selectedBlockIds.length < model.blocks.length
+          }
           count={model.selectedBlockIds.length}
           disabled={disabled}
+          moving={Boolean(model.moveState)}
+          moveLabel={moveLabel}
+          selectedBlocks={selectedBlocks}
+          onCancelMove={model.cancelMove}
           onClose={model.clearBlockSelection}
+          onConfirmMove={model.confirmMove}
+          onConvert={model.convertSelectedBlocks}
+          onCopy={() => void interactions.copySelectedBlocks()}
+          onCut={() => void interactions.cutSelectedBlocks()}
           onDelete={model.deleteSelectedBlocks}
-          onParagraph={model.convertSelectedToParagraph}
+          onDuplicate={model.duplicateSelectedBlocks}
           onFormat={model.formatSelected}
+          onMove={model.beginMove}
+          onParagraph={model.convertSelectedToParagraph}
         />
       ) : null}
-      {interactions.textSelection ? (
+      {!hasMultiSelection && interactions.textSelection ? (
         <TextToolbar
           selection={interactions.textSelection}
           onClearFormat={() =>
@@ -70,7 +98,7 @@ export const EditorFloatingLayers = ({
       {model.shortcutDrawerOpen ? (
         <ShortcutDrawer onClose={() => model.setShortcutDrawerOpen(false)} />
       ) : null}
-      {selection && image ? (
+      {!hasMultiSelection && selection && image ? (
         <SelectedImageToolbar
           anchor={selection.anchor}
           block={image}

@@ -1,9 +1,11 @@
 export { canConvertBlock } from '../conversion'
 export type { ConversionDenyReason, ConversionSupport } from '../conversion'
 export {
+  convertBlockChoice,
   convertBlockType,
   createBlockByType,
   duplicateBlock,
+  duplicateBlocks,
   insertBlockAfter,
   insertBlockBefore,
   mergeParagraphBlocks,
@@ -18,8 +20,12 @@ export {
   splitListItem,
 } from './list'
 export {
+  convertSelectedBlocks,
   convertSelectedBlocksToParagraph,
   formatSelectedBlocks,
+  getDeleteFocusTarget,
+  getMoveTargetBoundaries,
+  moveSelectedBlocksToTarget,
   removeSelectedBlocks,
   type BulkInlineFormat,
 } from './bulk'

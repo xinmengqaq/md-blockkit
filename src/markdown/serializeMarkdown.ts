@@ -125,3 +125,57 @@ const serializeBlock = (block: EditorBlock): string => {
 
 export const serializeBlocksToMarkdown = (blocks: EditorBlock[]) =>
   blocks.map(serializeBlock).join('\n\n').trim()
+
+
+const escapeHtml = (value: string) =>
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+
+const serializeListToHtml = (
+  block: Extract<EditorBlock, { type: 'unordered-list' | 'ordered-list' | 'task-list' }>,
+) => {
+  const tag = block.type === 'ordered-list' ? 'ol' : 'ul'
+  const items = block.items.map((item) => {
+    if (block.type === 'task-list') {
+      return `<li><input type="checkbox"${item.checked ? ' checked' : ''} disabled> ${item.html}</li>`
+    }
+    return `<li>${item.html}</li>`
+  })
+  return `<${tag}>${items.join('')}</${tag}>`
+}
+
+const serializeBlockToHtml = (block: EditorBlock): string => {
+  switch (block.type) {
+    case 'paragraph':
+      return `<p>${block.html}</p>`
+    case 'heading':
+      return `<h${block.level}>${block.html}</h${block.level}>`
+    case 'quote':
+      return `<blockquote>${block.html}</blockquote>`
+    case 'unordered-list':
+    case 'ordered-list':
+    case 'task-list':
+      return serializeListToHtml(block)
+    case 'code':
+      return `<pre><code${block.language ? ` class="language-${escapeHtml(block.language)}"` : ''}>${escapeHtml(block.code)}</code></pre>`
+    case 'image':
+      return serializeAlignedImageHtml({
+        url: block.url,
+        alt: block.alt ?? '',
+        align: block.align,
+        width: block.width ?? 100,
+      })
+    case 'table':
+      return serializeHtmlTable(block)
+    case 'divider':
+      return '<hr>'
+    default:
+      return assertNever(block)
+  }
+}
+
+export const serializeBlocksToHtml = (blocks: EditorBlock[]) =>
+  blocks.map(serializeBlockToHtml).join('')

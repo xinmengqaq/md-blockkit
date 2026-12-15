@@ -14,18 +14,9 @@ import {
   Code2,
   CopyPlus,
   GripVertical,
-  Heading1,
-  Heading2,
-  Heading3,
-  Heading4,
   Image,
-  List,
-  ListChecks,
-  ListOrdered,
   Minus,
-  Pilcrow,
   Plus,
-  Quote,
   Repeat,
   Table,
   Trash2,
@@ -38,9 +29,9 @@ import type {
   BlockType,
   BlockTypeChoice,
   EditorBlock,
-  HeadingLevel,
 } from '@/model/types'
 import { text } from '../text'
+import { blockTypeActions } from './blockTypeActions'
 
 export type BlockSelectionModifiers = {
   ctrlKey: boolean
@@ -67,23 +58,6 @@ type BlockToolbarProps = {
 
 type SubmenuKey = 'move' | 'convert' | 'insert'
 
-const typeActions = [
-  { label: text.blockMenu.convertToParagraph, type: 'paragraph', icon: Pilcrow },
-  { label: text.blockMenu.convertToHeading1, type: 'heading', level: 1, icon: Heading1 },
-  { label: text.blockMenu.convertToHeading2, type: 'heading', level: 2, icon: Heading2 },
-  { label: text.blockMenu.convertToHeading3, type: 'heading', level: 3, icon: Heading3 },
-  { label: text.blockMenu.convertToHeading4, type: 'heading', level: 4, icon: Heading4 },
-  { label: text.blockMenu.convertToQuote, type: 'quote', icon: Quote },
-  { label: text.blockMenu.convertToUnorderedList, type: 'unordered-list', icon: List },
-  { label: text.blockMenu.convertToOrderedList, type: 'ordered-list', icon: ListOrdered },
-  { label: text.blockMenu.convertToTaskList, type: 'task-list', icon: ListChecks },
-] satisfies Array<{
-  label: string
-  type: BlockType
-  level?: HeadingLevel
-  icon: typeof Pilcrow
-}>
-
 const insertActions = [
   { label: text.blockMenu.insertCode, type: 'code', icon: Code2 },
   { label: text.blockMenu.insertImage, type: 'image', icon: Image },
@@ -92,7 +66,7 @@ const insertActions = [
 ] satisfies Array<{
   label: string
   type: BlockType
-  icon: typeof Pilcrow
+  icon: typeof Code2
 }>
 
 const isCurrentType = (block: EditorBlock, choice: BlockTypeChoice) =>
@@ -463,7 +437,7 @@ export const BlockToolbar = ({
                 </>
               ) : null}
               {submenu === 'convert'
-                ? typeActions.map((action) => {
+                ? blockTypeActions.map((action) => {
                     const Icon = action.icon
                     const support = canConvertBlock(block, action)
                     const reason = support.allowed

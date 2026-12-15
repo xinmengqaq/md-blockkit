@@ -1,9 +1,12 @@
-import type { EditorBlock } from './types'
+import type { BlockSelectionSnapshot, EditorBlock } from './types'
 
 export type EditorHistory = {
   past: EditorBlock[][]
   present: EditorBlock[]
   future: EditorBlock[][]
+  pastSelections: Array<BlockSelectionSnapshot | null>
+  presentSelection: BlockSelectionSnapshot | null
+  futureSelections: Array<BlockSelectionSnapshot | null>
 }
 
 export type HistoryCommitOptions = {
@@ -43,29 +46,52 @@ const caretNavigationKeys = new Set([
 export const isCaretNavigationKey = (key: string) =>
   caretNavigationKeys.has(key)
 
-export const createHistory = (blocks: EditorBlock[]): EditorHistory => ({
+export const createHistory = (
+  blocks: EditorBlock[],
+  selection: BlockSelectionSnapshot | null = null,
+): EditorHistory => ({
   past: [],
   present: blocks,
   future: [],
+  pastSelections: [],
+  presentSelection: selection,
+  futureSelections: [],
 })
 
 export const pushHistory = (
   history: EditorHistory,
   blocks: EditorBlock[],
+  selection?: BlockSelectionSnapshot | null,
 ): EditorHistory => ({
   past: [...history.past, history.present],
   present: blocks,
   future: [],
+  pastSelections: [...history.pastSelections, history.presentSelection],
+  presentSelection:
+    selection === undefined ? history.presentSelection : selection,
+  futureSelections: [],
 })
 
 // 合并连续输入：保留 past 的第一步，只更新当前内容
 export const coalesceHistory = (
   history: EditorHistory,
   blocks: EditorBlock[],
+  selection?: BlockSelectionSnapshot | null,
 ): EditorHistory => ({
   ...history,
   present: blocks,
   future: [],
+  futureSelections: [],
+  presentSelection:
+    selection === undefined ? history.presentSelection : selection,
+})
+
+export const setHistorySelection = (
+  history: EditorHistory,
+  selection: BlockSelectionSnapshot | null,
+): EditorHistory => ({
+  ...history,
+  presentSelection: selection,
 })
 
 export const undoHistory = (history: EditorHistory): EditorHistory => {
@@ -77,6 +103,9 @@ export const undoHistory = (history: EditorHistory): EditorHistory => {
     past: history.past.slice(0, -1),
     present: previous,
     future: [history.present, ...history.future],
+    pastSelections: history.pastSelections.slice(0, -1),
+    presentSelection: history.pastSelections.at(-1) ?? null,
+    futureSelections: [history.presentSelection, ...history.futureSelections],
   }
 }
 
@@ -89,5 +118,8 @@ export const redoHistory = (history: EditorHistory): EditorHistory => {
     past: [...history.past, history.present],
     present: next,
     future: history.future.slice(1),
+    pastSelections: [...history.pastSelections, history.presentSelection],
+    presentSelection: history.futureSelections[0] ?? null,
+    futureSelections: history.futureSelections.slice(1),
   }
 }

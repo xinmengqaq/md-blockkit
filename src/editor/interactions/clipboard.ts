@@ -3,6 +3,10 @@ import DOMPurify from 'dompurify'
 import { sanitizeAuthorHtml } from '@/html/authorHtml'
 import { inlineHtmlNodeToMarkdown } from '@/html/inlineMarkdown'
 import { parseMarkdownToBlocks } from '@/markdown/parseMarkdown'
+import {
+  serializeBlocksToHtml,
+  serializeBlocksToMarkdown,
+} from '@/markdown/serializeMarkdown'
 import { createParagraphBlock } from '@/model/blockModel'
 import type { EditorBlock } from '@/model/types'
 
@@ -49,14 +53,27 @@ const htmlToMarkdown = (html: string) => {
       'u',
       'ul',
     ],
-    ALLOWED_ATTR: ['href', 'style', 'rowspan', 'colspan'],
+    ALLOWED_ATTR: [
+      'checked',
+      'class',
+      'colspan',
+      'disabled',
+      'href',
+      'rowspan',
+      'style',
+      'type',
+    ],
   })
   const document = new DOMParser().parseFromString(clean, 'text/html')
   const blockToMarkdown = (element: Element): string => {
     const tag = element.tagName.toLowerCase()
     if (tag === 'table') return sanitizeAuthorHtml(element.outerHTML)
+    if (tag === 'hr') return '---'
     if (/^h[1-4]$/.test(tag)) {
       return `${'#'.repeat(Number(tag[1]))} ${inlineHtmlNodeToMarkdown(element)}`
+    }
+    if (tag === 'p' && element.querySelector('img')) {
+      return sanitizeAuthorHtml(element.outerHTML)
     }
     if (tag === 'blockquote') {
       return inlineHtmlNodeToMarkdown(element)
@@ -142,4 +159,40 @@ export const getClipboardPaste = (
   }
 
   return { blocks, inlineHtml: null, plainText }
+}
+
+
+export const writeBlocksToClipboard = async (
+  blocks: EditorBlock[],
+): Promise<boolean> => {
+  const markdown = serializeBlocksToMarkdown(blocks)
+  const html = serializeBlocksToHtml(blocks)
+  if (!markdown && !html) return false
+  const clipboard = navigator.clipboard
+  if (!clipboard) return false
+  if (
+    typeof clipboard.write === 'function' &&
+    typeof ClipboardItem !== 'undefined'
+  ) {
+    try {
+      await clipboard.write([
+        new ClipboardItem({
+          'text/plain': new Blob([markdown], { type: 'text/plain' }),
+          'text/html': new Blob([html], { type: 'text/html' }),
+        }),
+      ])
+      return true
+    } catch {
+      // 某些浏览器不支持多类型 ClipboardItem 写入，退回纯文本 Markdown
+    }
+  }
+  if (typeof clipboard.writeText === 'function') {
+    try {
+      await clipboard.writeText(markdown)
+      return true
+    } catch {
+      return false
+    }
+  }
+  return false
 }

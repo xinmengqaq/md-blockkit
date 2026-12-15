@@ -37,6 +37,7 @@ export const BlockEditorSurface = ({
   const {
     clearBlockSelection,
     closeInsertMenu,
+    discardTailDraft,
     setShortcutDrawerOpen,
     setToolbarBlockId,
   } = model
@@ -45,6 +46,7 @@ export const BlockEditorSurface = ({
   useEffect(() => {
     if (!disabled) return
     clearBlockSelection()
+    discardTailDraft()
     setToolbarBlockId(null)
     closeInsertMenu(false)
     setShortcutDrawerOpen(false)
@@ -54,14 +56,18 @@ export const BlockEditorSurface = ({
     disabled,
     dismissTextToolbar,
     closeInsertMenu,
+    discardTailDraft,
     setShortcutDrawerOpen,
     setToolbarBlockId,
   ])
 
   const applyDraggedSelection = (blockIds: string[] | null | undefined) => {
     if (!blockIds) return
-    model.clearBlockSelection()
-    blockIds.forEach((blockId) => model.selectBlock(blockId, 'toggle'))
+    model.setToolbarBlockId(null)
+    model.closeInsertMenu(false)
+    selectedImage.clear()
+    dismissTextToolbar()
+    model.selectBlocks(blockIds, blockIds.at(-1) ?? null)
   }
 
   return (
@@ -75,11 +81,22 @@ export const BlockEditorSurface = ({
       )}
       onBlur={(event) => {
         const editor = event.currentTarget
-        requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
           model.handleEditorFocusChange(
             editor.contains(document.activeElement),
-          ),
-        )
+          )
+          const draftId = model.tailDraftId
+          if (!draftId) return
+          const draftBlock = Array.from(
+            editor.querySelectorAll<HTMLElement>('[data-block-id]'),
+          ).find((element) => element.dataset.blockId === draftId)
+          if (!draftBlock || draftBlock.contains(document.activeElement)) return
+          const editable =
+            draftBlock.querySelector<HTMLElement>('[data-editor-input]')
+          if ((editable?.textContent ?? '').trim() === '') {
+            model.discardTailDraft(draftId)
+          }
+        })
       }}
       onClickCapture={selectionDrag.onClickCapture}
       onFocus={() => {
@@ -98,6 +115,41 @@ export const BlockEditorSurface = ({
       }
       onKeyDown={(event) => {
         if (isComposingKeyboardEvent(event.nativeEvent)) return
+        if (model.moveState) {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            model.cancelMove()
+            return
+          }
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            model.confirmMove()
+            return
+          }
+          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            event.preventDefault()
+            model.moveTargetBy(event.key === 'ArrowUp' ? -1 : 1)
+            return
+          }
+        }
+        if (event.key === 'Escape' && model.tailDraftId) {
+          const target = event.target as HTMLElement
+          const blockId = target.closest<HTMLElement>(
+            '[data-block-id]',
+          )?.dataset.blockId
+          if (blockId === model.tailDraftId) {
+            event.preventDefault()
+            const blocks = model.blocksRef.current
+            const index = blocks.findIndex(
+              (block) => block.id === model.tailDraftId,
+            )
+            const previous = index > 0 ? blocks[index - 1] : null
+            model.discardTailDraft(model.tailDraftId)
+            if (previous) model.focusBlock(previous.id, 'end')
+            return
+          }
+        }
         if (event.key === 'Escape' && model.selectedBlockIds.length) {
           event.preventDefault()
           model.clearBlockSelection()
@@ -108,6 +160,14 @@ export const BlockEditorSurface = ({
       onMouseDown={(event) => {
         model.breakHistoryGroup()
         const target = event.target as HTMLElement
+        if (
+          model.moveState &&
+          !target.closest(
+            '.block-editor__drop-target, .block-editor__selection-toolbar',
+          )
+        ) {
+          model.cancelMove()
+        }
         if (
           model.selectedBlockIds.length &&
           target.closest('[data-editor-input]') &&
@@ -147,19 +207,38 @@ export const BlockEditorSurface = ({
           model={model}
         />
       ) : null}
-      <div className="block-editor__document">
+      <div
+        className="block-editor__document"
+        onClick={(event) => {
+          if (event.defaultPrevented || readOnly || disabled) return
+          if (model.moveState) return
+          if (event.target !== event.currentTarget) return
+          const lastBlock =
+            event.currentTarget.querySelector<HTMLElement>(
+              '.block-editor__block:last-of-type',
+            )
+          const lastRect = lastBlock?.getBoundingClientRect()
+          if (lastRect && lastRect.height > 0 && event.clientY <= lastRect.bottom) {
+            return
+          }
+          const draftId = model.appendTailDraft()
+          if (draftId) model.focusBlock(draftId, 'start')
+        }}
+      >
         {model.blocks.map((block, index) => (
           <EditorBlockRow
             key={block.id}
             block={block}
             disabled={disabled}
-
             imageUpload={imageUpload}
             index={index}
             interactions={interactions}
             model={model}
             placeholder={
-              model.blocks[0]?.id === block.id ? placeholder : undefined
+              model.blocks[0]?.id === block.id ||
+              model.tailDraftId === block.id
+                ? placeholder
+                : undefined
             }
             readOnly={readOnly}
             selectedImageBlockId={selectedImage.selection?.blockId}

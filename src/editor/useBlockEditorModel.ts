@@ -23,6 +23,7 @@ export const useBlockEditorModel = (
   const chrome = useEditorChrome()
   const focus = useBlockFocus()
   const selection = useMultiBlockSelection(session, focus.focusBlock)
+  session.restoreSelectionRef.current = selection.restoreBlockSelection
   const insertOriginRef = useRef<BlockFocusSnapshot | null>(null)
   const { setInsertMenu } = chrome
   const { captureFocusPosition, restoreFocusPosition } = focus
@@ -52,6 +53,8 @@ export const useBlockEditorModel = (
     blocksRef: session.blocksRef,
     commit: session.commit,
     focusBlock: focus.focusBlock,
+    clearBlockSelection: selection.clearBlockSelection,
+    selectBlock: selection.selectBlock,
     insertMenu: chrome.insertMenu,
     closeInsertMenu,
   })
@@ -97,11 +100,25 @@ export const useBlockEditorModel = (
     shortcutDrawerOpen: chrome.shortcutDrawerOpen,
     setShortcutDrawerOpen: chrome.setShortcutDrawerOpen,
     selectedBlockIds: selection.selectedBlockIds,
+    moveState: selection.moveState,
     selectBlock: selection.selectBlock,
+    selectBlocks: selection.selectBlocks,
     clearBlockSelection: selection.clearBlockSelection,
     deleteSelectedBlocks: selection.deleteSelectedBlocks,
+    duplicateBlocks: selection.duplicateBlocks,
+    duplicateSelectedBlocks: selection.duplicateSelectedBlocks,
+    beginMove: selection.beginMove,
+    setMoveTarget: selection.setMoveTarget,
+    moveTargetBy: selection.moveTargetBy,
+    moveSelectedBlocksToBoundary: selection.moveSelectedBlocksToBoundary,
+    confirmMove: selection.confirmMove,
+    cancelMove: selection.cancelMove,
+    convertSelectedBlocks: selection.convertSelectedBlocks,
     convertSelectedToParagraph: selection.convertSelectedToParagraph,
     formatSelected: selection.formatSelected,
+    tailDraftId: session.tailDraftId,
+    appendTailDraft: session.appendTailDraft,
+    discardTailDraft: session.discardTailDraft,
     commit: session.commit,
     applyHistory: session.applyHistory,
     breakHistoryGroup: session.breakHistoryGroup,

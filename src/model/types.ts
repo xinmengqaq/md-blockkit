@@ -25,6 +25,11 @@ export type InsertionTarget = {
   position: 'before' | 'after'
 }
 
+export type BlockSelectionSnapshot = {
+  blockIds: string[]
+  anchorId: string | null
+}
+
 export type EditorBlockBase = {
   id: string
   type: BlockType

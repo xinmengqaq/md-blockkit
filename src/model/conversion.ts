@@ -37,3 +37,19 @@ export const canConvertBlock = (
   }
   return { allowed: true }
 }
+
+
+export const canConvertSelectedBlocks = (
+  blocks: EditorBlock[],
+  selectedIds: string[],
+  choice: BlockTypeChoice,
+): ConversionSupport => {
+  const selected = new Set(selectedIds)
+  const targets = blocks.filter((block) => selected.has(block.id))
+  if (!targets.length) return { allowed: true }
+  for (const block of targets) {
+    const support = canConvertBlock(block, choice)
+    if (!support.allowed) return support
+  }
+  return { allowed: true }
+}

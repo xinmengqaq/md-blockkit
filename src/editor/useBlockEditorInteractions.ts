@@ -2,6 +2,7 @@ import { getMarkdownBlockShortcut } from './interactions/keyboard'
 import { createPasteBlocksHandler } from './interactions/usePasteBlocks'
 import { createEditorKeyboardHandlers } from './interactions/useEditorKeyboard'
 import { useFloatingUiDismiss } from './interactions/useFloatingUiDismiss'
+import { useSelectionClipboard } from './interactions/useSelectionClipboard'
 import { useTextToolbar } from './toolbars/useTextToolbar'
 import type { BlockEditorModel } from './useBlockEditorModel'
 
@@ -14,6 +15,7 @@ export const useBlockEditorInteractions = (
   onImagePasteRejected?: () => void,
 ) => {
   const textToolbar = useTextToolbar(model, readOnly, disabled)
+  const selectionClipboard = useSelectionClipboard(model)
   const dismissFloatingUi = useFloatingUiDismiss(
     model,
     textToolbar.textSelection,
@@ -51,6 +53,9 @@ export const useBlockEditorInteractions = (
       onImagePasteRejected,
     ),
     applyMarkdownShortcut,
+    copySelectedBlocks: selectionClipboard.copySelectedBlocks,
+    cutSelectedBlocks: selectionClipboard.cutSelectedBlocks,
+    selectionClipboardStatus: selectionClipboard.selectionClipboardStatus,
     runTextCommand: textToolbar.runTextCommand,
     setTextLink: textToolbar.setTextLink,
     blockKeyDown,

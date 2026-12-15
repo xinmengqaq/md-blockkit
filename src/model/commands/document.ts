@@ -1,4 +1,5 @@
 import { getPlainTextFromHtml } from '@/html/plainText'
+import { canConvertBlock } from '../conversion'
 import { assertNever } from '@/model/assertNever'
 import { createBlockId } from '@/model/ids'
 import {
@@ -11,7 +12,7 @@ import {
   cloneBlockWithNewIds,
   ensureNonEmptyDocument,
 } from '@/model/predicates'
-import type { BlockType, EditorBlock } from '@/model/types'
+import type { BlockType, BlockTypeChoice, EditorBlock } from '@/model/types'
 
 export const insertBlockAfter = (
   blocks: EditorBlock[],
@@ -91,12 +92,30 @@ export const moveBlock = (
   return next
 }
 
-export const duplicateBlock = (blocks: EditorBlock[], blockId: string) => {
-  const block = blocks.find((item) => item.id === blockId)
-  return block
-    ? insertBlockAfter(blocks, blockId, cloneBlockWithNewIds(block))
-    : blocks
+export const duplicateBlocks = (
+  blocks: EditorBlock[],
+  blockIds: string[],
+): { blocks: EditorBlock[]; copies: EditorBlock[] } => {
+  const selected = new Set(blockIds)
+  const originals = blocks.filter((block) => selected.has(block.id))
+  if (!originals.length) return { blocks, copies: [] }
+  const copies = originals.map((block) => cloneBlockWithNewIds(block))
+  const lastIndex = blocks.reduce(
+    (last, block, index) => (selected.has(block.id) ? index : last),
+    -1,
+  )
+  return {
+    blocks: [
+      ...blocks.slice(0, lastIndex + 1),
+      ...copies,
+      ...blocks.slice(lastIndex + 1),
+    ],
+    copies,
+  }
 }
+
+export const duplicateBlock = (blocks: EditorBlock[], blockId: string) =>
+  duplicateBlocks(blocks, [blockId]).blocks
 
 const escapeHtmlText = (value: string) =>
   value
@@ -208,3 +227,18 @@ export const convertBlockType = (
     }
     return { ...converted, id: block.id }
   })
+
+
+export const convertBlockChoice = (
+  blocks: EditorBlock[],
+  blockId: string,
+  choice: BlockTypeChoice,
+) => {
+  const source = blocks.find((block) => block.id === blockId)
+  if (!source || !canConvertBlock(source, choice).allowed) return blocks
+  let next = convertBlockType(blocks, blockId, choice.type)
+  if (choice.type === 'heading' && choice.level) {
+    next = updateBlock(next, blockId, { level: choice.level })
+  }
+  return next
+}

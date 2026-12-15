@@ -3,14 +3,13 @@
   background: var(--mbk-color-surface);
   border: 1px solid var(--mbk-color-border-strong);
   border-radius: var(--mbk-radius-md);
+  box-shadow: 0 8px 24px rgb(43 42 40 / 12%);
   display: flex;
   gap: 4px;
-  left: 16px;
+  max-width: calc(100vw - 16px);
   padding: 4px 6px;
-  position: sticky;
-  top: 12px;
   width: fit-content;
-  z-index: 30;
+  z-index: 42;
 }
 
 .block-editor__selection-rect {
@@ -323,4 +322,83 @@
 .block-editor__block-menu .block-editor__toolbar-danger:hover:not(:disabled) {
   background: var(--mbk-color-danger-soft);
   color: var(--mbk-color-danger);
+}
+
+
+.block-editor__selection-toolbar .block-editor__selection-action-label {
+  align-items: center;
+  display: inline-flex;
+  gap: 4px;
+  padding: 0 8px;
+  width: auto;
+}
+
+.block-editor__selection-toolbar .block-editor__selection-move-confirm {
+  background: var(--mbk-color-accent-soft);
+  color: var(--mbk-color-accent);
+}
+
+.block-editor__selection-toolbar .block-editor__selection-move-status {
+  color: var(--mbk-color-text);
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.block-editor__selection-status {
+  font-size: 12px;
+  margin: 0 4px;
+  white-space: nowrap;
+}
+
+.block-editor__selection-status--success {
+  color: var(--mbk-color-success);
+}
+
+.block-editor__selection-status--error {
+  color: var(--mbk-color-danger);
+}
+
+.block-editor__drop-target {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  height: 20px;
+  left: 0;
+  margin: 0;
+  padding: 0;
+  position: absolute;
+  right: 0;
+  top: -10px;
+  z-index: 26;
+}
+
+.block-editor__drop-target--end {
+  bottom: -10px;
+  top: auto;
+}
+
+.block-editor__drop-target::before {
+  background: var(--mbk-color-accent);
+  border-radius: 2px;
+  content: '';
+  height: 2px;
+  left: 0;
+  opacity: 0.35;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  transition: opacity 120ms ease;
+}
+
+.block-editor__drop-target.is-active::before,
+.block-editor__drop-target:hover::before,
+.block-editor__drop-target:focus-visible::before {
+  height: 3px;
+  opacity: 1;
+}
+
+.block-editor__drop-target:focus-visible {
+  outline: none;
 }

@@ -43,6 +43,7 @@ export const EditorBlockRow = ({
 }: EditorBlockRowProps) => {
   const pendingInsertOriginRef = useRef<BlockFocusSnapshot | null>(null)
   const insertMenu = model.insertMenu
+  const moveState = model.moveState
   const isInsertBeforeOpen =
     insertMenu?.blockId === block.id && insertMenu.position === 'before'
   const isInsertAfterOpen =
@@ -71,6 +72,32 @@ export const EditorBlockRow = ({
     model.openInsertMenu({ blockId: block.id, position }, origin)
   }
 
+  const renderMoveTarget = (boundary: number, end = false) => {
+    if (readOnly || !moveState) return null
+    if (!moveState.boundaries.includes(boundary)) return null
+    const active = moveState.targetBoundary === boundary
+    const label =
+      boundary >= model.blocks.length
+        ? text.selection.moveEnd
+        : text.selection.moveBefore(boundary + 1)
+    return (
+      <button
+        aria-current={active ? 'true' : undefined}
+        aria-label={label}
+        className={`block-editor__drop-target${active ? ' is-active' : ''}${end ? ' block-editor__drop-target--end' : ''}`}
+        data-drop-boundary={boundary}
+        title={label}
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation()
+          model.moveSelectedBlocksToBoundary(boundary)
+        }}
+        onFocus={() => model.setMoveTarget(boundary)}
+        onMouseEnter={() => model.setMoveTarget(boundary)}
+      />
+    )
+  }
+
   const deleteBlock = () => {
     if (block.type === 'image') {
       imageUpload.setRemoveBlock(block)
@@ -87,6 +114,7 @@ export const EditorBlockRow = ({
     >
       {!readOnly ? (
         <>
+          {renderMoveTarget(index)}
           <BlockToolbar
             block={block}
             disabled={disabled}
@@ -110,7 +138,7 @@ export const EditorBlockRow = ({
               )
             }}
             onDelete={deleteBlock}
-            onDuplicate={() => model.duplicateToolbarBlock(block.id)}
+            onDuplicate={() => model.duplicateBlocks([block.id])}
             onInsert={(type) => {
               if (type === 'image') {
                 model.setToolbarBlockId(null)
@@ -185,6 +213,7 @@ export const EditorBlockRow = ({
           readOnly={readOnly}
           selectedImageBlockId={selectedImageBlockId}
           onSelectImage={(blockId, anchor) => {
+            model.clearBlockSelection()
             model.closeInsertMenu(false)
             model.setToolbarBlockId(null)
             interactions.dismissTextToolbar()
@@ -192,6 +221,7 @@ export const EditorBlockRow = ({
           }}
         />
       </div>
+      {index === model.blocks.length - 1 ? renderMoveTarget(index + 1, true) : null}
       {!readOnly && insertMenu?.blockId === block.id ? (
         <BlockInsertMenu
           disabled={disabled}

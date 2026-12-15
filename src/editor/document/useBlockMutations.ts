@@ -3,10 +3,10 @@ import { useCallback, type MutableRefObject } from 'react'
 import { createParagraphBlock } from '@/model/blockModel'
 import {
   canConvertBlock,
-  convertBlockType,
+  convertBlockChoice,
   createBlockByType,
-  duplicateBlock,
   exitListItem,
+  getDeleteFocusTarget,
   insertBlockAfter,
   insertBlockBefore,
   moveBlock,
@@ -33,6 +33,8 @@ type BlockMutationDeps = {
     blockId: string,
     position?: 'start' | 'end' | { offset: number },
   ) => void
+  clearBlockSelection: () => void
+  selectBlock: (blockId: string, mode: 'toggle' | 'range') => void
   insertMenu: InsertionTarget | null
   closeInsertMenu: (restoreFocus?: boolean) => void
 }
@@ -41,6 +43,8 @@ export const useBlockMutations = ({
   blocksRef,
   commit,
   focusBlock,
+  clearBlockSelection,
+  selectBlock,
   insertMenu,
   closeInsertMenu,
 }: BlockMutationDeps) => {
@@ -122,10 +126,7 @@ export const useBlockMutations = ({
       const current = blocksRef.current
       const source = current.find((block) => block.id === blockId)
       if (!source || !canConvertBlock(source, choice).allowed) return
-      let next = convertBlockType(current, blockId, choice.type)
-      if (choice.type === 'heading' && choice.level) {
-        next = updateBlock(next, blockId, { level: choice.level })
-      }
+      let next = convertBlockChoice(current, blockId, choice)
       if (options?.resetContent) {
         if (choice.type === 'heading') {
           next = updateBlock(next, blockId, { html: '' })
@@ -151,23 +152,21 @@ export const useBlockMutations = ({
     [blocksRef, commit, focusBlock],
   )
 
-  const duplicateToolbarBlock = useCallback(
-    (blockId: string) => {
-      commit(duplicateBlock(blocksRef.current, blockId))
-      focusBlock(blockId)
-    },
-    [blocksRef, commit, focusBlock],
-  )
-
   const deleteToolbarBlock = useCallback(
     (blockId: string) => {
       const current = blocksRef.current
-      const index = current.findIndex((block) => block.id === blockId)
-      const focusId = current[index + 1]?.id ?? current[index - 1]?.id
-      commit(removeBlock(current, blockId))
-      if (focusId) focusBlock(focusId)
+      const next = removeBlock(current, blockId)
+      const target = getDeleteFocusTarget(current, [blockId], next)
+      commit(next)
+      if (!target) return
+      if (target.selectOnly) {
+        clearBlockSelection()
+        selectBlock(target.blockId, 'toggle')
+        return
+      }
+      focusBlock(target.blockId, target.position)
     },
-    [blocksRef, commit, focusBlock],
+    [blocksRef, clearBlockSelection, commit, focusBlock, selectBlock],
   )
 
   const exitListBlockItem = useCallback(
@@ -215,7 +214,6 @@ export const useBlockMutations = ({
     insertImageBlock,
     convertBlock,
     moveToolbarBlock,
-    duplicateToolbarBlock,
     deleteToolbarBlock,
     exitListBlockItem,
     splitTextBlock,

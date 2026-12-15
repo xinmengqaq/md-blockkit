@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { parseMarkdownToBlocks } from '@/markdown/parseMarkdown'
+import { createParagraphBlock } from '@/model/blockModel'
 import { serializeBlocksToMarkdown } from '@/markdown/serializeMarkdown'
 import {
   coalesceHistory,
   createHistory,
   pushHistory,
   redoHistory,
+  setHistorySelection,
   undoHistory,
   type HistoryCommitOptions,
 } from '@/model/history'
-import type { EditorBlock } from '@/model/types'
+import type { BlockSelectionSnapshot, EditorBlock } from '@/model/types'
 
 const HISTORY_COALESCE_MS = 800
 
@@ -28,6 +30,11 @@ export const useDocumentSession = (
   const afterEmitRef = useRef<(next: EditorBlock[]) => void>(() => {})
   const disabledRef = useRef(disabled)
   const historyGroupRef = useRef<{ key: string; at: number } | null>(null)
+  const restoreSelectionRef = useRef<
+    ((selection: BlockSelectionSnapshot | null) => void) | null
+  >(null)
+  const [tailDraftId, setTailDraftId] = useState<string | null>(null)
+  const tailDraftRef = useRef<string | null>(null)
 
   onChangeRef.current = onChange
   disabledRef.current = disabled
@@ -37,6 +44,8 @@ export const useDocumentSession = (
     blocksRef.current = parsed
     historyRef.current = createHistory(parsed)
     historyGroupRef.current = null
+    tailDraftRef.current = null
+    setTailDraftId(null)
     setBlocks(parsed)
     pendingExternalValueRef.current = null
     return parsed
@@ -49,9 +58,43 @@ export const useDocumentSession = (
     afterEmitRef.current(next)
   }, [])
 
+  const appendTailDraft = useCallback(() => {
+    if (disabledRef.current) return null
+    const existing = tailDraftRef.current
+    if (existing && blocksRef.current.some((block) => block.id === existing)) {
+      return existing
+    }
+    const paragraph = createParagraphBlock()
+    const next = [...blocksRef.current, paragraph]
+    blocksRef.current = next
+    setBlocks(next)
+    tailDraftRef.current = paragraph.id
+    setTailDraftId(paragraph.id)
+    return paragraph.id
+  }, [])
+
+  const discardTailDraft = useCallback((blockId?: string) => {
+    const currentDraft = tailDraftRef.current
+    if (!currentDraft || (blockId && blockId !== currentDraft)) return
+    tailDraftRef.current = null
+    setTailDraftId(null)
+    if (!blocksRef.current.some((block) => block.id === currentDraft)) return
+    const next = blocksRef.current.filter((block) => block.id !== currentDraft)
+    if (!next.length) return
+    blocksRef.current = next
+    setBlocks(next)
+  }, [])
+
   const breakHistoryGroup = useCallback(() => {
     historyGroupRef.current = null
   }, [])
+
+  const recordSelectionSnapshot = useCallback(
+    (selection: BlockSelectionSnapshot | null) => {
+      historyRef.current = setHistorySelection(historyRef.current, selection)
+    },
+    [],
+  )
 
   const revertHistoryGroup = useCallback(
     (key: string) => {
@@ -61,13 +104,18 @@ export const useDocumentSession = (
       const history = historyRef.current
       const previous = history.past.at(-1)
       if (!previous) return
+      const previousSelection = history.pastSelections.at(-1) ?? null
       historyRef.current = {
         past: history.past.slice(0, -1),
         present: previous,
         future: [],
+        pastSelections: history.pastSelections.slice(0, -1),
+        presentSelection: previousSelection,
+        futureSelections: [],
       }
       historyGroupRef.current = null
       emit(previous)
+      restoreSelectionRef.current?.(previousSelection)
     },
     [emit],
   )
@@ -88,6 +136,10 @@ export const useDocumentSession = (
         options?.historyKey === undefined
           ? null
           : { key: options.historyKey, at: now }
+      if (tailDraftRef.current) {
+        tailDraftRef.current = null
+        setTailDraftId(null)
+      }
       emit(next)
     },
     [emit],
@@ -102,7 +154,12 @@ export const useDocumentSession = (
         direction === 'undo' ? undoHistory(current) : redoHistory(current)
       if (next === current) return
       historyRef.current = next
+      if (tailDraftRef.current) {
+        tailDraftRef.current = null
+        setTailDraftId(null)
+      }
       emit(next.present)
+      restoreSelectionRef.current?.(next.presentSelection)
     },
     [emit],
   )
@@ -119,6 +176,11 @@ export const useDocumentSession = (
     applyHistory,
     breakHistoryGroup,
     revertHistoryGroup,
+    recordSelectionSnapshot,
+    restoreSelectionRef,
+    tailDraftId,
+    appendTailDraft,
+    discardTailDraft,
     value,
     afterEmitRef,
   }
