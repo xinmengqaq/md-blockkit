@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { MarkdownImportControl } from '@/editor/toolbars/MarkdownImportControl'
@@ -109,6 +109,77 @@ SELECT version();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '无法读取 Markdown 文件，请重新选择',
     )
+    expect(onImport).not.toHaveBeenCalled()
+  })
+
+  it('读取期间切换 disabled 时应取消且不写入或提示', async () => {
+    let resolveText!: (content: string) => void
+    const pendingFile = Object.assign(
+      new File(['正文'], 'pending.md', { type: 'text/markdown' }),
+      {
+        text: vi.fn(
+          () =>
+            new Promise<string>((resolve) => {
+              resolveText = resolve
+            }),
+        ),
+      },
+    )
+    const onImport = vi.fn()
+    const { rerender } = render(
+      <MarkdownImportControl
+        currentContent="已有正文"
+        disabled={false}
+        onImport={onImport}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('选择 Markdown 文件'), {
+      target: { files: [pendingFile] },
+    })
+    rerender(
+      <MarkdownImportControl
+        currentContent="已有正文"
+        disabled
+        onImport={onImport}
+      />,
+    )
+
+    await act(async () => {
+      resolveText('# 迟到的导入')
+      await Promise.resolve()
+    })
+
+    expect(onImport).not.toHaveBeenCalled()
+    expect(screen.queryByText('覆盖当前正文')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('覆盖确认弹窗打开时切换 disabled 应关闭弹窗', async () => {
+    const onImport = vi.fn()
+    const { rerender } = render(
+      <MarkdownImportControl
+        currentContent="已有正文"
+        disabled={false}
+        onImport={onImport}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('选择 Markdown 文件'), {
+      target: { files: [markdownFile('note.md', '# 导入正文')] },
+    })
+    expect(await screen.findByText('覆盖当前正文')).toBeInTheDocument()
+
+    rerender(
+      <MarkdownImportControl
+        currentContent="已有正文"
+        disabled
+        onImport={onImport}
+      />,
+    )
+
+    expect(screen.queryByText('覆盖当前正文')).not.toBeInTheDocument()
     expect(onImport).not.toHaveBeenCalled()
   })
 })

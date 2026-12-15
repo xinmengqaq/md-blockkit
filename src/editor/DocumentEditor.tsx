@@ -20,16 +20,18 @@ export const DocumentEditor = ({
   onImageDraftCreate,
   onImageDraftRelease,
 }: DocumentEditorProps) => {
-  const model = useBlockEditorModel(value, onChange)
+  const model = useBlockEditorModel(value, onChange, disabled)
   const imageUpload = useEditorImageUpload({
     model,
     imageDrafts,
+    disabled,
     onDraftCreate: onImageDraftCreate,
     onDraftRelease: onImageDraftRelease,
   })
   const interactions = useBlockEditorInteractions(
     model,
     readOnly,
+    disabled,
     onSaveShortcut,
     () => imageUpload.setError('不支持粘贴图片，请使用“上传图片”按钮'),
   )

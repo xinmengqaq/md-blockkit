@@ -12,6 +12,7 @@ import type { EditorBlock } from '@/model/types'
 
 type EditorBlockContentProps = {
   block: EditorBlock
+  disabled: boolean
   interactions: BlockEditorInteractions
   model: BlockEditorModel
   placeholder?: string
@@ -22,6 +23,7 @@ type EditorBlockContentProps = {
 
 export const EditorBlockContent = ({
   block,
+  disabled,
   interactions,
   model,
   placeholder,
@@ -36,6 +38,7 @@ export const EditorBlockContent = ({
       return (
         <ParagraphBlock
           block={block}
+          disabled={disabled}
           placeholder={placeholder}
           readOnly={readOnly}
           onChange={model.replaceBlock}
@@ -49,6 +52,7 @@ export const EditorBlockContent = ({
       return (
         <HeadingBlock
           block={block}
+          disabled={disabled}
           readOnly={readOnly}
           onChange={model.replaceBlock}
           onKeyDown={onKeyDown}
@@ -58,6 +62,7 @@ export const EditorBlockContent = ({
       return (
         <QuoteBlock
           block={block}
+          disabled={disabled}
           readOnly={readOnly}
           onChange={model.replaceBlock}
           onKeyDown={onKeyDown}
@@ -69,6 +74,7 @@ export const EditorBlockContent = ({
       return (
         <ListBlock
           block={block}
+          disabled={disabled}
           readOnly={readOnly}
           onChange={model.replaceBlock}
           onExitItem={(itemId) => model.exitListBlockItem(block.id, itemId)}
@@ -79,6 +85,7 @@ export const EditorBlockContent = ({
       return (
         <CodeBlock
           block={block}
+          disabled={disabled}
           readOnly={readOnly}
           onChange={model.replaceBlock}
         />
@@ -87,6 +94,7 @@ export const EditorBlockContent = ({
       return (
         <ImageBlock
           block={block}
+          disabled={disabled}
           readOnly={readOnly}
           selected={selectedImageBlockId === block.id}
           onSelect={(anchor) => onSelectImage(block.id, anchor)}
@@ -96,6 +104,7 @@ export const EditorBlockContent = ({
       return (
         <TableBlock
           block={block}
+          disabled={disabled}
           readOnly={readOnly}
           onChange={model.replaceBlock}
           onDelete={() => model.deleteToolbarBlock(block.id)}

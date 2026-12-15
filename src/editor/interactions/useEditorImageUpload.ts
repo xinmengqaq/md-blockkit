@@ -1,5 +1,6 @@
-import { type ChangeEvent, useRef, useState } from 'react'
+import { type ChangeEvent, useEffect, useRef, useState } from 'react'
 
+import { releaseImageDraft } from '@/images/drafts'
 import type { ImageDraft } from '@/images/types'
 
 import type { ImageBlock } from '@/model/types'
@@ -21,6 +22,7 @@ type PendingImageAction =
 type EditorImageUploadOptions = {
   model: BlockEditorModel
   imageDrafts: ReadonlyMap<string, ImageDraft>
+  disabled?: boolean
   onDraftCreate?: (draft: ImageDraft) => void
   onDraftRelease?: (previewUrl: string) => void
 }
@@ -87,6 +89,7 @@ const removeImageBlock = (block: ImageBlock, model: BlockEditorModel) => {
 export const useEditorImageUpload = ({
   model,
   imageDrafts,
+  disabled = false,
   onDraftCreate,
 }: EditorImageUploadOptions) => {
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -97,8 +100,32 @@ export const useEditorImageUpload = ({
   const [removeBlock, setRemoveBlock] = useState<ImageBlock | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [preparingCrop, setPreparingCrop] = useState(false)
+  const disabledRef = useRef(disabled)
+  const operationRef = useRef(0)
+  const mountedRef = useRef(false)
+  disabledRef.current = disabled
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      operationRef.current += 1
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!disabled) return
+    operationRef.current += 1
+    setCropFile(null)
+    setPendingAction(null)
+    setRemoveBlock(null)
+    setError(null)
+    setPreparingCrop(false)
+  }, [disabled])
 
   const openPicker = (action: PendingImageAction) => {
+    if (disabledRef.current) return
+    operationRef.current += 1
     setError(null)
     setPendingAction(action)
     fileInputRef.current?.click()
@@ -106,7 +133,7 @@ export const useEditorImageUpload = ({
 
   const selectFile = (event: ChangeEvent<HTMLInputElement>) => {
     const { file, error: nextError } = readSelectedContentFile(event)
-    if (!file) return
+    if (!file || disabledRef.current) return
     if (nextError) {
       setError(nextError)
       setPendingAction(null)
@@ -116,10 +143,20 @@ export const useEditorImageUpload = ({
   }
 
   const applyDraft = (draft: ImageDraft) => {
+    if (disabledRef.current) {
+      releaseImageDraft(draft)
+      return
+    }
     const action = pendingAction
-    if (!action) return
+    if (!action) {
+      releaseImageDraft(draft)
+      return
+    }
     const replacedUrl = applyImageDraft(action, draft, model)
-    if (replacedUrl === undefined) return
+    if (replacedUrl === undefined) {
+      releaseImageDraft(draft)
+      return
+    }
     onDraftCreate?.(draft)
     setError(null)
   }
@@ -130,20 +167,38 @@ export const useEditorImageUpload = ({
   }
 
   const recrop = async (block: ImageBlock) => {
+    if (disabledRef.current) return
+    const operation = ++operationRef.current
     setPreparingCrop(true)
     setError(null)
     try {
+      const file = await getRecropFile(block, imageDrafts)
+      if (
+        !mountedRef.current ||
+        disabledRef.current ||
+        operation !== operationRef.current
+      ) {
+        return
+      }
       setPendingAction({ kind: 'replace', blockId: block.id })
-      setCropFile(await getRecropFile(block, imageDrafts))
+      setCropFile(file)
     } catch {
-      setError('当前图片无法重新裁剪，请改用更换图片')
+      if (
+        mountedRef.current &&
+        !disabledRef.current &&
+        operation === operationRef.current
+      ) {
+        setError('当前图片无法重新裁剪，请改用更换图片')
+      }
     } finally {
-      setPreparingCrop(false)
+      if (operation === operationRef.current && mountedRef.current) {
+        setPreparingCrop(false)
+      }
     }
   }
 
   const confirmRemove = () => {
-    if (!removeBlock) return
+    if (disabledRef.current || !removeBlock) return
     removeImageBlock(removeBlock, model)
     setRemoveBlock(null)
   }

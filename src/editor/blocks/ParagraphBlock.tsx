@@ -5,6 +5,7 @@ import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
 
 type ParagraphBlockProps = {
   block: TextBlock
+  disabled: boolean
   readOnly: boolean
   placeholder?: string
   onChange: (block: TextBlock) => void
@@ -14,6 +15,7 @@ type ParagraphBlockProps = {
 
 const ParagraphBlockComponent = ({
   block,
+  disabled,
   readOnly,
   placeholder,
   onChange,
@@ -24,6 +26,7 @@ const ParagraphBlockComponent = ({
   const { ref, dangerouslySetInnerHTML } =
     useSyncedEditableHtml<HTMLParagraphElement>(block.html)
   const commitInput = (editable: HTMLElement) => {
+    if (readOnly || disabled) return
     onChange({ ...block, html: editable.innerHTML })
     onTextChange(editable.textContent ?? '')
   }
@@ -32,7 +35,7 @@ const ParagraphBlockComponent = ({
     <p
       ref={ref}
       className="block-editor__paragraph block-editor__editable"
-      contentEditable={!readOnly}
+      contentEditable={!readOnly && !disabled}
       data-editor-input
       data-placeholder={placeholder}
       onInput={(event) => {
@@ -56,6 +59,7 @@ export const ParagraphBlock = memo(
   ParagraphBlockComponent,
   (previous, next) =>
     previous.block === next.block &&
+    previous.disabled === next.disabled &&
     previous.readOnly === next.readOnly &&
     previous.placeholder === next.placeholder,
 )

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { getRectangularTableSelection } from '@/model/commands'
 import type { TableBlock } from '@/model/types'
@@ -19,6 +19,12 @@ export const useTableSelection = (block: TableBlock) => {
     return openMenu
   }
 
+  const clearSelection = useCallback(() => {
+    setSelectedIds([])
+    setAnchorId(null)
+    setActiveId(null)
+  }, [])
+
   return {
     selectedIds,
     setSelectedIds,
@@ -26,5 +32,6 @@ export const useTableSelection = (block: TableBlock) => {
     activeId,
     setActiveId,
     selectCell,
+    clearSelection,
   }
 }

@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { act, DocumentEditor, fireEvent, render, screen } from '../helpers'
 
-
 // 批次 A 基线：断言 v0.1.1 的“实际行为”，不是期望行为。
 // 批次 B 修复对应缺陷时逐条改写为正确行为，避免顺手更新测试掩盖不兼容。
 
@@ -85,9 +84,9 @@ describe('基线：段中光标（P0-1）', () => {
 
     const newParagraph = screen.getByText('外部新文档')
     expect(newParagraph).not.toBe(oldParagraph)
-    expect(newParagraph.contains(window.getSelection()?.anchorNode ?? null)).toBe(
-      false,
-    )
+    expect(
+      newParagraph.contains(window.getSelection()?.anchorNode ?? null),
+    ).toBe(false)
   })
 })
 
@@ -136,22 +135,23 @@ describe('基线：粘贴目标（P0-2）', () => {
 describe('基线：disabled 权限（P0-3）', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('disabled 时仍可输入和粘贴，块工具只是被禁用', () => {
+  it('disabled 时阻断文本输入和粘贴，块工具保持禁用', () => {
     const onChange = vi.fn()
     render(<DocumentEditor disabled value="前半后半" onChange={onChange} />)
     const paragraph = screen.getByText('前半后半')
 
-    expect(paragraph).toHaveAttribute('contenteditable', 'true')
+    expect(paragraph).toHaveAttribute('contenteditable', 'false')
     expect(screen.getByRole('button', { name: '在此块后插入' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '打开块工具' })).toBeDisabled()
 
     paragraph.innerHTML = '被改了'
     fireEvent.input(paragraph)
-    expect(onChange).toHaveBeenLastCalledWith('被改了')
+    expect(onChange).not.toHaveBeenCalled()
 
     fireEvent.paste(paragraph, {
       clipboardData: { types: ['text/plain'], getData: () => '粘贴' },
     })
-    expect(onChange).toHaveBeenLastCalledWith('被改了\n\n粘贴')
+    expect(onChange).not.toHaveBeenCalled()
   })
 
   it('readOnly 会同时关闭输入与块工具（对照）', () => {

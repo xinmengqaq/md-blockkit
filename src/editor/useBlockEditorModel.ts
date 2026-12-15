@@ -13,8 +13,9 @@ import { useMultiBlockSelection } from './selection/useMultiBlockSelection'
 export const useBlockEditorModel = (
   value: string,
   onChange: (value: string) => void,
+  disabled = false,
 ) => {
-  const session = useDocumentSession(value, onChange)
+  const session = useDocumentSession(value, onChange, disabled)
   const chrome = useEditorChrome()
   const focus = useBlockFocus()
   const selection = useMultiBlockSelection(session, focus.focusBlock)

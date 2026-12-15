@@ -8,6 +8,7 @@ import type { CodeBlock as CodeBlockType } from '@/model/types'
 
 type CodeBlockProps = {
   block: CodeBlockType
+  disabled: boolean
   readOnly: boolean
   onChange: (block: CodeBlockType) => void
 }
@@ -17,9 +18,15 @@ const Editor =
   (EditorModule as unknown as { default?: typeof EditorModule }).default ??
   EditorModule
 
-export const CodeBlock = ({ block, readOnly, onChange }: CodeBlockProps) => {
+export const CodeBlock = ({
+  block,
+  disabled,
+  readOnly,
+  onChange,
+}: CodeBlockProps) => {
   const textareaId = useId()
   const [expanded, setExpanded] = useState(false)
+  const locked = readOnly || disabled
   const lineCount = block.code.split('\n').length
   const expandable = lineCount > 7 || block.code.length > 280
 
@@ -29,12 +36,13 @@ export const CodeBlock = ({ block, readOnly, onChange }: CodeBlockProps) => {
         <input
           aria-label="代码语言"
           className="block-editor__code-language"
-          disabled={readOnly}
+          disabled={locked}
           placeholder="语言"
           value={block.language ?? ''}
-          onChange={(event) =>
+          onChange={(event) => {
+            if (locked) return
             onChange({ ...block, language: event.target.value || undefined })
-          }
+          }}
         />
         {expandable ? (
           <button
@@ -66,7 +74,7 @@ export const CodeBlock = ({ block, readOnly, onChange }: CodeBlockProps) => {
       >
         <Editor
           className="block-editor__code-input"
-          disabled={readOnly}
+          disabled={locked}
           highlight={(code) => highlightCode(code, block.language)}
           insertSpaces
           padding={16}
@@ -76,6 +84,7 @@ export const CodeBlock = ({ block, readOnly, onChange }: CodeBlockProps) => {
           textareaId={textareaId}
           value={block.code}
           onKeyDown={(event) => {
+            if (locked) return
             const key = event.key.toLowerCase()
             if (
               (event.ctrlKey || event.metaKey) &&
@@ -85,7 +94,10 @@ export const CodeBlock = ({ block, readOnly, onChange }: CodeBlockProps) => {
               event.stopPropagation()
             }
           }}
-          onValueChange={(code) => onChange({ ...block, code })}
+          onValueChange={(code) => {
+            if (locked) return
+            onChange({ ...block, code })
+          }}
         />
       </div>
     </div>

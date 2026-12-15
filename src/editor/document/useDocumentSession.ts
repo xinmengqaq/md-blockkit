@@ -13,6 +13,7 @@ import type { EditorBlock } from '@/model/types'
 export const useDocumentSession = (
   value: string,
   onChange: (value: string) => void,
+  disabled = false,
 ) => {
   const [blocks, setBlocks] = useState(() => parseMarkdownToBlocks(value))
   const blocksRef = useRef(blocks)
@@ -21,8 +22,10 @@ export const useDocumentSession = (
   const pendingExternalValueRef = useRef<string | null>(null)
   const onChangeRef = useRef(onChange)
   const afterEmitRef = useRef<(next: EditorBlock[]) => void>(() => {})
+  const disabledRef = useRef(disabled)
 
   onChangeRef.current = onChange
+  disabledRef.current = disabled
 
   const applyExternalValue = useCallback((nextValue: string) => {
     const parsed = parseMarkdownToBlocks(nextValue)
@@ -42,6 +45,7 @@ export const useDocumentSession = (
 
   const commit = useCallback(
     (next: EditorBlock[]) => {
+      if (disabledRef.current) return
       historyRef.current = pushHistory(historyRef.current, next)
       emit(next)
     },
@@ -50,6 +54,7 @@ export const useDocumentSession = (
 
   const applyHistory = useCallback(
     (direction: 'undo' | 'redo') => {
+      if (disabledRef.current) return
       const current = historyRef.current
       const next =
         direction === 'undo' ? undoHistory(current) : redoHistory(current)

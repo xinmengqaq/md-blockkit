@@ -14,7 +14,10 @@ import {
   type EditorSelection,
 } from '../selection/selectionRange'
 import { selectEditorWordAtPoint } from '../selection/caret'
-import { normalizeEditorLink, setSelectionLink } from '../selection/inlineFormat'
+import {
+  normalizeEditorLink,
+  setSelectionLink,
+} from '../selection/inlineFormat'
 
 const isSameTextSelection = (
   current: EditorSelection | null,
@@ -24,7 +27,11 @@ const isSameTextSelection = (
   current?.start === next?.start &&
   current?.end === next?.end
 
-export const useTextToolbar = (model: BlockEditorModel, readOnly: boolean) => {
+export const useTextToolbar = (
+  model: BlockEditorModel,
+  readOnly: boolean,
+  disabled: boolean,
+) => {
   const [textSelection, setTextSelection] = useState<EditorSelection | null>(
     null,
   )
@@ -40,7 +47,7 @@ export const useTextToolbar = (model: BlockEditorModel, readOnly: boolean) => {
   }, [])
 
   useEffect(() => {
-    if (readOnly) {
+    if (readOnly || disabled) {
       dismissTextToolbar()
       return
     }
@@ -60,9 +67,10 @@ export const useTextToolbar = (model: BlockEditorModel, readOnly: boolean) => {
     document.addEventListener('selectionchange', updateTextSelection)
     return () =>
       document.removeEventListener('selectionchange', updateTextSelection)
-  }, [dismissTextToolbar, model, readOnly])
+  }, [dismissTextToolbar, model, readOnly, disabled])
 
   const runTextCommand = (command: (selection: EditorSelection) => void) => {
+    if (readOnly || disabled) return
     const selection = textSelectionRef.current
     if (!selection) return
     pendingContextSelectionRef.current = null
@@ -74,6 +82,7 @@ export const useTextToolbar = (model: BlockEditorModel, readOnly: boolean) => {
   }
 
   const setTextLink = (value: string) => {
+    if (readOnly || disabled) return false
     const href = normalizeEditorLink(value)
     if (!href) return false
     runTextCommand((selection) => setSelectionLink(selection, href))
@@ -81,7 +90,7 @@ export const useTextToolbar = (model: BlockEditorModel, readOnly: boolean) => {
   }
 
   const getTextToolbarSelection = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (readOnly) return null
+    if (readOnly || disabled) return null
     const target = event.target as HTMLElement
     const editable = target.closest<HTMLElement>('[data-editor-input]')
     if (
@@ -103,6 +112,7 @@ export const useTextToolbar = (model: BlockEditorModel, readOnly: boolean) => {
   }
 
   const showTextToolbar = (selection: EditorSelection) => {
+    if (readOnly || disabled) return
     model.setInsertAfterId(null)
     model.setToolbarBlockId(null)
     model.setShortcutDrawerOpen(false)
@@ -113,7 +123,7 @@ export const useTextToolbar = (model: BlockEditorModel, readOnly: boolean) => {
   const openTextToolbarOnRightMouseDown = (
     event: ReactMouseEvent<HTMLDivElement>,
   ) => {
-    if (event.button !== 2) return
+    if (event.button !== 2 || readOnly || disabled) return
     const selection = getTextToolbarSelection(event)
     if (!selection) return
     event.preventDefault()
@@ -124,6 +134,7 @@ export const useTextToolbar = (model: BlockEditorModel, readOnly: boolean) => {
   const openTextToolbarOnContextMenu = (
     event: ReactMouseEvent<HTMLDivElement>,
   ) => {
+    if (readOnly || disabled) return
     const target = event.target as HTMLElement
     const editable = target.closest<HTMLElement>('[data-editor-input]')
     if (

@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import type { EditorBlock, ImageBlock } from '@/model/types'
 
-export const useSelectedEditorImage = (blocks: EditorBlock[]) => {
+export const useSelectedEditorImage = (
+  blocks: EditorBlock[],
+  disabled = false,
+) => {
   const [selection, setSelection] = useState<{
     blockId: string
     anchor: HTMLElement
@@ -16,11 +19,18 @@ export const useSelectedEditorImage = (blocks: EditorBlock[]) => {
     if (selection && !block) setSelection(null)
   }, [block, selection])
 
-  return {
-    block,
-    selection,
-    clear: () => setSelection(null),
-    select: (blockId: string, anchor: HTMLElement) =>
-      setSelection({ blockId, anchor }),
-  }
+  useEffect(() => {
+    if (disabled && selection) setSelection(null)
+  }, [disabled, selection])
+
+  const clear = useCallback(() => setSelection(null), [])
+  const select = useCallback(
+    (blockId: string, anchor: HTMLElement) => {
+      if (disabled) return
+      setSelection({ blockId, anchor })
+    },
+    [disabled],
+  )
+
+  return { block, selection, clear, select }
 }

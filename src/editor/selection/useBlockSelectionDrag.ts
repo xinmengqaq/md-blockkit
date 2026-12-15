@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type MouseEvent,
@@ -61,6 +62,13 @@ export const useBlockSelectionDrag = (enabled: boolean) => {
   const [selectionRect, setSelectionRect] = useState<BlockSelectionRect | null>(
     null,
   )
+
+  useEffect(() => {
+    if (enabled) return
+    dragRef.current = null
+    suppressClickRef.current = false
+    setSelectionRect(null)
+  }, [enabled])
 
   const updateSelection = useCallback((event: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current

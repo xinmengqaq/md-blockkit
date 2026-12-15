@@ -1,5 +1,5 @@
 import { FileUp } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { ConfirmDialog } from '@/ui'
 
@@ -29,17 +29,31 @@ export const MarkdownImportControl = ({
   const inputRef = useRef<HTMLInputElement>(null)
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null)
   const [feedback, setFeedback] = useState<ImportFeedback | null>(null)
+  const disabledRef = useRef(disabled)
+  const readVersionRef = useRef(0)
+  disabledRef.current = disabled
+
+  useEffect(() => {
+    if (!disabled) return
+    readVersionRef.current += 1
+    setPendingImport(null)
+    setFeedback(null)
+  }, [disabled])
 
   const applyImport = (nextImport: PendingImport) => {
+    if (disabledRef.current) return
     onImport(nextImport.content)
     setPendingImport(null)
     setFeedback({ type: 'success', message: `已导入 ${nextImport.fileName}` })
   }
 
   const selectFile = async (file: File) => {
+    if (disabledRef.current) return
+    const readVersion = ++readVersionRef.current
     setFeedback(null)
     try {
       const content = await readMarkdownFile(file)
+      if (disabledRef.current || readVersion !== readVersionRef.current) return
       const nextImport = { content, fileName: file.name }
       if (currentContent.trim()) {
         setPendingImport(nextImport)
@@ -47,6 +61,7 @@ export const MarkdownImportControl = ({
         applyImport(nextImport)
       }
     } catch (error) {
+      if (disabledRef.current || readVersion !== readVersionRef.current) return
       setFeedback({
         type: 'error',
         message:
@@ -67,7 +82,7 @@ export const MarkdownImportControl = ({
         onChange={(event) => {
           const file = event.target.files?.[0]
           event.target.value = ''
-          if (file) void selectFile(file)
+          if (file && !disabledRef.current) void selectFile(file)
         }}
       />
       <button
@@ -91,11 +106,11 @@ export const MarkdownImportControl = ({
         cancelText="保留当前正文"
         confirmText="确认导入"
         description={`将使用“${pendingImport?.fileName ?? ''}”的内容覆盖当前正文。`}
-        open={Boolean(pendingImport)}
+        open={Boolean(pendingImport) && !disabled}
         title="覆盖当前正文"
         onCancel={() => setPendingImport(null)}
         onConfirm={() => {
-          if (pendingImport) applyImport(pendingImport)
+          if (pendingImport && !disabledRef.current) applyImport(pendingImport)
         }}
       />
     </div>

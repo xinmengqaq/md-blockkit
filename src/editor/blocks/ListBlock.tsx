@@ -1,9 +1,4 @@
-import {
-  memo,
-  type KeyboardEvent,
-  type MutableRefObject,
-  useRef,
-} from 'react'
+import { memo, type KeyboardEvent, type MutableRefObject, useRef } from 'react'
 
 import {
   changeListItemIndent,
@@ -30,6 +25,7 @@ const getListKeyboardAction = (
 
 type ListBlockProps = {
   block: ListBlockType
+  disabled: boolean
   readOnly: boolean
   onChange: (block: ListBlockType) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
@@ -39,6 +35,7 @@ type ListBlockProps = {
 type ListItemEditableProps = {
   itemId: string
   html: string
+  disabled: boolean
   readOnly: boolean
   composingItemRef: MutableRefObject<string | null>
   onCommit: (itemId: string, editable: HTMLElement) => void
@@ -48,6 +45,7 @@ type ListItemEditableProps = {
 const ListItemEditable = ({
   itemId,
   html,
+  disabled,
   readOnly,
   composingItemRef,
   onCommit,
@@ -55,14 +53,16 @@ const ListItemEditable = ({
 }: ListItemEditableProps) => {
   const { ref, dangerouslySetInnerHTML } =
     useSyncedEditableHtml<HTMLSpanElement>(html)
+  const locked = readOnly || disabled
 
   return (
     <span
       ref={ref}
       className="block-editor__editable"
-      contentEditable={!readOnly}
+      contentEditable={!locked}
       data-editor-input
       onInput={(event) => {
+        if (locked) return
         if (composingItemRef.current !== itemId) {
           onCommit(itemId, event.currentTarget)
         }
@@ -72,7 +72,7 @@ const ListItemEditable = ({
       }}
       onCompositionEnd={(event) => {
         composingItemRef.current = null
-        onCommit(itemId, event.currentTarget)
+        if (!locked) onCommit(itemId, event.currentTarget)
       }}
       onKeyDown={onKeyDown}
       suppressContentEditableWarning
@@ -83,6 +83,7 @@ const ListItemEditable = ({
 
 const ListBlockComponent = ({
   block,
+  disabled,
   readOnly,
   onChange,
   onKeyDown,
@@ -91,7 +92,9 @@ const ListBlockComponent = ({
   const Tag = block.type === 'ordered-list' ? 'ol' : 'ul'
   const listRef = useRef<HTMLOListElement & HTMLUListElement>(null)
   const composingItemRef = useRef<string | null>(null)
+  const locked = readOnly || disabled
   const commitItem = (itemId: string, editable: HTMLElement) => {
+    if (locked) return
     onChange({
       ...block,
       items: block.items.map((current) =>
@@ -129,8 +132,9 @@ const ListBlockComponent = ({
             <input
               aria-label={`任务 ${index + 1}`}
               checked={Boolean(item.checked)}
-              disabled={readOnly}
-              onChange={(event) =>
+              disabled={locked}
+              onChange={(event) => {
+                if (locked) return
                 onChange({
                   ...block,
                   items: block.items.map((current) =>
@@ -139,16 +143,18 @@ const ListBlockComponent = ({
                       : current,
                   ),
                 })
-              }
+              }}
               type="checkbox"
             />
           ) : null}
           <ListItemEditable
             composingItemRef={composingItemRef}
+            disabled={disabled}
             html={item.html}
             itemId={item.id}
             onCommit={commitItem}
             onKeyDown={(event) => {
+              if (locked) return
               if (event.nativeEvent.isComposing) {
                 onKeyDown(event)
                 return
@@ -202,5 +208,7 @@ const ListBlockComponent = ({
 export const ListBlock = memo(
   ListBlockComponent,
   (previous, next) =>
-    previous.block === next.block && previous.readOnly === next.readOnly,
+    previous.block === next.block &&
+    previous.disabled === next.disabled &&
+    previous.readOnly === next.readOnly,
 )

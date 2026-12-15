@@ -6,10 +6,11 @@ import { getClipboardBlocks } from './clipboard'
 export const createPasteBlocksHandler = (
   model: BlockEditorModel,
   readOnly: boolean,
+  disabled: boolean,
   onImagePasteRejected?: () => void,
 ) => {
   return (event: ClipboardEvent<HTMLDivElement>) => {
-    if (readOnly) return
+    if (readOnly || disabled) return
     const containsImage =
       Array.from(event.clipboardData.items ?? []).some(
         (item) => item.kind === 'file' && item.type.startsWith('image/'),

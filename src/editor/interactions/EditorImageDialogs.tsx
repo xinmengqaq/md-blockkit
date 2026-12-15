@@ -42,12 +42,12 @@ export const EditorImageDialogs = ({
       />
       <ImageCropDialog
         file={imageUpload.cropFile}
-        open={Boolean(imageUpload.cropFile)}
+        open={Boolean(imageUpload.cropFile) && !disabled}
         onApply={imageUpload.applyDraft}
         onClose={imageUpload.closeCrop}
       />
       <Modal
-        open={Boolean(removeBlock)}
+        open={Boolean(removeBlock) && !disabled}
         title="移除正文图片"
         onClose={() => imageUpload.setRemoveBlock(null)}
         footer={

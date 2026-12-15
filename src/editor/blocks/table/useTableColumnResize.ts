@@ -12,11 +12,16 @@ type ColumnDrag = {
 export const useTableColumnResize = (
   block: TableBlock,
   onChange: (block: TableBlock) => void,
+  disabled = false,
 ) => {
   const [columnDrag, setColumnDrag] = useState<ColumnDrag | null>(null)
 
   useEffect(() => {
-    if (!columnDrag) return
+    if (disabled) setColumnDrag(null)
+  }, [disabled])
+
+  useEffect(() => {
+    if (disabled || !columnDrag) return
     const onMouseMove = (event: globalThis.MouseEvent) => {
       onChange(
         setTableColumnWidth(
@@ -33,7 +38,7 @@ export const useTableColumnResize = (
       window.removeEventListener('mousemove', onMouseMove)
       window.removeEventListener('mouseup', onMouseUp)
     }
-  }, [block, columnDrag, onChange])
+  }, [block, columnDrag, disabled, onChange])
 
   return { setColumnDrag }
 }

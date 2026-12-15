@@ -8,10 +8,11 @@ import type { BlockEditorModel } from './useBlockEditorModel'
 export const useBlockEditorInteractions = (
   model: BlockEditorModel,
   readOnly: boolean,
+  disabled: boolean,
   onSaveShortcut?: () => void,
   onImagePasteRejected?: () => void,
 ) => {
-  const textToolbar = useTextToolbar(model, readOnly)
+  const textToolbar = useTextToolbar(model, readOnly, disabled)
   const dismissFloatingUi = useFloatingUiDismiss(
     model,
     textToolbar.textSelection,
@@ -21,6 +22,7 @@ export const useBlockEditorInteractions = (
   const { blockKeyDown, editorKeyDown } = createEditorKeyboardHandlers(
     model,
     readOnly,
+    disabled,
     textToolbar.textSelectionRef,
     textToolbar.runTextCommand,
     textToolbar.setTextLink,
@@ -29,6 +31,7 @@ export const useBlockEditorInteractions = (
 
   // 输入层识别 Markdown 快捷语法，文档层只接收转换目标
   const applyMarkdownShortcut = (blockId: string, text: string) => {
+    if (readOnly || disabled) return
     const choice = getMarkdownBlockShortcut(text)
     if (!choice) return
     model.convertBlock(blockId, choice, { resetContent: true })
@@ -41,6 +44,7 @@ export const useBlockEditorInteractions = (
     pasteBlocks: createPasteBlocksHandler(
       model,
       readOnly,
+      disabled,
       onImagePasteRejected,
     ),
     applyMarkdownShortcut,

@@ -5,6 +5,7 @@ import type { ImageBlock as ImageBlockType } from '@/model/types'
 
 type ImageBlockProps = {
   block: ImageBlockType
+  disabled: boolean
   readOnly: boolean
   selected?: boolean
   onSelect?: (element: HTMLElement) => void
@@ -12,11 +13,13 @@ type ImageBlockProps = {
 
 export const ImageBlock = ({
   block,
+  disabled,
   readOnly,
   selected,
   onSelect,
 }: ImageBlockProps) => {
   const [failed, setFailed] = useState(false)
+  const locked = readOnly || disabled
   const justifyItems =
     block.align === 'left'
       ? 'start'
@@ -31,9 +34,13 @@ export const ImageBlock = ({
       aria-selected={selected || undefined}
       className="block-editor__image"
       style={{ textAlign: block.align, justifyItems }}
-      tabIndex={readOnly ? undefined : 0}
-      onClick={(event) => onSelect?.(event.currentTarget)}
-      onFocus={(event) => onSelect?.(event.currentTarget)}
+      tabIndex={locked ? undefined : 0}
+      onClick={(event) => {
+        if (!locked) onSelect?.(event.currentTarget)
+      }}
+      onFocus={(event) => {
+        if (!locked) onSelect?.(event.currentTarget)
+      }}
     >
       {!block.url || failed ? (
         <div className="block-editor__image-placeholder">

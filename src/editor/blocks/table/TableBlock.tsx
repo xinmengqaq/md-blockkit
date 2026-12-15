@@ -3,6 +3,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type MutableRefObject,
   memo,
+  useEffect,
   useMemo,
   useRef,
 } from 'react'
@@ -24,6 +25,7 @@ import { useTableSelection } from './useTableSelection'
 
 type TableBlockProps = {
   block: TableBlockType
+  disabled: boolean
   readOnly: boolean
   onChange: (block: TableBlockType) => void
   onDelete: () => void
@@ -33,6 +35,7 @@ type TableBlockProps = {
 type TableCellEditableProps = {
   cellId: string
   html: string
+  disabled: boolean
   readOnly: boolean
   composingCellRef: MutableRefObject<string | null>
   onCommit: (cellId: string, editable: HTMLElement) => void
@@ -42,6 +45,7 @@ type TableCellEditableProps = {
 const TableCellEditable = ({
   cellId,
   html,
+  disabled,
   readOnly,
   composingCellRef,
   onCommit,
@@ -49,15 +53,17 @@ const TableCellEditable = ({
 }: TableCellEditableProps) => {
   const { ref, dangerouslySetInnerHTML } =
     useSyncedEditableHtml<HTMLSpanElement>(html)
+  const locked = readOnly || disabled
 
   return (
     <span
       ref={ref}
       className="block-editor__editable"
-      contentEditable={!readOnly}
+      contentEditable={!locked}
       data-editor-input
       data-table-cell-input
       onInput={(event) => {
+        if (locked) return
         if (composingCellRef.current !== cellId) {
           onCommit(cellId, event.currentTarget)
         }
@@ -67,7 +73,7 @@ const TableCellEditable = ({
       }}
       onCompositionEnd={(event) => {
         composingCellRef.current = null
-        onCommit(cellId, event.currentTarget)
+        if (!locked) onCommit(cellId, event.currentTarget)
       }}
       onKeyDown={onKeyDown}
       suppressContentEditableWarning
@@ -78,6 +84,7 @@ const TableCellEditable = ({
 
 const TableBlockComponent = ({
   block,
+  disabled,
   readOnly,
   onChange,
   onDelete,
@@ -85,8 +92,9 @@ const TableBlockComponent = ({
 }: TableBlockProps) => {
   const wrapRef = useRef<HTMLDivElement>(null)
   const composingCellRef = useRef<string | null>(null)
+  const locked = readOnly || disabled
   const selection = useTableSelection(block)
-  const { setColumnDrag } = useTableColumnResize(block, onChange)
+  const { setColumnDrag } = useTableColumnResize(block, onChange, locked)
   const areas = useMemo(() => getTableCellAreas(block), [block])
   const dimensions = useMemo(() => getTableDimensions(block), [block])
   const activeArea =
@@ -100,11 +108,21 @@ const TableBlockComponent = ({
     selectedIds: selection.selectedIds,
     setSelectedIds: selection.setSelectedIds,
     setActiveId: selection.setActiveId,
+    disabled: locked,
     onChange,
     onDelete,
   })
+  const { clearSelection } = selection
+  const { closeMenu } = menu
+
+  useEffect(() => {
+    if (!locked) return
+    clearSelection()
+    closeMenu()
+  }, [clearSelection, closeMenu, locked])
 
   const commitCell = (cellId: string, editable: HTMLElement) => {
+    if (locked) return
     onChange({
       ...block,
       rows: block.rows.map((currentRow) =>
@@ -118,6 +136,7 @@ const TableBlockComponent = ({
   }
 
   const handleCellKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (locked) return
     if (event.nativeEvent.isComposing) {
       onKeyDown(event)
       return
@@ -193,16 +212,16 @@ const TableBlockComponent = ({
                       rowSpan={cell.rowspan}
                       style={{ textAlign: cell.align }}
                       onClick={(event) =>
-                        !readOnly &&
-                        selection.selectCell(cell.id, event.shiftKey)
+                        !locked && selection.selectCell(cell.id, event.shiftKey)
                       }
                       onContextMenu={(event) =>
-                        !readOnly && handleContextMenu(event, cell.id)
+                        !locked && handleContextMenu(event, cell.id)
                       }
                     >
                       <TableCellEditable
                         cellId={cell.id}
                         composingCellRef={composingCellRef}
+                        disabled={disabled}
                         html={cell.html}
                         onCommit={commitCell}
                         onKeyDown={handleCellKeyDown}
@@ -227,10 +246,12 @@ const TableBlockComponent = ({
                   index === 0 ? '在第 1 行上方插入' : `在第 ${index} 行下方插入`
                 }
                 className="block-editor__table-edge-button"
+                disabled={disabled}
                 style={{ top: `${(index / dimensions.rows) * 100}%` }}
                 title="插入行"
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  if (locked) return
                   onChange(
                     insertTableRow(
                       block,
@@ -238,7 +259,7 @@ const TableBlockComponent = ({
                       index === 0 ? 'before' : 'after',
                     ),
                   )
-                }
+                }}
               >
                 <Plus aria-hidden="true" />
               </button>
@@ -250,12 +271,14 @@ const TableBlockComponent = ({
                 key={index}
                 aria-label={`在第 ${index + 1} 列右侧插入`}
                 className="block-editor__table-edge-button"
+                disabled={disabled}
                 style={{ left: `${((index + 1) / dimensions.columns) * 100}%` }}
                 title="插入列"
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  if (locked) return
                   onChange(insertTableColumn(block, index, 'after'))
-                }
+                }}
               >
                 <Plus aria-hidden="true" />
               </button>
@@ -265,13 +288,15 @@ const TableBlockComponent = ({
             {Array.from({ length: dimensions.columns }, (_, index) => (
               <div
                 key={index}
+                aria-disabled={disabled || undefined}
                 aria-label={`调整第 ${index + 1} 列宽度`}
                 aria-orientation="vertical"
                 className="block-editor__table-resize-handle"
                 role="separator"
                 style={{ left: `${((index + 1) / dimensions.columns) * 100}%` }}
-                tabIndex={0}
+                tabIndex={disabled ? -1 : 0}
                 onMouseDown={(event) => {
+                  if (locked) return
                   event.preventDefault()
                   setColumnDrag({
                     column: index,
@@ -289,9 +314,11 @@ const TableBlockComponent = ({
               alignment={activeCell.align}
               canMerge={selection.selectedIds.length > 1}
               canSplit={activeCell.rowspan > 1 || activeCell.colspan > 1}
+              disabled={disabled}
               hasHeader={block.hasHeader}
               onAction={menu.runAction}
               onAlignment={(alignment: TextAlign) => {
+                if (locked) return
                 onChange(
                   setTableCellsAlignment(
                     block,
@@ -302,6 +329,7 @@ const TableBlockComponent = ({
                 menu.closeMenu()
               }}
               onToggleHeader={() => {
+                if (locked) return
                 onChange({ ...block, hasHeader: !block.hasHeader })
                 menu.closeMenu()
               }}
@@ -316,5 +344,7 @@ const TableBlockComponent = ({
 export const TableBlock = memo(
   TableBlockComponent,
   (previous, next) =>
-    previous.block === next.block && previous.readOnly === next.readOnly,
+    previous.block === next.block &&
+    previous.disabled === next.disabled &&
+    previous.readOnly === next.readOnly,
 )

@@ -11,6 +11,7 @@ import type { EditorSelection } from '../selection/selectionRange'
 export const createEditorKeyboardHandlers = (
   model: BlockEditorModel,
   readOnly: boolean,
+  disabled: boolean,
   textSelectionRef: MutableRefObject<EditorSelection | null>,
   runTextCommand: (command: (selection: EditorSelection) => void) => void,
   setTextLink: (value: string) => boolean,
@@ -18,6 +19,7 @@ export const createEditorKeyboardHandlers = (
 ) => {
   const blockKeyDown =
     (block: EditorBlock) => (event: KeyboardEvent<HTMLElement>) => {
+      if (readOnly || disabled) return
       const modifier = event.ctrlKey || event.metaKey
       if (modifier && !event.altKey && textSelectionRef.current) {
         const key = event.key.toLowerCase()
@@ -65,7 +67,7 @@ export const createEditorKeyboardHandlers = (
     }
 
   const editorKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (readOnly) return
+    if (readOnly || disabled) return
     if (event.key === 'Escape' && model.shortcutDrawerOpen) {
       event.preventDefault()
       model.setShortcutDrawerOpen(false)

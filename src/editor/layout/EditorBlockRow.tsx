@@ -129,6 +129,7 @@ export const EditorBlockRow = ({
       <div className="block-editor__block-content">
         <EditorBlockContent
           block={block}
+          disabled={disabled}
           interactions={interactions}
           model={model}
           placeholder={placeholder}

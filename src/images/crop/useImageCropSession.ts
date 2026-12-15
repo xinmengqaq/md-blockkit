@@ -32,6 +32,16 @@ export const useImageCropSession = (
   const [confirmingClose, setConfirmingClose] = useState(false)
   const previewUrlRef = useRef<string | null>(null)
   const hasSetInitialContentAspect = useRef(false)
+  const mountedRef = useRef(false)
+  const sessionVersionRef = useRef(0)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      sessionVersionRef.current += 1
+    }
+  }, [])
 
   const clearPreview = useCallback(() => {
     if (previewUrlRef.current) {
@@ -66,6 +76,7 @@ export const useImageCropSession = (
   }, [file, open])
 
   useEffect(() => {
+    sessionVersionRef.current += 1
     clearPreview()
     hasSetInitialContentAspect.current = false
     setCrop(INITIAL_CROP)
@@ -130,6 +141,7 @@ export const useImageCropSession = (
       setError('图片尚未准备完成，请稍后重试')
       return
     }
+    const sessionVersion = sessionVersionRef.current
     setApplying(true)
     setError(null)
     try {
@@ -139,17 +151,24 @@ export const useImageCropSession = (
         rotation,
         getOutputType(file.type),
       )
+      if (!mountedRef.current || sessionVersion !== sessionVersionRef.current) {
+        return
+      }
       onApply(createImageDraft(file, croppedBlob))
       onClose()
     } catch {
-      setError('裁剪图片生成失败，请调整后重试')
+      if (mountedRef.current && sessionVersion === sessionVersionRef.current) {
+        setError('裁剪图片生成失败，请调整后重试')
+      }
     } finally {
-      setApplying(false)
+      if (mountedRef.current && sessionVersion === sessionVersionRef.current) {
+        setApplying(false)
+      }
     }
   }
 
   const confirmGif = () => {
-    if (!file) return
+    if (!open || !file) return
     onApply(createImageDraft(file))
     onClose()
   }

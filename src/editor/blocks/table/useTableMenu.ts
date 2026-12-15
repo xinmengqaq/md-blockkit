@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import {
   clearTableCells,
@@ -31,6 +31,7 @@ type TableMenuOptions = {
   selectedIds: string[]
   setSelectedIds: (ids: string[]) => void
   setActiveId: (id: string | null) => void
+  disabled?: boolean
   onChange: (block: TableBlock) => void
   onDelete: () => void
 }
@@ -43,10 +44,15 @@ export const useTableMenu = ({
   selectedIds,
   setSelectedIds,
   setActiveId,
+  disabled = false,
   onChange,
   onDelete,
 }: TableMenuOptions) => {
   const [menuOpen, setMenuOpen] = useState(false)
+
+  useEffect(() => {
+    if (disabled) setMenuOpen(false)
+  }, [disabled])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -79,13 +85,15 @@ export const useTableMenu = ({
     }
   }, [menuOpen])
 
-  const closeMenu = () => setMenuOpen(false)
+  const closeMenu = useCallback(() => setMenuOpen(false), [])
   const updateAndClose = (next: TableBlock) => {
+    if (disabled) return
     onChange(next)
     closeMenu()
   }
 
   const runAction = (action: TableAction) => {
+    if (disabled) return
     if (activeRow === undefined || activeColumn === undefined || !activeCellId)
       return
     switch (action) {

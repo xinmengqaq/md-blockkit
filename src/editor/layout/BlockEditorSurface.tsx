@@ -1,4 +1,4 @@
-import type { MouseEvent as ReactMouseEvent } from 'react'
+import { type MouseEvent as ReactMouseEvent, useEffect } from 'react'
 
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
 import { useBlockSelectionDrag } from '../selection/useBlockSelectionDrag'
@@ -31,8 +31,31 @@ export const BlockEditorSurface = ({
   interactions,
   imageUpload,
 }: BlockEditorSurfaceProps) => {
-  const selectedImage = useSelectedEditorImage(model.blocks)
+  const selectedImage = useSelectedEditorImage(model.blocks, disabled)
   const selectionDrag = useBlockSelectionDrag(!readOnly && !disabled)
+  const {
+    clearBlockSelection,
+    setInsertAfterId,
+    setShortcutDrawerOpen,
+    setToolbarBlockId,
+  } = model
+  const { dismissTextToolbar } = interactions
+
+  useEffect(() => {
+    if (!disabled) return
+    clearBlockSelection()
+    setToolbarBlockId(null)
+    setInsertAfterId(null)
+    setShortcutDrawerOpen(false)
+    dismissTextToolbar()
+  }, [
+    clearBlockSelection,
+    disabled,
+    dismissTextToolbar,
+    setInsertAfterId,
+    setShortcutDrawerOpen,
+    setToolbarBlockId,
+  ])
 
   const applyDraggedSelection = (blockIds: string[] | null | undefined) => {
     if (!blockIds) return
@@ -125,6 +148,7 @@ export const BlockEditorSurface = ({
             key={block.id}
             block={block}
             disabled={disabled}
+
             imageUpload={imageUpload}
             index={index}
             interactions={interactions}

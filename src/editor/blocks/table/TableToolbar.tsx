@@ -15,6 +15,7 @@ import {
 import type { TextAlign } from '@/model/types'
 
 type TableToolbarProps = {
+  disabled?: boolean
   hasHeader: boolean
   canMerge: boolean
   canSplit: boolean
@@ -64,6 +65,7 @@ const ActionButton = ({
 )
 
 export const TableToolbar = ({
+  disabled,
   hasHeader,
   canMerge,
   canSplit,
@@ -75,31 +77,37 @@ export const TableToolbar = ({
   <div aria-label="表格工具" className="block-editor__table-menu" role="menu">
     <div className="block-editor__table-menu-section">
       <ActionButton
+        disabled={disabled}
         icon={TableRowsSplit}
         label="插入上方行"
         onClick={() => onAction('insert-row-before')}
       />
       <ActionButton
+        disabled={disabled}
         icon={Rows3}
         label="插入下方行"
         onClick={() => onAction('insert-row-after')}
       />
       <ActionButton
+        disabled={disabled}
         icon={TableColumnsSplit}
         label="插入左侧列"
         onClick={() => onAction('insert-column-before')}
       />
       <ActionButton
+        disabled={disabled}
         icon={Columns3}
         label="插入右侧列"
         onClick={() => onAction('insert-column-after')}
       />
       <ActionButton
+        disabled={disabled}
         icon={TableRowsSplit}
         label="删除当前行"
         onClick={() => onAction('delete-row')}
       />
       <ActionButton
+        disabled={disabled}
         icon={TableColumnsSplit}
         label="删除当前列"
         onClick={() => onAction('delete-column')}
@@ -107,19 +115,20 @@ export const TableToolbar = ({
     </div>
     <div className="block-editor__table-menu-section">
       <ActionButton
-        disabled={!canMerge}
+        disabled={disabled || !canMerge}
         icon={Merge}
         label="合并单元格"
         onClick={() => onAction('merge')}
       />
       <ActionButton
-        disabled={!canSplit}
+        disabled={disabled || !canSplit}
         icon={Split}
         label="拆分单元格"
         onClick={() => onAction('split')}
       />
       <button
         aria-checked={hasHeader}
+        disabled={disabled}
         role="menuitemcheckbox"
         type="button"
         onClick={onToggleHeader}
@@ -140,6 +149,7 @@ export const TableToolbar = ({
           key={value}
           aria-checked={alignment === value}
           aria-label={label}
+          disabled={disabled}
           role="menuitemradio"
           title={label}
           type="button"
@@ -152,12 +162,14 @@ export const TableToolbar = ({
     </div>
     <div className="block-editor__table-menu-section">
       <ActionButton
+        disabled={disabled}
         icon={Eraser}
         label="清空单元格"
         onClick={() => onAction('clear')}
       />
       <ActionButton
         danger
+        disabled={disabled}
         icon={Trash2}
         label="删除表格"
         onClick={() => onAction('delete-table')}

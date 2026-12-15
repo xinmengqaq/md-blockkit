@@ -5,6 +5,7 @@ import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
 
 type HeadingBlockProps = {
   block: HeadingBlockType
+  disabled: boolean
   readOnly: boolean
   onChange: (block: HeadingBlockType) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
@@ -12,6 +13,7 @@ type HeadingBlockProps = {
 
 const HeadingBlockComponent = ({
   block,
+  disabled,
   readOnly,
   onChange,
   onKeyDown,
@@ -21,6 +23,7 @@ const HeadingBlockComponent = ({
   const { ref, dangerouslySetInnerHTML } =
     useSyncedEditableHtml<HTMLHeadingElement>(block.html)
   const commitInput = (editable: HTMLElement) => {
+    if (readOnly || disabled) return
     onChange({ ...block, html: editable.innerHTML })
   }
 
@@ -28,7 +31,7 @@ const HeadingBlockComponent = ({
     <Tag
       ref={ref}
       className={`block-editor__heading block-editor__heading--${block.level} block-editor__editable`}
-      contentEditable={!readOnly}
+      contentEditable={!readOnly && !disabled}
       data-editor-input
       onInput={(event) => {
         if (!composingRef.current) commitInput(event.currentTarget)
@@ -50,5 +53,7 @@ const HeadingBlockComponent = ({
 export const HeadingBlock = memo(
   HeadingBlockComponent,
   (previous, next) =>
-    previous.block === next.block && previous.readOnly === next.readOnly,
+    previous.block === next.block &&
+    previous.disabled === next.disabled &&
+    previous.readOnly === next.readOnly,
 )

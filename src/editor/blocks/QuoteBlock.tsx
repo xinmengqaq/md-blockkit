@@ -5,6 +5,7 @@ import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
 
 type QuoteBlockProps = {
   block: TextBlock
+  disabled: boolean
   readOnly: boolean
   onChange: (block: TextBlock) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
@@ -12,6 +13,7 @@ type QuoteBlockProps = {
 
 const QuoteBlockComponent = ({
   block,
+  disabled,
   readOnly,
   onChange,
   onKeyDown,
@@ -20,6 +22,7 @@ const QuoteBlockComponent = ({
   const { ref, dangerouslySetInnerHTML } =
     useSyncedEditableHtml<HTMLQuoteElement>(block.html)
   const commitInput = (editable: HTMLElement) => {
+    if (readOnly || disabled) return
     onChange({ ...block, html: editable.innerHTML })
   }
 
@@ -27,7 +30,7 @@ const QuoteBlockComponent = ({
     <blockquote
       ref={ref}
       className="block-editor__quote block-editor__editable"
-      contentEditable={!readOnly}
+      contentEditable={!readOnly && !disabled}
       data-editor-input
       onInput={(event) => {
         if (!composingRef.current) commitInput(event.currentTarget)
@@ -49,5 +52,7 @@ const QuoteBlockComponent = ({
 export const QuoteBlock = memo(
   QuoteBlockComponent,
   (previous, next) =>
-    previous.block === next.block && previous.readOnly === next.readOnly,
+    previous.block === next.block &&
+    previous.disabled === next.disabled &&
+    previous.readOnly === next.readOnly,
 )
