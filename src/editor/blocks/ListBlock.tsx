@@ -1,4 +1,9 @@
-import { memo, type KeyboardEvent, useRef } from 'react'
+import {
+  memo,
+  type KeyboardEvent,
+  type MutableRefObject,
+  useRef,
+} from 'react'
 
 import {
   changeListItemIndent,
@@ -6,7 +11,7 @@ import {
   splitListItem,
 } from '@/model/commands'
 import type { ListBlock as ListBlockType } from '@/model/types'
-import { preserveEditorCaretAfterUpdate } from '@/editor/selection/caret'
+import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
 import { splitEditorAtCaret } from '@/editor/selection/selectionRange'
 
 const getListKeyboardAction = (
@@ -31,6 +36,51 @@ type ListBlockProps = {
   onExitItem: (itemId: string) => void
 }
 
+type ListItemEditableProps = {
+  itemId: string
+  html: string
+  readOnly: boolean
+  composingItemRef: MutableRefObject<string | null>
+  onCommit: (itemId: string, editable: HTMLElement) => void
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
+}
+
+const ListItemEditable = ({
+  itemId,
+  html,
+  readOnly,
+  composingItemRef,
+  onCommit,
+  onKeyDown,
+}: ListItemEditableProps) => {
+  const { ref, dangerouslySetInnerHTML } =
+    useSyncedEditableHtml<HTMLSpanElement>(html)
+
+  return (
+    <span
+      ref={ref}
+      className="block-editor__editable"
+      contentEditable={!readOnly}
+      data-editor-input
+      onInput={(event) => {
+        if (composingItemRef.current !== itemId) {
+          onCommit(itemId, event.currentTarget)
+        }
+      }}
+      onCompositionStart={() => {
+        composingItemRef.current = itemId
+      }}
+      onCompositionEnd={(event) => {
+        composingItemRef.current = null
+        onCommit(itemId, event.currentTarget)
+      }}
+      onKeyDown={onKeyDown}
+      suppressContentEditableWarning
+      dangerouslySetInnerHTML={dangerouslySetInnerHTML}
+    />
+  )
+}
+
 const ListBlockComponent = ({
   block,
   readOnly,
@@ -41,17 +91,16 @@ const ListBlockComponent = ({
   const Tag = block.type === 'ordered-list' ? 'ol' : 'ul'
   const listRef = useRef<HTMLOListElement & HTMLUListElement>(null)
   const composingItemRef = useRef<string | null>(null)
-  const commitItem = (itemId: string, editable: HTMLElement) =>
-    preserveEditorCaretAfterUpdate(editable, () =>
-      onChange({
-        ...block,
-        items: block.items.map((current) =>
-          current.id === itemId
-            ? { ...current, html: editable.innerHTML }
-            : current,
-        ),
-      }),
-    )
+  const commitItem = (itemId: string, editable: HTMLElement) => {
+    onChange({
+      ...block,
+      items: block.items.map((current) =>
+        current.id === itemId
+          ? { ...current, html: editable.innerHTML }
+          : current,
+      ),
+    })
+  }
 
   const focusItem = (itemId: string) => {
     requestAnimationFrame(() => {
@@ -94,22 +143,11 @@ const ListBlockComponent = ({
               type="checkbox"
             />
           ) : null}
-          <span
-            className="block-editor__editable"
-            contentEditable={!readOnly}
-            data-editor-input
-            onInput={(event) => {
-              if (composingItemRef.current !== item.id) {
-                commitItem(item.id, event.currentTarget)
-              }
-            }}
-            onCompositionStart={() => {
-              composingItemRef.current = item.id
-            }}
-            onCompositionEnd={(event) => {
-              composingItemRef.current = null
-              commitItem(item.id, event.currentTarget)
-            }}
+          <ListItemEditable
+            composingItemRef={composingItemRef}
+            html={item.html}
+            itemId={item.id}
+            onCommit={commitItem}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing) {
                 onKeyDown(event)
@@ -153,8 +191,7 @@ const ListBlockComponent = ({
               }
               onExitItem(item.id)
             }}
-            suppressContentEditableWarning
-            dangerouslySetInnerHTML={{ __html: item.html }}
+            readOnly={readOnly}
           />
         </li>
       ))}

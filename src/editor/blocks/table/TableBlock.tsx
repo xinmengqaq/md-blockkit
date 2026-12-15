@@ -1,6 +1,7 @@
 import {
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type MutableRefObject,
   memo,
   useMemo,
   useRef,
@@ -16,7 +17,7 @@ import {
 } from '@/model/commands'
 import type { TableBlock as TableBlockType, TextAlign } from '@/model/types'
 import { TableToolbar } from './TableToolbar'
-import { preserveEditorCaretAfterUpdate } from '@/editor/selection/caret'
+import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
 import { useTableColumnResize } from './useTableColumnResize'
 import { useTableMenu } from './useTableMenu'
 import { useTableSelection } from './useTableSelection'
@@ -27,6 +28,52 @@ type TableBlockProps = {
   onChange: (block: TableBlockType) => void
   onDelete: () => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
+}
+
+type TableCellEditableProps = {
+  cellId: string
+  html: string
+  readOnly: boolean
+  composingCellRef: MutableRefObject<string | null>
+  onCommit: (cellId: string, editable: HTMLElement) => void
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
+}
+
+const TableCellEditable = ({
+  cellId,
+  html,
+  readOnly,
+  composingCellRef,
+  onCommit,
+  onKeyDown,
+}: TableCellEditableProps) => {
+  const { ref, dangerouslySetInnerHTML } =
+    useSyncedEditableHtml<HTMLSpanElement>(html)
+
+  return (
+    <span
+      ref={ref}
+      className="block-editor__editable"
+      contentEditable={!readOnly}
+      data-editor-input
+      data-table-cell-input
+      onInput={(event) => {
+        if (composingCellRef.current !== cellId) {
+          onCommit(cellId, event.currentTarget)
+        }
+      }}
+      onCompositionStart={() => {
+        composingCellRef.current = cellId
+      }}
+      onCompositionEnd={(event) => {
+        composingCellRef.current = null
+        onCommit(cellId, event.currentTarget)
+      }}
+      onKeyDown={onKeyDown}
+      suppressContentEditableWarning
+      dangerouslySetInnerHTML={dangerouslySetInnerHTML}
+    />
+  )
 }
 
 const TableBlockComponent = ({
@@ -57,19 +104,18 @@ const TableBlockComponent = ({
     onDelete,
   })
 
-  const commitCell = (cellId: string, editable: HTMLElement) =>
-    preserveEditorCaretAfterUpdate(editable, () =>
-      onChange({
-        ...block,
-        rows: block.rows.map((currentRow) =>
-          currentRow.map((currentCell) =>
-            currentCell.id === cellId
-              ? { ...currentCell, html: editable.innerHTML }
-              : currentCell,
-          ),
+  const commitCell = (cellId: string, editable: HTMLElement) => {
+    onChange({
+      ...block,
+      rows: block.rows.map((currentRow) =>
+        currentRow.map((currentCell) =>
+          currentCell.id === cellId
+            ? { ...currentCell, html: editable.innerHTML }
+            : currentCell,
         ),
-      }),
-    )
+      ),
+    })
+  }
 
   const handleCellKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.nativeEvent.isComposing) {
@@ -154,26 +200,13 @@ const TableBlockComponent = ({
                         !readOnly && handleContextMenu(event, cell.id)
                       }
                     >
-                      <span
-                        className="block-editor__editable"
-                        contentEditable={!readOnly}
-                        data-editor-input
-                        data-table-cell-input
-                        onInput={(event) => {
-                          if (composingCellRef.current !== cell.id) {
-                            commitCell(cell.id, event.currentTarget)
-                          }
-                        }}
-                        onCompositionStart={() => {
-                          composingCellRef.current = cell.id
-                        }}
-                        onCompositionEnd={(event) => {
-                          composingCellRef.current = null
-                          commitCell(cell.id, event.currentTarget)
-                        }}
+                      <TableCellEditable
+                        cellId={cell.id}
+                        composingCellRef={composingCellRef}
+                        html={cell.html}
+                        onCommit={commitCell}
                         onKeyDown={handleCellKeyDown}
-                        suppressContentEditableWarning
-                        dangerouslySetInnerHTML={{ __html: cell.html }}
+                        readOnly={readOnly}
                       />
                     </Cell>
                   )

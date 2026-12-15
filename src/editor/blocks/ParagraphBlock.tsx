@@ -1,7 +1,7 @@
 import { memo, useRef, type KeyboardEvent } from 'react'
 
 import type { TextBlock } from '@/model/types'
-import { preserveEditorCaretAfterUpdate } from '@/editor/selection/caret'
+import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
 
 type ParagraphBlockProps = {
   block: TextBlock
@@ -21,14 +21,16 @@ const ParagraphBlockComponent = ({
   onTextChange,
 }: ParagraphBlockProps) => {
   const composingRef = useRef(false)
-  const commitInput = (editable: HTMLElement) =>
-    preserveEditorCaretAfterUpdate(editable, () => {
-      onChange({ ...block, html: editable.innerHTML })
-      onTextChange(editable.textContent ?? '')
-    })
+  const { ref, dangerouslySetInnerHTML } =
+    useSyncedEditableHtml<HTMLParagraphElement>(block.html)
+  const commitInput = (editable: HTMLElement) => {
+    onChange({ ...block, html: editable.innerHTML })
+    onTextChange(editable.textContent ?? '')
+  }
 
   return (
     <p
+      ref={ref}
       className="block-editor__paragraph block-editor__editable"
       contentEditable={!readOnly}
       data-editor-input
@@ -45,7 +47,7 @@ const ParagraphBlockComponent = ({
       }}
       onKeyDown={onKeyDown}
       suppressContentEditableWarning
-      dangerouslySetInnerHTML={{ __html: block.html }}
+      dangerouslySetInnerHTML={dangerouslySetInnerHTML}
     />
   )
 }

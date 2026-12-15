@@ -24,13 +24,6 @@ describe('DocumentEditor', () => {
   })
 
   it('退格删除文字并同步状态后应保留原生光标位置', () => {
-    const callbacks: FrameRequestCallback[] = []
-    const requestFrame = vi
-      .spyOn(window, 'requestAnimationFrame')
-      .mockImplementation((callback) => {
-        callbacks.push(callback)
-        return callbacks.length
-      })
     render(<DocumentEditor value="前中后" onChange={vi.fn()} />)
     const paragraph = screen.getByText('前中后')
     paragraph.focus()
@@ -43,13 +36,11 @@ describe('DocumentEditor', () => {
     window.getSelection()?.addRange(range)
 
     fireEvent.input(paragraph)
-    act(() => callbacks.splice(0).forEach((callback) => callback(0)))
 
     const selection = window.getSelection()!
-    expect(requestFrame).toHaveBeenCalled()
+    expect(selection.anchorNode).toBe(textNode)
     expect(selection.anchorNode?.textContent).toBe('前后')
     expect(selection.anchorOffset).toBe(1)
-    requestFrame.mockRestore()
   })
 
   it('空文本块开头按退格应删除当前块并聚焦上一块', () => {
@@ -140,6 +131,28 @@ describe('DocumentEditor', () => {
         data: null,
       })
       expect(onChange).toHaveBeenLastCalledWith(empty)
+    },
+  )
+
+  it.each(editableCases)(
+    '$name 段中输入提交后不重建文字节点并保留光标',
+    ({ value, initial }) => {
+      render(<DocumentEditor value={value} onChange={vi.fn()} />)
+      const editable = screen.getByText(initial)
+      editable.focus()
+      const textNode = editable.firstChild!
+      textNode.textContent = `${initial}改`
+      const range = document.createRange()
+      range.setStart(textNode, 2)
+      range.collapse(true)
+      window.getSelection()?.removeAllRanges()
+      window.getSelection()?.addRange(range)
+
+      fireEvent.input(editable)
+
+      expect(editable.firstChild).toBe(textNode)
+      expect(window.getSelection()?.anchorNode).toBe(textNode)
+      expect(window.getSelection()?.anchorOffset).toBe(2)
     },
   )
 

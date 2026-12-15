@@ -1,7 +1,7 @@
 import { memo, useRef, type KeyboardEvent } from 'react'
 
 import type { TextBlock } from '@/model/types'
-import { preserveEditorCaretAfterUpdate } from '@/editor/selection/caret'
+import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
 
 type QuoteBlockProps = {
   block: TextBlock
@@ -17,13 +17,15 @@ const QuoteBlockComponent = ({
   onKeyDown,
 }: QuoteBlockProps) => {
   const composingRef = useRef(false)
-  const commitInput = (editable: HTMLElement) =>
-    preserveEditorCaretAfterUpdate(editable, () =>
-      onChange({ ...block, html: editable.innerHTML }),
-    )
+  const { ref, dangerouslySetInnerHTML } =
+    useSyncedEditableHtml<HTMLQuoteElement>(block.html)
+  const commitInput = (editable: HTMLElement) => {
+    onChange({ ...block, html: editable.innerHTML })
+  }
 
   return (
     <blockquote
+      ref={ref}
       className="block-editor__quote block-editor__editable"
       contentEditable={!readOnly}
       data-editor-input
@@ -39,7 +41,7 @@ const QuoteBlockComponent = ({
       }}
       onKeyDown={onKeyDown}
       suppressContentEditableWarning
-      dangerouslySetInnerHTML={{ __html: block.html }}
+      dangerouslySetInnerHTML={dangerouslySetInnerHTML}
     />
   )
 }
