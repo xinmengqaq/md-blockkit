@@ -536,6 +536,53 @@ describe('多选成组操作', () => {
     expect(screen.getByText('甲')).toBeInTheDocument()
   })
 
+  it('空白点击命中编辑器根节点时也提供输入位置', () => {
+    const frames = mockFrames()
+    const onChange = vi.fn()
+    const { container } = render(
+      <DocumentEditor value="甲" onChange={onChange} />,
+    )
+    const editor = screen.getByLabelText('块状 Markdown 编辑器')
+    const lastBlock = container.querySelector<HTMLElement>(
+      '.block-editor__block',
+    )!
+    vi.spyOn(lastBlock, 'getBoundingClientRect').mockReturnValue({
+      left: 20,
+      top: 20,
+      right: 520,
+      bottom: 50,
+      width: 500,
+      height: 30,
+      x: 20,
+      y: 20,
+      toJSON: () => undefined,
+    })
+    const documentSurface = container.querySelector<HTMLElement>(
+      '.block-editor__document',
+    )!
+    vi.spyOn(documentSurface, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 600,
+      bottom: 400,
+      width: 600,
+      height: 400,
+      x: 0,
+      y: 0,
+      toJSON: () => undefined,
+    })
+
+    fireEvent.click(editor, { clientX: 100, clientY: 120 })
+    flushFrames(frames)
+
+    const editables = container.querySelectorAll<HTMLElement>(
+      '[data-editor-input]',
+    )
+    expect(editables).toHaveLength(2)
+    expect(editables[1]).toHaveFocus()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   it('点击空白后输入应只产生一次提交并可一步撤销', () => {
     const frames = mockFrames()
     const onChange = vi.fn()

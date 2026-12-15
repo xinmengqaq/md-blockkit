@@ -117,6 +117,38 @@ export const BlockEditorSurface = ({
           }
         })
       }}
+      onClick={(event) => {
+        if (event.defaultPrevented || readOnly || disabled) return
+        if (model.moveState) return
+        const target = event.target as Element | null
+        const documentSurface =
+          event.currentTarget.querySelector<HTMLElement>(
+            '.block-editor__document',
+          )
+        if (!documentSurface) return
+        if (target !== event.currentTarget && target !== documentSurface) {
+          return
+        }
+        const lastBlock = documentSurface.querySelector<HTMLElement>(
+          '.block-editor__block:last-of-type',
+        )
+        const lastRect = lastBlock?.getBoundingClientRect()
+        if (lastRect && lastRect.height > 0 && event.clientY <= lastRect.bottom) {
+          return
+        }
+        const documentRect = documentSurface.getBoundingClientRect()
+        if (
+          documentRect.height > 0 &&
+          (event.clientY < documentRect.top ||
+            event.clientY > documentRect.bottom ||
+            event.clientX < documentRect.left ||
+            event.clientX > documentRect.right)
+        ) {
+          return
+        }
+        const draftId = model.appendTailDraft()
+        if (draftId) model.focusBlock(draftId, 'start')
+      }}
       onClickCapture={(event) => {
         if (blockDrag.consumeClickSuppression()) {
           event.preventDefault()
@@ -239,24 +271,7 @@ export const BlockEditorSurface = ({
           model={model}
         />
       ) : null}
-      <div
-        className="block-editor__document"
-        onClick={(event) => {
-          if (event.defaultPrevented || readOnly || disabled) return
-          if (model.moveState) return
-          if (event.target !== event.currentTarget) return
-          const lastBlock =
-            event.currentTarget.querySelector<HTMLElement>(
-              '.block-editor__block:last-of-type',
-            )
-          const lastRect = lastBlock?.getBoundingClientRect()
-          if (lastRect && lastRect.height > 0 && event.clientY <= lastRect.bottom) {
-            return
-          }
-          const draftId = model.appendTailDraft()
-          if (draftId) model.focusBlock(draftId, 'start')
-        }}
-      >
+      <div className="block-editor__document">
         {model.blocks.map((block, index) => (
           <EditorBlockRow
             key={block.id}
