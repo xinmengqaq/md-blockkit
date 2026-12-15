@@ -38,6 +38,30 @@ export const updateBlock = (
 export const removeBlock = (blocks: EditorBlock[], blockId: string) =>
   ensureNonEmptyDocument(blocks.filter((block) => block.id !== blockId))
 
+// 相邻普通段落合并：保留前一个块的 ID 和两侧原始 HTML
+export const mergeParagraphBlocks = (
+  blocks: EditorBlock[],
+  firstId: string,
+  secondId: string,
+) => {
+  const firstIndex = blocks.findIndex((block) => block.id === firstId)
+  const first = blocks[firstIndex]
+  const second = blocks[firstIndex + 1]
+  if (
+    firstIndex < 0 ||
+    first?.type !== 'paragraph' ||
+    second?.type !== 'paragraph' ||
+    second.id !== secondId
+  ) {
+    return blocks
+  }
+  return [
+    ...blocks.slice(0, firstIndex),
+    { ...first, html: `${first.html}${second.html}` },
+    ...blocks.slice(firstIndex + 2),
+  ]
+}
+
 export const moveBlock = (
   blocks: EditorBlock[],
   blockId: string,

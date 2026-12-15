@@ -1,13 +1,25 @@
 import type { KeyboardEvent, MutableRefObject } from 'react'
 
-import { isBlockEmpty } from '@/model/blockModel'
-import { moveBlock, removeBlock } from '@/model/commands'
+import { getPlainTextFromHtml, isBlockEmpty } from '@/model/blockModel'
+import { mergeParagraphBlocks, moveBlock, removeBlock } from '@/model/commands'
 import { isCaretNavigationKey } from '@/model/history'
 import type { EditorBlock } from '@/model/types'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import { splitEditorAtCaret } from '../selection/selectionRange'
 import { toggleInlineTag } from '../selection/inlineFormat'
 import type { EditorSelection } from '../selection/selectionRange'
+
+const selectableBoundaryObjectTypes = new Set(['image', 'table', 'divider'])
+
+const isSelectableBoundaryObject = (block: EditorBlock) =>
+  selectableBoundaryObjectTypes.has(block.type)
+
+const getCaretTextOffset = (editable: HTMLElement, range: Range) => {
+  const before = range.cloneRange()
+  before.selectNodeContents(editable)
+  before.setEnd(range.startContainer, range.startOffset)
+  return before.toString().length
+}
 
 export const createEditorKeyboardHandlers = (
   model: BlockEditorModel,
@@ -84,19 +96,20 @@ export const createEditorKeyboardHandlers = (
       return
     }
     const target = event.target as HTMLElement
+    const editorInput = target.closest<HTMLElement>('[data-editor-input]')
     if (
       model.selectedBlockIds.length &&
       !event.ctrlKey &&
       !event.metaKey &&
       !event.altKey &&
       !event.shiftKey &&
-      event.key === 'Delete'
+      (event.key === 'Delete' ||
+        (event.key === 'Backspace' && editorInput !== null))
     ) {
       event.preventDefault()
       model.deleteSelectedBlocks()
       return
     }
-    const editorInput = target.closest<HTMLElement>('[data-editor-input]')
     const modifier = event.ctrlKey || event.metaKey
     const key = event.key.toLowerCase()
     if (
@@ -132,31 +145,89 @@ export const createEditorKeyboardHandlers = (
     if (!blockId) return
     if (!editorInput) return
     if (
-      event.key === 'Backspace' &&
+      (event.key === 'Backspace' || event.key === 'Delete') &&
       !modifier &&
       !event.altKey &&
-      !event.shiftKey
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
     ) {
       const current = model.blocksRef.current
       const index = current.findIndex((block) => block.id === blockId)
       const block = current[index]
       const selection = window.getSelection()
       const range = selection?.rangeCount ? selection.getRangeAt(0) : null
-      const caretInsideInput =
+      const caretInsideInput = Boolean(
         selection?.isCollapsed &&
         range &&
-        editorInput.contains(range.startContainer)
+        editorInput.contains(range.startContainer) &&
+        editorInput.contains(range.endContainer),
+      )
       const isEmptyTextBlock =
         block &&
         (block.type === 'paragraph' ||
           block.type === 'heading' ||
           block.type === 'quote') &&
         isBlockEmpty(block)
-      if (index > 0 && caretInsideInput && isEmptyTextBlock) {
+      if (
+        event.key === 'Backspace' &&
+        index > 0 &&
+        caretInsideInput &&
+        isEmptyTextBlock
+      ) {
         event.preventDefault()
         model.commit(removeBlock(current, blockId))
         model.focusBlock(current[index - 1].id)
         return
+      }
+      if (
+        caretInsideInput &&
+        range &&
+        selection?.rangeCount === 1 &&
+        block?.type === 'paragraph'
+      ) {
+        const offset = getCaretTextOffset(editorInput, range)
+        const length = (editorInput.textContent ?? '').length
+        if (event.key === 'Backspace' && offset === 0 && index > 0) {
+          const previous = current[index - 1]
+          if (previous.type === 'paragraph') {
+            const joinOffset = getPlainTextFromHtml(previous.html).length
+            const next = mergeParagraphBlocks(current, previous.id, block.id)
+            if (next !== current) {
+              event.preventDefault()
+              model.commit(next)
+              model.focusBlock(previous.id, { offset: joinOffset })
+            }
+            return
+          }
+          if (isSelectableBoundaryObject(previous)) {
+            event.preventDefault()
+            model.clearBlockSelection()
+            model.selectBlock(previous.id, 'toggle')
+          }
+          return
+        }
+        if (
+          event.key === 'Delete' &&
+          offset === length &&
+          index < current.length - 1
+        ) {
+          const nextBlock = current[index + 1]
+          if (nextBlock.type === 'paragraph') {
+            const joinOffset = getPlainTextFromHtml(block.html).length
+            const next = mergeParagraphBlocks(current, block.id, nextBlock.id)
+            if (next !== current) {
+              event.preventDefault()
+              model.commit(next)
+              model.focusBlock(block.id, { offset: joinOffset })
+            }
+            return
+          }
+          if (isSelectableBoundaryObject(nextBlock)) {
+            event.preventDefault()
+            model.clearBlockSelection()
+            model.selectBlock(nextBlock.id, 'toggle')
+          }
+        }
       }
     }
     if (

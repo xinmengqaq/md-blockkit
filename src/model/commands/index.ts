@@ -3,6 +3,7 @@ export {
   createBlockByType,
   duplicateBlock,
   insertBlockAfter,
+  mergeParagraphBlocks,
   moveBlock,
   removeBlock,
   updateBlock,
