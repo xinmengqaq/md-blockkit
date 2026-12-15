@@ -45,6 +45,8 @@ export const EditorBlockRow = ({
   onSelectImage,
 }: EditorBlockRowProps) => {
   const pendingInsertOriginRef = useRef<BlockFocusSnapshot | null>(null)
+  const beforeButtonRef = useRef<HTMLButtonElement | null>(null)
+  const afterButtonRef = useRef<HTMLButtonElement | null>(null)
   const insertMenu = model.insertMenu
   const moveState = model.moveState
   const isInsertBeforeOpen =
@@ -57,6 +59,16 @@ export const EditorBlockRow = ({
     if (!model.insertMenu) {
       pendingInsertOriginRef.current = model.captureFocusPosition()
     }
+  }
+
+  const closeInsertMenuFromMenu = () => {
+    const restored = model.closeInsertMenu(true)
+    if (restored) return
+    const trigger =
+      insertMenu?.position === 'before'
+        ? beforeButtonRef.current
+        : afterButtonRef.current
+    trigger?.focus()
   }
 
   const toggleInsertMenu = (position: InsertionTarget['position']) => {
@@ -195,6 +207,7 @@ export const EditorBlockRow = ({
           />
           {index === 0 ? (
             <button
+              ref={beforeButtonRef}
               aria-expanded={isInsertBeforeOpen}
               aria-label={text.insert.before}
               className="block-editor__insert-button block-editor__insert-button--before"
@@ -208,6 +221,7 @@ export const EditorBlockRow = ({
             </button>
           ) : null}
           <button
+            ref={afterButtonRef}
             aria-expanded={isInsertAfterOpen}
             aria-label={text.insert.after}
             className="block-editor__insert-button"
@@ -247,7 +261,7 @@ export const EditorBlockRow = ({
         <BlockInsertMenu
           disabled={disabled}
           placement={insertMenu.position}
-          onClose={() => model.closeInsertMenu(true)}
+          onClose={closeInsertMenuFromMenu}
           onSelect={(choice) => {
             if (choice.type === 'image') {
               const origin = model.takeInsertOrigin()

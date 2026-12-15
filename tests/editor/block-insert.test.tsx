@@ -184,6 +184,19 @@ describe('块旁插入入口', () => {
     expect(paragraph).toHaveFocus()
   })
 
+  it('没有原焦点时取消插入菜单应回到原插入入口', () => {
+    const onChange = vi.fn()
+    render(<DocumentEditor value="原文" onChange={onChange} />)
+    const before = screen.getByRole('button', { name: '在此块前插入' })
+    fireEvent.click(before)
+    const menu = screen.getByRole('menu')
+    fireEvent.keyDown(menu, { key: 'Escape' })
+
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(before).toHaveFocus()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   it('取消选择图片应回到原块与原光标，不生成空块', () => {
     const frames = mockFrames()
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview')

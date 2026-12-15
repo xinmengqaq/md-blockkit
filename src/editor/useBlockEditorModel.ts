@@ -41,6 +41,7 @@ export const useBlockEditorModel = (
       insertOriginRef.current = null
       setInsertMenu(null)
       if (restoreFocus && origin) restoreFocusPosition(origin)
+      return Boolean(origin)
     },
     [restoreFocusPosition, setInsertMenu],
   )

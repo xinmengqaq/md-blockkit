@@ -36,7 +36,7 @@ type BlockMutationDeps = {
   clearBlockSelection: () => void
   selectBlock: (blockId: string, mode: 'toggle' | 'range') => void
   insertMenu: InsertionTarget | null
-  closeInsertMenu: (restoreFocus?: boolean) => void
+  closeInsertMenu: (restoreFocus?: boolean) => boolean
 }
 
 export const useBlockMutations = ({
