@@ -1,5 +1,6 @@
 import { type MouseEvent as ReactMouseEvent, useEffect } from 'react'
 
+import { isComposingKeyboardEvent } from '@/composition'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
 import { useBlockSelectionDrag } from '../selection/useBlockSelectionDrag'
 import type { BlockEditorModel } from '../useBlockEditorModel'
@@ -96,6 +97,7 @@ export const BlockEditorSurface = ({
         interactions.openTextToolbarOnContextMenu(event)
       }
       onKeyDown={(event) => {
+        if (isComposingKeyboardEvent(event.nativeEvent)) return
         if (event.key === 'Escape' && model.selectedBlockIds.length) {
           event.preventDefault()
           model.clearBlockSelection()

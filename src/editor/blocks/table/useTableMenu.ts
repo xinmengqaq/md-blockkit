@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
+import { isComposingKeyboardEvent } from '@/composition'
+
 import {
   clearTableCells,
   deleteTableColumn,
@@ -64,7 +66,7 @@ export const useTableMenu = ({
       setMenuOpen(false)
     }
     const closeMenuOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || isComposingKeyboardEvent(event)) return
       event.preventDefault()
       event.stopPropagation()
       setMenuOpen(false)

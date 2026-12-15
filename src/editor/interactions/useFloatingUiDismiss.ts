@@ -1,5 +1,6 @@
 import { type MutableRefObject, useCallback, useEffect } from 'react'
 
+import { isComposingKeyboardEvent } from '@/composition'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import type { EditorSelection } from '../selection/selectionRange'
 
@@ -43,7 +44,7 @@ export const useFloatingUiDismiss = (
       dismissFloatingUi()
     }
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || isComposingKeyboardEvent(event)) return
       event.preventDefault()
       event.stopPropagation()
       dismissFloatingUi()

@@ -19,6 +19,7 @@ import {
 import { isTypingInputType, type HistoryCommitOptions } from '@/model/history'
 import type { TableBlock as TableBlockType, TextAlign } from '@/model/types'
 import { TableToolbar } from './TableToolbar'
+import { useCompositionTracking } from '@/editor/selection/useCompositionTracking'
 import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
 import { useTableColumnResize } from './useTableColumnResize'
 import { useTableMenu } from './useTableMenu'
@@ -59,9 +60,10 @@ const TableCellEditable = ({
   onCommit,
   onKeyDown,
 }: TableCellEditableProps) => {
+  const locked = readOnly || disabled
+  const composition = useCompositionTracking(html, locked)
   const { ref, dangerouslySetInnerHTML } =
     useSyncedEditableHtml<HTMLSpanElement>(html)
-  const locked = readOnly || disabled
 
   return (
     <span
@@ -71,9 +73,16 @@ const TableCellEditable = ({
       data-editor-input
       data-table-cell-input
       onInput={(event) => {
-        if (locked) return
+        if (
+          locked ||
+          composition.isComposing() ||
+          event.nativeEvent.isComposing
+        ) {
+          return
+        }
         if (composingCellRef.current !== cellId) {
           const inputType = event.nativeEvent.inputType
+          if (!composition.shouldCommit(event.currentTarget.innerHTML)) return
           onCommit(
             cellId,
             event.currentTarget,
@@ -82,11 +91,15 @@ const TableCellEditable = ({
         }
       }}
       onCompositionStart={() => {
+        composition.startComposition()
         composingCellRef.current = cellId
       }}
       onCompositionEnd={(event) => {
+        composition.endComposition()
         composingCellRef.current = null
-        if (!locked) onCommit(cellId, event.currentTarget, { historyKey })
+        if (locked) return
+        if (!composition.shouldCommit(event.currentTarget.innerHTML)) return
+        onCommit(cellId, event.currentTarget, { historyKey })
       }}
       onKeyDown={onKeyDown}
       suppressContentEditableWarning

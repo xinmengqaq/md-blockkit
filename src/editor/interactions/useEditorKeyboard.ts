@@ -1,5 +1,6 @@
 import type { KeyboardEvent, MutableRefObject } from 'react'
 
+import { isComposingKeyboardEvent } from '@/composition'
 import { getPlainTextFromHtml, isBlockEmpty } from '@/model/blockModel'
 import { mergeParagraphBlocks, moveBlock, removeBlock } from '@/model/commands'
 import { isCaretNavigationKey } from '@/model/history'
@@ -33,6 +34,7 @@ export const createEditorKeyboardHandlers = (
   const blockKeyDown =
     (block: EditorBlock) => (event: KeyboardEvent<HTMLElement>) => {
       if (readOnly || disabled) return
+      if (isComposingKeyboardEvent(event.nativeEvent)) return
       const modifier = event.ctrlKey || event.metaKey
       if (modifier && !event.altKey && textSelectionRef.current) {
         const key = event.key.toLowerCase()
@@ -81,6 +83,7 @@ export const createEditorKeyboardHandlers = (
 
   const editorKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (readOnly || disabled) return
+    if (isComposingKeyboardEvent(event.nativeEvent)) return
     if (
       !event.nativeEvent.isComposing &&
       (isCaretNavigationKey(event.key) ||

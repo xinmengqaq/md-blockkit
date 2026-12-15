@@ -1,7 +1,8 @@
-import { memo, useRef, type KeyboardEvent } from 'react'
+import { memo, type KeyboardEvent } from 'react'
 
 import { isTypingInputType, type HistoryCommitOptions } from '@/model/history'
 import type { TextBlock } from '@/model/types'
+import { useCompositionTracking } from '@/editor/selection/useCompositionTracking'
 import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
 
 type QuoteBlockProps = {
@@ -19,7 +20,7 @@ const QuoteBlockComponent = ({
   onChange,
   onKeyDown,
 }: QuoteBlockProps) => {
-  const composingRef = useRef(false)
+  const composition = useCompositionTracking(block.html, readOnly || disabled)
   const { ref, dangerouslySetInnerHTML } =
     useSyncedEditableHtml<HTMLQuoteElement>(block.html)
   const historyKey = `${block.id}:text`
@@ -28,10 +29,9 @@ const QuoteBlockComponent = ({
     options?: HistoryCommitOptions,
   ) => {
     if (readOnly || disabled) return
-    onChange(
-      { ...block, html: editable.innerHTML },
-      options?.historyKey ? options : undefined,
-    )
+    const html = editable.innerHTML
+    if (!composition.shouldCommit(html)) return
+    onChange({ ...block, html }, options?.historyKey ? options : undefined)
   }
 
   return (
@@ -41,7 +41,9 @@ const QuoteBlockComponent = ({
       contentEditable={!readOnly && !disabled}
       data-editor-input
       onInput={(event) => {
-        if (composingRef.current) return
+        if (composition.isComposing() || event.nativeEvent.isComposing) {
+          return
+        }
         commitInput(
           event.currentTarget,
           isTypingInputType(event.nativeEvent.inputType)
@@ -50,10 +52,10 @@ const QuoteBlockComponent = ({
         )
       }}
       onCompositionStart={() => {
-        composingRef.current = true
+        composition.startComposition()
       }}
       onCompositionEnd={(event) => {
-        composingRef.current = false
+        composition.endComposition()
         commitInput(event.currentTarget, { historyKey })
       }}
       onKeyDown={onKeyDown}

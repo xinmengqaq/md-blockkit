@@ -1,7 +1,8 @@
-import { memo, useRef, type KeyboardEvent } from 'react'
+import { memo, type KeyboardEvent } from 'react'
 
 import { isTypingInputType, type HistoryCommitOptions } from '@/model/history'
 import type { HeadingBlock as HeadingBlockType } from '@/model/types'
+import { useCompositionTracking } from '@/editor/selection/useCompositionTracking'
 import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
 
 type HeadingBlockProps = {
@@ -20,7 +21,7 @@ const HeadingBlockComponent = ({
   onKeyDown,
 }: HeadingBlockProps) => {
   const Tag = `h${block.level}` as 'h1' | 'h2' | 'h3' | 'h4'
-  const composingRef = useRef(false)
+  const composition = useCompositionTracking(block.html, readOnly || disabled)
   const { ref, dangerouslySetInnerHTML } =
     useSyncedEditableHtml<HTMLHeadingElement>(block.html)
   const historyKey = `${block.id}:text`
@@ -29,10 +30,9 @@ const HeadingBlockComponent = ({
     options?: HistoryCommitOptions,
   ) => {
     if (readOnly || disabled) return
-    onChange(
-      { ...block, html: editable.innerHTML },
-      options?.historyKey ? options : undefined,
-    )
+    const html = editable.innerHTML
+    if (!composition.shouldCommit(html)) return
+    onChange({ ...block, html }, options?.historyKey ? options : undefined)
   }
 
   return (
@@ -42,7 +42,9 @@ const HeadingBlockComponent = ({
       contentEditable={!readOnly && !disabled}
       data-editor-input
       onInput={(event) => {
-        if (composingRef.current) return
+        if (composition.isComposing() || event.nativeEvent.isComposing) {
+          return
+        }
         commitInput(
           event.currentTarget,
           isTypingInputType(event.nativeEvent.inputType)
@@ -51,10 +53,10 @@ const HeadingBlockComponent = ({
         )
       }}
       onCompositionStart={() => {
-        composingRef.current = true
+        composition.startComposition()
       }}
       onCompositionEnd={(event) => {
-        composingRef.current = false
+        composition.endComposition()
         commitInput(event.currentTarget, { historyKey })
       }}
       onKeyDown={onKeyDown}

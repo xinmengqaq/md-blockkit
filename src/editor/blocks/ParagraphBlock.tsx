@@ -1,7 +1,8 @@
-import { memo, useRef, type KeyboardEvent } from 'react'
+import { memo, type KeyboardEvent } from 'react'
 
 import { isTypingInputType, type HistoryCommitOptions } from '@/model/history'
 import type { TextBlock } from '@/model/types'
+import { useCompositionTracking } from '@/editor/selection/useCompositionTracking'
 import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
 
 type ParagraphBlockProps = {
@@ -23,7 +24,7 @@ const ParagraphBlockComponent = ({
   onKeyDown,
   onTextChange,
 }: ParagraphBlockProps) => {
-  const composingRef = useRef(false)
+  const composition = useCompositionTracking(block.html, readOnly || disabled)
   const { ref, dangerouslySetInnerHTML } =
     useSyncedEditableHtml<HTMLParagraphElement>(block.html)
   const historyKey = `${block.id}:text`
@@ -32,11 +33,13 @@ const ParagraphBlockComponent = ({
     options: { skipShortcut?: boolean; historyKey?: string } = {},
   ) => {
     if (readOnly || disabled) return
+    const html = editable.innerHTML
+    if (!composition.shouldCommit(html)) return
     if (!options.skipShortcut && onTextChange(editable.textContent ?? '')) {
       return
     }
     onChange(
-      { ...block, html: editable.innerHTML },
+      { ...block, html },
       options.historyKey ? { historyKey: options.historyKey } : undefined,
     )
   }
@@ -49,7 +52,9 @@ const ParagraphBlockComponent = ({
       data-editor-input
       data-placeholder={placeholder}
       onInput={(event) => {
-        if (composingRef.current) return
+        if (composition.isComposing() || event.nativeEvent.isComposing) {
+          return
+        }
         const inputType = event.nativeEvent.inputType
         commitInput(event.currentTarget, {
           skipShortcut: inputType === 'insertFromPaste',
@@ -57,10 +62,10 @@ const ParagraphBlockComponent = ({
         })
       }}
       onCompositionStart={() => {
-        composingRef.current = true
+        composition.startComposition()
       }}
       onCompositionEnd={(event) => {
-        composingRef.current = false
+        composition.endComposition()
         commitInput(event.currentTarget, { historyKey })
       }}
       onKeyDown={onKeyDown}

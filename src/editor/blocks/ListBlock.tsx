@@ -7,6 +7,7 @@ import {
 } from '@/model/commands'
 import { isTypingInputType, type HistoryCommitOptions } from '@/model/history'
 import type { ListBlock as ListBlockType } from '@/model/types'
+import { useCompositionTracking } from '@/editor/selection/useCompositionTracking'
 import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
 import { splitEditorAtCaret } from '@/editor/selection/selectionRange'
 
@@ -58,9 +59,10 @@ const ListItemEditable = ({
   onCommit,
   onKeyDown,
 }: ListItemEditableProps) => {
+  const locked = readOnly || disabled
+  const composition = useCompositionTracking(html, locked)
   const { ref, dangerouslySetInnerHTML } =
     useSyncedEditableHtml<HTMLSpanElement>(html)
-  const locked = readOnly || disabled
 
   return (
     <span
@@ -69,9 +71,16 @@ const ListItemEditable = ({
       contentEditable={!locked}
       data-editor-input
       onInput={(event) => {
-        if (locked) return
+        if (
+          locked ||
+          composition.isComposing() ||
+          event.nativeEvent.isComposing
+        ) {
+          return
+        }
         if (composingItemRef.current !== itemId) {
           const inputType = event.nativeEvent.inputType
+          if (!composition.shouldCommit(event.currentTarget.innerHTML)) return
           onCommit(
             itemId,
             event.currentTarget,
@@ -80,13 +89,15 @@ const ListItemEditable = ({
         }
       }}
       onCompositionStart={() => {
+        composition.startComposition()
         composingItemRef.current = itemId
       }}
       onCompositionEnd={(event) => {
+        composition.endComposition()
         composingItemRef.current = null
-        if (!locked) {
-          onCommit(itemId, event.currentTarget, { historyKey })
-        }
+        if (locked) return
+        if (!composition.shouldCommit(event.currentTarget.innerHTML)) return
+        onCommit(itemId, event.currentTarget, { historyKey })
       }}
       onKeyDown={onKeyDown}
       suppressContentEditableWarning

@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { Button } from './Button'
+import { isComposingKeyboardEvent } from '../composition'
 import './ui.css'
 
 gsap.registerPlugin(useGSAP)
@@ -139,6 +140,7 @@ export const Modal = ({
       '--ui-modal-document-height',
     )
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (isComposingKeyboardEvent(event)) return
       if (event.key === 'Escape' && open) {
         event.stopPropagation()
         if (!locked) {

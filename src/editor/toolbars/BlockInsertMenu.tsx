@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
+import { isComposingKeyboardEvent } from '@/composition'
 import type { BlockType, BlockTypeChoice, HeadingLevel } from '@/model/types'
 
 type BlockInsertMenuProps = {
@@ -60,6 +61,7 @@ export const BlockInsertMenu = ({
       className="block-editor__insert-menu"
       role="menu"
       onKeyDown={(event) => {
+        if (isComposingKeyboardEvent(event.nativeEvent)) return
         if (event.key === 'Escape') {
           event.preventDefault()
           onClose()

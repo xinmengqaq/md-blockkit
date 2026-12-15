@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 
+import { isComposingKeyboardEvent } from '@/composition'
 import type { ImageDraft } from '@/images/types'
 
 import type { ImageBlock } from '@/model/types'
@@ -67,7 +68,9 @@ export const ImageToolbar = ({
   useEffect(() => {
     const close = (event: PointerEvent | KeyboardEvent) => {
       if (event instanceof KeyboardEvent) {
-        if (event.key === 'Escape') onClose()
+        if (event.key === 'Escape' && !isComposingKeyboardEvent(event)) {
+          onClose()
+        }
         return
       }
       const target = event.target as Node

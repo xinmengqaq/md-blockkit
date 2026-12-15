@@ -20,6 +20,7 @@ import {
 import { useContext, useEffect, useState } from 'react'
 
 import { ColorSwatchesContext } from '../colorSwatches'
+import { isComposingKeyboardEvent } from '@/composition'
 import type { EditorSelection } from '@/editor/selection/selectionRange'
 import { createRangeReference } from '@/editor/selection/selectionRange'
 
@@ -72,7 +73,7 @@ export const TextToolbar = ({
 
   useEffect(() => {
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !isComposingKeyboardEvent(event)) {
         event.preventDefault()
         onClose()
       }

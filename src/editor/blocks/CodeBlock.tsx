@@ -1,8 +1,10 @@
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import EditorModule from 'react-simple-code-editor'
 
+import { isComposingKeyboardEvent } from '@/composition'
 import { highlightCode } from '@/html/syntaxHighlight'
+import { useCompositionTracking } from '@/editor/selection/useCompositionTracking'
 
 import type { CodeBlock as CodeBlockType } from '@/model/types'
 
@@ -26,9 +28,19 @@ export const CodeBlock = ({
 }: CodeBlockProps) => {
   const textareaId = useId()
   const [expanded, setExpanded] = useState(false)
+  const [compositionDraft, setCompositionDraft] = useState<string | null>(null)
+  const pendingCompositionRef = useRef<string | null>(null)
   const locked = readOnly || disabled
+  const composition = useCompositionTracking(block.code, locked)
   const lineCount = block.code.split('\n').length
   const expandable = lineCount > 7 || block.code.length > 280
+
+  useEffect(() => {
+    if (!locked) return
+    composition.endComposition()
+    pendingCompositionRef.current = null
+    setCompositionDraft(null)
+  }, [composition, locked])
 
   return (
     <div className="block-editor__code">
@@ -77,14 +89,34 @@ export const CodeBlock = ({
           disabled={locked}
           highlight={(code) => highlightCode(code, block.language)}
           insertSpaces
-          padding={16}
-          preClassName="block-editor__code-highlight"
-          tabSize={2}
-          textareaClassName="block-editor__code-textarea"
-          textareaId={textareaId}
-          value={block.code}
+          onCompositionEnd={(event) => {
+            const pending = pendingCompositionRef.current
+            const target =
+              event.target instanceof HTMLTextAreaElement
+                ? event.target.value
+                : block.code
+            const nextCode = pending ?? target
+            composition.endComposition()
+            pendingCompositionRef.current = null
+            setCompositionDraft(null)
+            if (locked) return
+            if (!composition.shouldCommit(nextCode)) return
+            onChange({ ...block, code: nextCode })
+          }}
+          onCompositionStart={() => {
+            if (locked) return
+            composition.startComposition()
+            pendingCompositionRef.current = null
+            setCompositionDraft(block.code)
+          }}
+          onKeyDownCapture={(event) => {
+            if (isComposingKeyboardEvent(event.nativeEvent)) {
+              event.stopPropagation()
+            }
+          }}
           onKeyDown={(event) => {
             if (locked) return
+            if (isComposingKeyboardEvent(event.nativeEvent)) return
             const key = event.key.toLowerCase()
             if (
               (event.ctrlKey || event.metaKey) &&
@@ -96,8 +128,20 @@ export const CodeBlock = ({
           }}
           onValueChange={(code) => {
             if (locked) return
+            if (composition.isComposing()) {
+              pendingCompositionRef.current = code
+              setCompositionDraft(code)
+              return
+            }
+            if (!composition.shouldCommit(code)) return
             onChange({ ...block, code })
           }}
+          padding={16}
+          preClassName="block-editor__code-highlight"
+          tabSize={2}
+          textareaClassName="block-editor__code-textarea"
+          textareaId={textareaId}
+          value={locked ? block.code : (compositionDraft ?? block.code)}
         />
       </div>
     </div>

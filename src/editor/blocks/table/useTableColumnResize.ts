@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { isComposingKeyboardEvent } from '@/composition'
 import { setTableColumnWidth } from '@/model/commands'
 import type { HistoryCommitOptions } from '@/model/history'
 import type { TableBlock } from '@/model/types'
@@ -45,7 +46,7 @@ export const useTableColumnResize = (
     }
     const onMouseUp = () => setColumnDrag(null)
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || isComposingKeyboardEvent(event)) return
       event.preventDefault()
       if (dragMovedRef.current) onRevertHistoryGroup?.(key)
       dragMovedRef.current = false
