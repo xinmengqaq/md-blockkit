@@ -134,6 +134,32 @@
   outline-offset: 2px;
 }
 
+
+.block-editor__block-handle:active {
+  cursor: grabbing;
+}
+
+.block-editor--block-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.block-editor--block-dragging .block-editor__block-handle {
+  cursor: grabbing;
+}
+
+.block-editor--block-dragging
+  .block-editor__block.is-dragging
+  > .block-editor__block-content {
+  opacity: 0.45;
+}
+
+.block-editor--block-dragging
+  .block-editor__block.is-dragging
+  > .block-editor__block-handle {
+  opacity: 1;
+}
+
 .block-editor__block-handle svg {
   height: 17px;
   stroke-width: 1.7;

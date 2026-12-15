@@ -12,10 +12,12 @@ import {
 } from '../useBlockEditorModel'
 import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
 import type { BlockFocusSnapshot } from '../selection/useBlockFocus'
+import type { BlockDragState } from '../selection/useBlockDragReorder'
 import { EditorBlockContent } from './EditorBlockContent'
 
 type EditorBlockRowProps = {
   block: EditorBlock
+  blockDragState?: BlockDragState | null
   disabled: boolean
   imageUpload: EditorImageUpload
   index: number
@@ -30,6 +32,7 @@ type EditorBlockRowProps = {
 
 export const EditorBlockRow = ({
   block,
+  blockDragState,
   disabled,
   imageUpload,
   index,
@@ -48,6 +51,7 @@ export const EditorBlockRow = ({
     insertMenu?.blockId === block.id && insertMenu.position === 'before'
   const isInsertAfterOpen =
     insertMenu?.blockId === block.id && insertMenu.position === 'after'
+  const isDragging = blockDragState?.blockIds.includes(block.id) ?? false
 
   const captureInsertOrigin = () => {
     if (!model.insertMenu) {
@@ -70,6 +74,19 @@ export const EditorBlockRow = ({
     interactions.dismissTextToolbar()
     model.setShortcutDrawerOpen(false)
     model.openInsertMenu({ blockId: block.id, position }, origin)
+  }
+
+  const renderDragTarget = (boundary: number, end = false) => {
+    if (!blockDragState || blockDragState.targetBoundary !== boundary) {
+      return null
+    }
+    return (
+      <div
+        aria-hidden="true"
+        className={`block-editor__drop-target block-editor__drop-target--drag${end ? ' block-editor__drop-target--end' : ''} is-active`}
+        data-drop-boundary={boundary}
+      />
+    )
   }
 
   const renderMoveTarget = (boundary: number, end = false) => {
@@ -108,12 +125,13 @@ export const EditorBlockRow = ({
 
   return (
     <div
-      className={`block-editor__block${model.selectedBlockIds.includes(block.id) ? ' is-multi-selected' : ''}`}
+      className={`block-editor__block${model.selectedBlockIds.includes(block.id) ? ' is-multi-selected' : ''}${isDragging ? ' is-dragging' : ''}`}
       data-selected={model.selectedBlockIds.includes(block.id) || undefined}
       data-block-id={block.id}
     >
       {!readOnly ? (
         <>
+          {renderDragTarget(index)}
           {renderMoveTarget(index)}
           <BlockToolbar
             block={block}
@@ -221,6 +239,9 @@ export const EditorBlockRow = ({
           }}
         />
       </div>
+      {index === model.blocks.length - 1
+        ? renderDragTarget(index + 1, true)
+        : null}
       {index === model.blocks.length - 1 ? renderMoveTarget(index + 1, true) : null}
       {!readOnly && insertMenu?.blockId === block.id ? (
         <BlockInsertMenu

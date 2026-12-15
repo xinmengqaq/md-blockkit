@@ -393,6 +393,12 @@
   top: auto;
 }
 
+.block-editor__drop-target--drag {
+  cursor: grabbing;
+  pointer-events: none;
+  z-index: 27;
+}
+
 .block-editor__drop-target::before {
   background: var(--mbk-color-accent);
   border-radius: 2px;

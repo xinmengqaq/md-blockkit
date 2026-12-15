@@ -2,6 +2,7 @@ import { type MouseEvent as ReactMouseEvent, useEffect } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
+import { useBlockDragReorder } from '../selection/useBlockDragReorder'
 import { useBlockSelectionDrag } from '../selection/useBlockSelectionDrag'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
@@ -42,6 +43,23 @@ export const BlockEditorSurface = ({
     setToolbarBlockId,
   } = model
   const { dismissTextToolbar } = interactions
+  const blockDrag = useBlockDragReorder({
+    enabled: !readOnly && !disabled && !model.moveState,
+    blocksRef: model.blocksRef,
+    selectedBlockIds: model.selectedBlockIds,
+    tailDraftId: model.tailDraftId,
+    commit: model.commit,
+    clearBlockSelection: model.clearBlockSelection,
+    discardTailDraft: model.discardTailDraft,
+    focusBlock: model.focusBlock,
+    onActivate: () => {
+      model.setToolbarBlockId(null)
+      model.closeInsertMenu(false)
+      selectedImage.clear()
+      dismissTextToolbar()
+      model.setShortcutDrawerOpen(false)
+    },
+  })
 
   useEffect(() => {
     if (!disabled) return
@@ -77,6 +95,7 @@ export const BlockEditorSurface = ({
       className={cx(
         'block-editor',
         readOnly && 'block-editor--readonly',
+        blockDrag.dragging && 'block-editor--block-dragging',
         className,
       )}
       onBlur={(event) => {
@@ -98,7 +117,14 @@ export const BlockEditorSurface = ({
           }
         })
       }}
-      onClickCapture={selectionDrag.onClickCapture}
+      onClickCapture={(event) => {
+        if (blockDrag.consumeClickSuppression()) {
+          event.preventDefault()
+          event.stopPropagation()
+          return
+        }
+        selectionDrag.onClickCapture(event)
+      }}
       onFocus={() => {
         model.handleEditorFocusChange(true)
       }}
@@ -179,17 +205,23 @@ export const BlockEditorSurface = ({
         }
         interactions.openTextToolbarOnRightMouseDown(event)
       }}
-      onPointerCancel={selectionDrag.onPointerCancel}
+      onPointerCancel={(event) => {
+        blockDrag.onPointerCancel(event)
+        selectionDrag.onPointerCancel()
+      }}
       onPointerDown={(event) => {
         model.breakHistoryGroup()
+        if (blockDrag.onPointerDown(event)) return
         if (selectionDrag.onPointerDown(event)) model.clearBlockSelection()
       }}
-      onPointerMove={(event) =>
+      onPointerMove={(event) => {
+        blockDrag.onPointerMove(event)
         applyDraggedSelection(selectionDrag.onPointerMove(event))
-      }
-      onPointerUp={(event) =>
+      }}
+      onPointerUp={(event) => {
+        blockDrag.onPointerUp(event)
         applyDraggedSelection(selectionDrag.onPointerUp(event))
-      }
+      }}
       onPaste={interactions.pasteBlocks}
     >
       {selectionDrag.selectionRect ? (
@@ -229,6 +261,7 @@ export const BlockEditorSurface = ({
           <EditorBlockRow
             key={block.id}
             block={block}
+            blockDragState={blockDrag.state}
             disabled={disabled}
             imageUpload={imageUpload}
             index={index}
