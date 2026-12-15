@@ -6,6 +6,7 @@ export type DocumentEditorProps = {
   onChange: (value: string) => void
   readOnly?: boolean
   disabled?: boolean
+  legacyPaste?: boolean
   placeholder?: string
   className?: string
   colorSwatches?: ColorSwatches

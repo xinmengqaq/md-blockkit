@@ -9,6 +9,7 @@ export const useBlockEditorInteractions = (
   model: BlockEditorModel,
   readOnly: boolean,
   disabled: boolean,
+  legacyPaste: boolean,
   onSaveShortcut?: () => void,
   onImagePasteRejected?: () => void,
 ) => {
@@ -45,6 +46,7 @@ export const useBlockEditorInteractions = (
       model,
       readOnly,
       disabled,
+      legacyPaste,
       onImagePasteRejected,
     ),
     applyMarkdownShortcut,

@@ -93,7 +93,7 @@ describe('基线：段中光标（P0-1）', () => {
 describe('基线：粘贴目标（P0-2）', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('光标在句中时粘贴普通文字，会新增块而不是插入句中', () => {
+  it('光标在句中时粘贴普通文字应插入光标处，不新增块', () => {
     const onChange = vi.fn()
     const { container } = render(
       <DocumentEditor value="你好！" onChange={onChange} />,
@@ -107,28 +107,32 @@ describe('基线：粘贴目标（P0-2）', () => {
     })
 
     expect(allowed).toBe(false)
-    expect(onChange).toHaveBeenLastCalledWith('你好！\n\n世界')
-    expect(container.querySelectorAll('[data-editor-input]')).toHaveLength(2)
+    expect(onChange).toHaveBeenLastCalledWith('你好世界！')
+    expect(container.querySelectorAll('[data-editor-input]')).toHaveLength(1)
   })
 
-  it('有文字选区时交给浏览器原生粘贴，编辑器不接管（旧版约定）', () => {
+  it('有文字选区时由编辑器接管并单次替换选区', () => {
     const onChange = vi.fn()
-    render(<DocumentEditor value="你好！" onChange={onChange} />)
-    const paragraph = screen.getByText('你好！')
+    const { container } = render(
+      <DocumentEditor value="你好小明！" onChange={onChange} />,
+    )
+    const paragraph = screen.getByText('你好小明！')
     paragraph.focus()
     const text = paragraph.firstChild!
     const range = document.createRange()
-    range.setStart(text, 1)
-    range.setEnd(text, 2)
+    range.setStart(text, 2)
+    range.setEnd(text, 4)
     window.getSelection()?.removeAllRanges()
     window.getSelection()?.addRange(range)
 
     const allowed = fireEvent.paste(paragraph, {
-      clipboardData: { types: ['text/plain'], getData: () => '世界' },
+      clipboardData: { types: ['text/plain'], getData: () => '小李' },
     })
 
-    expect(allowed).toBe(true)
-    expect(onChange).not.toHaveBeenCalled()
+    expect(allowed).toBe(false)
+    expect(onChange).toHaveBeenLastCalledWith('你好小李！')
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(container.querySelectorAll('[data-editor-input]')).toHaveLength(1)
   })
 })
 

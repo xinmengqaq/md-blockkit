@@ -25,10 +25,10 @@ const ParagraphBlockComponent = ({
   const composingRef = useRef(false)
   const { ref, dangerouslySetInnerHTML } =
     useSyncedEditableHtml<HTMLParagraphElement>(block.html)
-  const commitInput = (editable: HTMLElement) => {
+  const commitInput = (editable: HTMLElement, skipShortcut = false) => {
     if (readOnly || disabled) return
     onChange({ ...block, html: editable.innerHTML })
-    onTextChange(editable.textContent ?? '')
+    if (!skipShortcut) onTextChange(editable.textContent ?? '')
   }
 
   return (
@@ -39,7 +39,12 @@ const ParagraphBlockComponent = ({
       data-editor-input
       data-placeholder={placeholder}
       onInput={(event) => {
-        if (!composingRef.current) commitInput(event.currentTarget)
+        if (!composingRef.current) {
+          commitInput(
+            event.currentTarget,
+            event.nativeEvent.inputType === 'insertFromPaste',
+          )
+        }
       }}
       onCompositionStart={() => {
         composingRef.current = true

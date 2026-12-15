@@ -134,17 +134,18 @@ export function App() {
 
 ### `<DocumentEditor />`
 
-| Prop                  | Type                              | Default      | Description                       |
-| --------------------- | --------------------------------- | ------------ | --------------------------------- |
-| `readOnly`            | `boolean`                         | `false`      | 只读                              |
-| `disabled`            | `boolean`                         | `false`      | 禁用编辑和图片操作                |
-| `placeholder`         | `string`                          | `'输入正文'` | 空文档时的提示                    |
-| `className`           | `string`                          |              | 根节点 class                      |
-| `colorSwatches`       | `{ text?: string[], background?: string[] }` | 见下 | 文字工具里的色板             |
-| `onSaveShortcut`      | `() => void`                      |              | 按下`Ctrl+S` / `Cmd+S`            |
-| `imageDrafts`         | `ReadonlyMap<string, ImageDraft>` | `new Map()`  | 本地图片表，用`previewUrl` 当 key |
-| `onImageDraftCreate`  | `(draft: ImageDraft) => void`     |              | 裁完图或确认 GIF 之后             |
-| `onImageDraftRelease` | `(previewUrl: string) => void`    |              | 图片被替换或删除时                |
+| Prop                  | Type                                         | Default      | Description                          |
+| --------------------- | -------------------------------------------- | ------------ | ------------------------------------ |
+| `readOnly`            | `boolean`                                    | `false`      | 只读                                 |
+| `disabled`            | `boolean`                                    | `false`      | 禁用编辑和图片操作                   |
+| `legacyPaste`         | `boolean`                                    | `false`      | 恢复旧版粘贴分流（整块插到当前块后） |
+| `placeholder`         | `string`                                     | `'输入正文'` | 空文档时的提示                       |
+| `className`           | `string`                                     |              | 根节点 class                         |
+| `colorSwatches`       | `{ text?: string[], background?: string[] }` | 见下         | 文字工具里的色板                     |
+| `onSaveShortcut`      | `() => void`                                 |              | 按下`Ctrl+S` / `Cmd+S`               |
+| `imageDrafts`         | `ReadonlyMap<string, ImageDraft>`            | `new Map()`  | 本地图片表，用`previewUrl` 当 key    |
+| `onImageDraftCreate`  | `(draft: ImageDraft) => void`                |              | 裁完图或确认 GIF 之后                |
+| `onImageDraftRelease` | `(previewUrl: string) => void`               |              | 图片被替换或删除时                   |
 
 `onSaveShortcut` 只表示按下了保存快捷键，不会上传图片，也不会替页面写文件。
 

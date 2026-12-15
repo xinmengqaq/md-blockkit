@@ -94,6 +94,15 @@ const looksLikeMarkdown = (text: string) =>
     text,
   )
 
+export const plainTextToInlineHtml = (text: string) =>
+  text.replace(/\r\n?/g, '\n').split('\n').map(escapeHtml).join('<br>')
+
+export type ClipboardPaste = {
+  blocks: EditorBlock[]
+  inlineHtml: string | null
+  plainText: string
+}
+
 export const getClipboardBlocks = (clipboard: ClipboardSource) => {
   const types = Array.from(clipboard.types)
   if (types.includes('text/markdown')) {
@@ -107,4 +116,30 @@ export const getClipboardBlocks = (clipboard: ClipboardSource) => {
   const text = clipboard.getData('text/plain')
   if (text.trim() && looksLikeMarkdown(text)) return parseMarkdownToBlocks(text)
   return text.trim() ? plainTextToBlocks(text) : []
+}
+
+export const getClipboardPaste = (
+  clipboard: ClipboardSource,
+): ClipboardPaste => {
+  const types = Array.from(clipboard.types)
+  const plainText = clipboard.getData('text/plain')
+  const blocks = getClipboardBlocks(clipboard)
+  const singleParagraph =
+    blocks.length === 1 && blocks[0]?.type === 'paragraph' ? blocks[0] : null
+
+  if (singleParagraph) {
+    const usesPlainTextOnly =
+      !types.includes('text/markdown') &&
+      !types.includes('text/html') &&
+      !looksLikeMarkdown(plainText)
+    return {
+      blocks,
+      inlineHtml: usesPlainTextOnly
+        ? plainTextToInlineHtml(plainText)
+        : singleParagraph.html,
+      plainText,
+    }
+  }
+
+  return { blocks, inlineHtml: null, plainText }
 }

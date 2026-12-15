@@ -1,9 +1,270 @@
 import type { ClipboardEvent } from 'react'
 
+import { createParagraphBlock, getPlainTextFromHtml } from '@/model/blockModel'
+import type { EditorBlock, TextBlock } from '@/model/types'
 import type { BlockEditorModel } from '../useBlockEditorModel'
-import { getClipboardBlocks } from './clipboard'
+import type { BlockFocusPosition } from '../selection/useBlockFocus'
+import { pointAtOffset } from '../selection/selectionRange'
+import {
+  getClipboardBlocks,
+  getClipboardPaste,
+  plainTextToInlineHtml,
+  type ClipboardPaste,
+} from './clipboard'
 
-export const createPasteBlocksHandler = (
+const getRangeInEditable = (editable: HTMLElement) => {
+  const selection = window.getSelection()
+  if (!selection || selection.rangeCount === 0) return null
+  const range = selection.getRangeAt(0)
+  if (
+    !editable.contains(range.startContainer) ||
+    !editable.contains(range.endContainer)
+  ) {
+    return null
+  }
+  return range
+}
+
+const fragmentToHtml = (fragment: DocumentFragment) => {
+  const container = document.createElement('div')
+  container.append(fragment)
+  return container.innerHTML
+}
+
+const htmlBeforeRange = (editable: HTMLElement, range: Range) => {
+  const before = range.cloneRange()
+  before.selectNodeContents(editable)
+  before.setEnd(range.startContainer, range.startOffset)
+  return fragmentToHtml(before.cloneContents())
+}
+
+const htmlAfterRange = (editable: HTMLElement, range: Range) => {
+  const after = range.cloneRange()
+  after.selectNodeContents(editable)
+  after.setStart(range.endContainer, range.endOffset)
+  return fragmentToHtml(after.cloneContents())
+}
+
+const selectAfterNode = (editable: HTMLElement, node: Node) => {
+  const before = document.createRange()
+  before.selectNodeContents(editable)
+  before.setEndAfter(node)
+  const offset = before.toString().length
+  const point = pointAtOffset(editable, offset)
+  const range = document.createRange()
+  range.setStart(point.node, point.offset)
+  range.collapse(true)
+  const selection = window.getSelection()
+  selection?.removeAllRanges()
+  selection?.addRange(range)
+}
+
+// 只替换可编辑区域内的一段内容；dispatch 一次 input，交给块自己的提交路径，
+// 避免粘贴和输入各提交一次。inputType 让块能区分粘贴与打字。
+const insertInlineHtml = (
+  editable: HTMLElement,
+  range: Range,
+  html: string,
+) => {
+  const fragment = range.createContextualFragment(html)
+  if (!fragment.childNodes.length) return false
+  const lastNode = fragment.lastChild
+  range.deleteContents()
+  range.insertNode(fragment)
+  if (lastNode) {
+    selectAfterNode(editable, lastNode)
+  } else {
+    range.collapse(false)
+  }
+  const inputEvent =
+    typeof InputEvent === 'function'
+      ? new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' })
+      : new Event('input', { bubbles: true })
+  editable.dispatchEvent(inputEvent)
+  return true
+}
+
+const isTextBlock = (
+  block: EditorBlock,
+): block is TextBlock | Extract<EditorBlock, { type: 'heading' }> =>
+  block.type === 'paragraph' ||
+  block.type === 'heading' ||
+  block.type === 'quote'
+
+const getBlockId = (target: HTMLElement) =>
+  target.closest<HTMLElement>('[data-block-id]')?.dataset.blockId
+
+const focusPastedBlocks = (model: BlockEditorModel, blocks: EditorBlock[]) => {
+  const last = blocks.at(-1)
+  if (!last) return
+  if (isTextBlock(last)) {
+    model.focusBlock(last.id, 'end')
+    return
+  }
+  model.focusBlock(blocks[0].id)
+}
+
+const insertBlocksAfter = (
+  model: BlockEditorModel,
+  blockId: string,
+  blocks: EditorBlock[],
+) => {
+  const current = model.blocksRef.current
+  const index = current.findIndex((block) => block.id === blockId)
+  if (index < 0 || !blocks.length) return false
+  model.commit([
+    ...current.slice(0, index + 1),
+    ...blocks,
+    ...current.slice(index + 1),
+  ])
+  model.focusBlock(blocks[0].id)
+  return true
+}
+
+const replaceSelectedBlocks = (
+  model: BlockEditorModel,
+  blocks: EditorBlock[],
+) => {
+  const current = model.blocksRef.current
+  const selected = new Set(model.selectedBlockIds)
+  const firstIndex = current.findIndex((block) => selected.has(block.id))
+  if (firstIndex < 0 || !blocks.length) return false
+  const remaining = current.filter((block) => !selected.has(block.id))
+  const insertIndex = current
+    .slice(0, firstIndex)
+    .filter((block) => !selected.has(block.id)).length
+  model.commit([
+    ...remaining.slice(0, insertIndex),
+    ...blocks,
+    ...remaining.slice(insertIndex),
+  ])
+  model.clearBlockSelection()
+  focusPastedBlocks(model, blocks)
+  return true
+}
+
+const mergePastedAtCaret = (
+  current: EditorBlock[],
+  blockId: string,
+  beforeHtml: string,
+  afterHtml: string,
+  pasted: EditorBlock[],
+) => {
+  const index = current.findIndex((block) => block.id === blockId)
+  const block = current[index]
+  if (index < 0 || !block || !isTextBlock(block)) return null
+
+  const remainingPasted = [...pasted]
+  let before: EditorBlock | null = beforeHtml
+    ? { ...block, html: beforeHtml }
+    : null
+  if (before && remainingPasted[0]?.type === 'paragraph') {
+    const first = remainingPasted.shift() as TextBlock
+    before = { ...before, html: `${beforeHtml}${first.html}` }
+  }
+
+  let after: EditorBlock | null = null
+  let focus: { blockId: string; position?: BlockFocusPosition } | null = null
+  const lastPasted = remainingPasted.at(-1)
+  if (afterHtml && lastPasted?.type === 'paragraph') {
+    const prefixLength = getPlainTextFromHtml(lastPasted.html).length
+    remainingPasted[remainingPasted.length - 1] = {
+      ...lastPasted,
+      html: `${lastPasted.html}${afterHtml}`,
+    }
+    focus = { blockId: lastPasted.id, position: { offset: prefixLength } }
+  } else if (afterHtml) {
+    after = createParagraphBlock(afterHtml)
+    focus = { blockId: after.id, position: 'start' }
+  }
+
+  const replacement = [
+    ...(before ? [before] : []),
+    ...remainingPasted,
+    ...(after ? [after] : []),
+  ]
+  if (!replacement.length) return null
+  if (!focus) {
+    const last = replacement.at(-1)
+    if (last && isTextBlock(last)) {
+      focus = { blockId: last.id, position: 'end' }
+    } else if (remainingPasted[0]) {
+      focus = { blockId: remainingPasted[0].id }
+    } else if (before) {
+      focus = { blockId: before.id, position: 'end' }
+    }
+  }
+  if (!focus) return null
+
+  return {
+    blocks: [
+      ...current.slice(0, index),
+      ...replacement,
+      ...current.slice(index + 1),
+    ],
+    focus,
+  }
+}
+
+const pasteIntoEditable = (
+  event: ClipboardEvent<HTMLDivElement>,
+  model: BlockEditorModel,
+  editable: HTMLElement,
+  paste: ClipboardPaste,
+) => {
+  const range = getRangeInEditable(editable)
+  if (!range) return false
+  const blockId =
+    editable.closest<HTMLElement>('[data-block-id]')?.dataset.blockId
+  const block = model.blocksRef.current.find((item) => item.id === blockId)
+
+  if (paste.inlineHtml !== null) {
+    event.preventDefault()
+    return insertInlineHtml(editable, range, paste.inlineHtml)
+  }
+
+  if (!block || !blockId) return false
+  if (
+    block.type !== 'paragraph' &&
+    block.type !== 'heading' &&
+    block.type !== 'quote'
+  ) {
+    return false
+  }
+
+  event.preventDefault()
+  const result = mergePastedAtCaret(
+    model.blocksRef.current,
+    blockId,
+    htmlBeforeRange(editable, range),
+    htmlAfterRange(editable, range),
+    paste.blocks,
+  )
+  if (!result) return false
+  model.commit(result.blocks)
+  model.focusBlock(result.focus.blockId, result.focus.position)
+  return true
+}
+
+const pasteIntoCells = (
+  event: ClipboardEvent<HTMLDivElement>,
+  editable: HTMLElement,
+  paste: ClipboardPaste,
+) => {
+  const range = getRangeInEditable(editable)
+  if (!range) return false
+  const html =
+    paste.inlineHtml ??
+    (paste.plainText.trim() ? plainTextToInlineHtml(paste.plainText) : null)
+  if (html === null) {
+    event.preventDefault()
+    return false
+  }
+  event.preventDefault()
+  return insertInlineHtml(editable, range, html)
+}
+
+const createLegacyPasteHandler = (
   model: BlockEditorModel,
   readOnly: boolean,
   disabled: boolean,
@@ -34,20 +295,73 @@ export const createPasteBlocksHandler = (
     ) {
       return
     }
-    const blockId =
-      target.closest<HTMLElement>('[data-block-id]')?.dataset.blockId
+    const blockId = getBlockId(target)
     if (!blockId) return
     const pasted = getClipboardBlocks(event.clipboardData)
     if (!pasted.length) return
     event.preventDefault()
-    const current = model.blocksRef.current
-    const index = current.findIndex((block) => block.id === blockId)
-    if (index < 0) return
-    model.commit([
-      ...current.slice(0, index + 1),
-      ...pasted,
-      ...current.slice(index + 1),
-    ])
-    model.focusBlock(pasted[0].id)
+    insertBlocksAfter(model, blockId, pasted)
+  }
+}
+
+export const createPasteBlocksHandler = (
+  model: BlockEditorModel,
+  readOnly: boolean,
+  disabled: boolean,
+  legacyPaste: boolean,
+  onImagePasteRejected?: () => void,
+) => {
+  if (legacyPaste) {
+    return createLegacyPasteHandler(
+      model,
+      readOnly,
+      disabled,
+      onImagePasteRejected,
+    )
+  }
+
+  return (event: ClipboardEvent<HTMLDivElement>) => {
+    if (readOnly || disabled) return
+    const containsImage =
+      Array.from(event.clipboardData.items ?? []).some(
+        (item) => item.kind === 'file' && item.type.startsWith('image/'),
+      ) ||
+      Array.from(event.clipboardData.files ?? []).some((file) =>
+        file.type.startsWith('image/'),
+      )
+    if (containsImage) {
+      event.preventDefault()
+      onImagePasteRejected?.()
+      return
+    }
+
+    const target = event.target as HTMLElement
+    if (target.closest('.block-editor__code')) {
+      // 代码区保留 textarea 的原生粘贴，不把 Markdown 解析成正文块
+      return
+    }
+
+    const paste = getClipboardPaste(event.clipboardData)
+    if (!paste.blocks.length && !paste.inlineHtml) return
+
+    const tableCell = target.closest<HTMLElement>('[data-table-cell-input]')
+    if (tableCell) {
+      pasteIntoCells(event, tableCell, paste)
+      return
+    }
+
+    if (model.selectedBlockIds.length) {
+      event.preventDefault()
+      replaceSelectedBlocks(model, paste.blocks)
+      return
+    }
+
+    const editable = target.closest<HTMLElement>('[data-editor-input]')
+    if (editable && pasteIntoEditable(event, model, editable, paste)) return
+
+    const blockId = getBlockId(target)
+    if (!blockId) return
+    event.preventDefault()
+    insertBlocksAfter(model, blockId, paste.blocks)
   }
 }

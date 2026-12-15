@@ -12,6 +12,7 @@ export const DocumentEditor = ({
   onChange,
   readOnly = false,
   disabled = false,
+  legacyPaste = false,
   placeholder = '输入正文',
   className,
   colorSwatches,
@@ -32,6 +33,7 @@ export const DocumentEditor = ({
     model,
     readOnly,
     disabled,
+    legacyPaste,
     onSaveShortcut,
     () => imageUpload.setError('不支持粘贴图片，请使用“上传图片”按钮'),
   )
