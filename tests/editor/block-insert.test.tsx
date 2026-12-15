@@ -1,3 +1,6 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { act, DocumentEditor, fireEvent, render, screen, within } from '../helpers'
@@ -34,6 +37,25 @@ const getCaretOffset = (element: HTMLElement) => {
 
 describe('块旁插入入口', () => {
   afterEach(() => vi.restoreAllMocks())
+
+  it('首块前入口只在自身 hover/focus 或展开时显示，不与块后入口同时出现', () => {
+    const layoutCss = readFileSync('src/editor/styles/layout.css', 'utf8')
+    expect(layoutCss).not.toMatch(
+      /\.block-editor__block:hover\s*>\s*\.block-editor__insert-button\s*,/,
+    )
+    expect(layoutCss).toMatch(
+      /\.block-editor__insert-button--before:hover/,
+    )
+    expect(layoutCss).toMatch(
+      /\.block-editor__insert-button--before:focus-visible/,
+    )
+    expect(layoutCss).toMatch(
+      /\.block-editor__insert-button--before\[aria-expanded='true'\]/,
+    )
+    expect(layoutCss).toMatch(
+      /\.block-editor__block:has\(> \.block-editor__insert-button--before:hover\)[\s\S]*?opacity: 0/,
+    )
+  })
 
   it('首块前入口应插入到首块之前并把光标放到新块', () => {
     const frames = mockFrames()

@@ -65,15 +65,29 @@
   width: 28px;
 }
 
-.block-editor__block:hover > .block-editor__insert-button,
-.block-editor__block:has(:focus-visible) > .block-editor__insert-button,
-.block-editor__insert-button:focus-visible,
-.block-editor__insert-button[aria-expanded='true'] {
+.block-editor__block:hover
+  > .block-editor__insert-button:not(.block-editor__insert-button--before),
+.block-editor__block:has(:focus-visible)
+  > .block-editor__insert-button:not(.block-editor__insert-button--before),
+.block-editor__insert-button:not(.block-editor__insert-button--before):focus-visible,
+.block-editor__insert-button:not(.block-editor__insert-button--before)[aria-expanded='true'],
+.block-editor__insert-button--before:hover,
+.block-editor__insert-button--before:focus-visible,
+.block-editor__insert-button--before[aria-expanded='true'] {
   opacity: 1;
 }
 
+.block-editor__block:has(> .block-editor__insert-button--before:hover)
+  > .block-editor__insert-button:not(.block-editor__insert-button--before),
+.block-editor__block:has(> .block-editor__insert-button--before:focus-visible)
+  > .block-editor__insert-button:not(.block-editor__insert-button--before),
+.block-editor__block:has(> .block-editor__insert-button--before[aria-expanded='true'])
+  > .block-editor__insert-button:not(.block-editor__insert-button--before) {
+  opacity: 0;
+}
+
 .block-editor__insert-button--before {
-  top: -26px;
+  top: -30px;
 }
 
 .block-editor__insert-button:hover {
