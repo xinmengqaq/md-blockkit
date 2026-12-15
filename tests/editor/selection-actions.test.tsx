@@ -89,7 +89,7 @@ describe('多选成组操作', () => {
       />,
     )
     selectByHandles(0, 1)
-    expect(screen.getByText('已选择 2 个块')).toBeInTheDocument()
+    expect(screen.getByLabelText('已选择 2 个块')).toHaveTextContent('2')
 
     fireEvent.click(screen.getByRole('button', { name: '复制所选块' }))
     await flushAsync()
@@ -166,7 +166,7 @@ describe('多选成组操作', () => {
     fireEvent.keyDown(screen.getByText('丙'), { key: 'z', ctrlKey: true })
     expect(onChange).toHaveBeenLastCalledWith('甲\n\n乙\n\n丙')
     expect(container.querySelectorAll('.is-multi-selected')).toHaveLength(2)
-    expect(screen.getByText('已选择 2 个块')).toBeInTheDocument()
+    expect(screen.getByLabelText('已选择 2 个块')).toHaveTextContent('2')
 
     fireEvent.keyDown(screen.getByText('丙'), {
       key: 'z',
@@ -254,7 +254,7 @@ describe('多选成组操作', () => {
     expect(selected[0]).toContainElement(
       screen.getAllByRole('img', { name: '图' })[1],
     )
-    expect(screen.getByText('已选择 1 个块')).toBeInTheDocument()
+    expect(screen.getByLabelText('已选择 1 个块')).toHaveTextContent('1')
     expect(onChange).toHaveBeenLastCalledWith(
       '![图](https://example.com/a.png)\n\n![图](https://example.com/a.png)\n\n正文',
     )
@@ -449,7 +449,7 @@ describe('多选成组操作', () => {
     fireEvent.keyDown(successor, { key: 'z', ctrlKey: true })
     expect(onChange).toHaveBeenLastCalledWith('甲\n\n乙\n\n丙\n\n丁')
     expect(container.querySelectorAll('.is-multi-selected')).toHaveLength(2)
-    expect(screen.getByText('已选择 2 个块')).toBeInTheDocument()
+    expect(screen.getByLabelText('已选择 2 个块')).toHaveTextContent('2')
 
     fireEvent.keyDown(screen.getByText('丁'), {
       key: 'z',
@@ -505,7 +505,7 @@ describe('多选成组操作', () => {
     )
     expect(blocks).toHaveLength(1)
     expect(blocks[0]).toHaveClass('is-multi-selected')
-    expect(screen.getByText('已选择 1 个块')).toBeInTheDocument()
+    expect(screen.getByLabelText('已选择 1 个块')).toHaveTextContent('1')
   })
 
   it('点击末块下方空白提供输入位置，未输入离开不改 Markdown 不产生历史', () => {
@@ -588,6 +588,6 @@ describe('多选成组操作', () => {
     expect(
       container.querySelectorAll('[role="toolbar"]'),
     ).toHaveLength(1)
-    expect(screen.getByText('已选择 1 个块')).toBeInTheDocument()
+    expect(screen.getByLabelText('已选择 1 个块')).toHaveTextContent('1')
   })
 })

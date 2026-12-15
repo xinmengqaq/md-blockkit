@@ -15,7 +15,7 @@ describe('DocumentEditor', () => {
     expect(
       screen.getByRole('toolbar', { name: '批量块工具' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('已选择 2 个块')).toBeInTheDocument()
+    expect(screen.getByLabelText('已选择 2 个块')).toHaveTextContent('2')
     expect(handles[0]).toHaveAttribute('aria-pressed', 'true')
     expect(handles[1]).toHaveAttribute('aria-pressed', 'true')
   })
@@ -95,7 +95,7 @@ describe('DocumentEditor', () => {
     expect(
       container.querySelector('.block-editor__selection-rect'),
     ).not.toBeInTheDocument()
-    expect(screen.getByText('已选择 2 个块')).toBeInTheDocument()
+    expect(screen.getByLabelText('已选择 2 个块')).toHaveTextContent('2')
   })
 
   it('批量删除应一次删除全部已选块', () => {
@@ -131,7 +131,7 @@ describe('DocumentEditor', () => {
     fireEvent.keyDown(editor, { key: 'Backspace' })
 
     expect(onChange).not.toHaveBeenCalled()
-    expect(screen.getByText('已选择 2 个块')).toBeInTheDocument()
+    expect(screen.getByLabelText('已选择 2 个块')).toHaveTextContent('2')
 
     fireEvent.keyDown(editor, { key: 'Delete' })
 

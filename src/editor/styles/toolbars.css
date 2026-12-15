@@ -27,6 +27,21 @@
   white-space: nowrap;
 }
 
+.block-editor__selection-toolbar .block-editor__selection-count {
+  align-items: center;
+  background: var(--mbk-color-accent-soft);
+  border-radius: 999px;
+  color: var(--mbk-color-accent);
+  display: inline-flex;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  height: 22px;
+  justify-content: center;
+  min-width: 22px;
+  padding: 0 6px;
+}
+
 .block-editor__selection-toolbar button {
   align-items: center;
   background: transparent;

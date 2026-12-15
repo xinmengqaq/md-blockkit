@@ -40,7 +40,8 @@ export const text = {
   },
   selection: {
     label: '批量块工具',
-    count: (count: number) => `已选择 ${count} 个块`,
+    count: (count: number) => `${count}`,
+    countLabel: (count: number) => `已选择 ${count} 个块`,
     copy: '复制所选块',
     cut: '剪切所选块',
     duplicate: '创建副本',

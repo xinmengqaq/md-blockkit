@@ -275,7 +275,13 @@ export const BlockSelectionToolbar = ({
         role="toolbar"
         style={floatingStyles}
       >
-        <span aria-live="polite">{text.selection.count(count)}</span>
+        <span
+          aria-label={text.selection.countLabel(count)}
+          aria-live="polite"
+          className="block-editor__selection-count"
+        >
+          {text.selection.count(count)}
+        </span>
         {moving ? (
           <>
             <span className="block-editor__selection-move-status" aria-live="polite">
