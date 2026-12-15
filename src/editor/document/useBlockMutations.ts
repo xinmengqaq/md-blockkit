@@ -11,6 +11,7 @@ import {
   removeBlock,
   updateBlock,
 } from '@/model/commands'
+import type { HistoryCommitOptions } from '@/model/history'
 import type { BlockTypeChoice, EditorBlock, ImageBlock } from '@/model/types'
 
 type BlockMutationOptions = {
@@ -20,7 +21,7 @@ type BlockMutationOptions = {
 
 type BlockMutationDeps = {
   blocksRef: MutableRefObject<EditorBlock[]>
-  commit: (next: EditorBlock[]) => void
+  commit: (next: EditorBlock[], options?: HistoryCommitOptions) => void
   focusBlock: (blockId: string) => void
   insertAfterId: string | null
   setInsertAfterId: (blockId: string | null) => void
@@ -34,8 +35,8 @@ export const useBlockMutations = ({
   setInsertAfterId,
 }: BlockMutationDeps) => {
   const replaceBlock = useCallback(
-    (block: EditorBlock) =>
-      commit(updateBlock(blocksRef.current, block.id, block)),
+    (block: EditorBlock, options?: HistoryCommitOptions) =>
+      commit(updateBlock(blocksRef.current, block.id, block), options),
     [blocksRef, commit],
   )
 

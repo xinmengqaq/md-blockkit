@@ -16,6 +16,7 @@ import {
   insertTableRow,
   setTableCellsAlignment,
 } from '@/model/commands'
+import { isTypingInputType, type HistoryCommitOptions } from '@/model/history'
 import type { TableBlock as TableBlockType, TextAlign } from '@/model/types'
 import { TableToolbar } from './TableToolbar'
 import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
@@ -27,8 +28,9 @@ type TableBlockProps = {
   block: TableBlockType
   disabled: boolean
   readOnly: boolean
-  onChange: (block: TableBlockType) => void
+  onChange: (block: TableBlockType, options?: HistoryCommitOptions) => void
   onDelete: () => void
+  onRevertHistoryGroup?: (key: string) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
 }
 
@@ -37,8 +39,13 @@ type TableCellEditableProps = {
   html: string
   disabled: boolean
   readOnly: boolean
+  historyKey: string
   composingCellRef: MutableRefObject<string | null>
-  onCommit: (cellId: string, editable: HTMLElement) => void
+  onCommit: (
+    cellId: string,
+    editable: HTMLElement,
+    options?: HistoryCommitOptions,
+  ) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
 }
 
@@ -47,6 +54,7 @@ const TableCellEditable = ({
   html,
   disabled,
   readOnly,
+  historyKey,
   composingCellRef,
   onCommit,
   onKeyDown,
@@ -65,7 +73,12 @@ const TableCellEditable = ({
       onInput={(event) => {
         if (locked) return
         if (composingCellRef.current !== cellId) {
-          onCommit(cellId, event.currentTarget)
+          const inputType = event.nativeEvent.inputType
+          onCommit(
+            cellId,
+            event.currentTarget,
+            isTypingInputType(inputType) ? { historyKey } : undefined,
+          )
         }
       }}
       onCompositionStart={() => {
@@ -73,7 +86,7 @@ const TableCellEditable = ({
       }}
       onCompositionEnd={(event) => {
         composingCellRef.current = null
-        if (!locked) onCommit(cellId, event.currentTarget)
+        if (!locked) onCommit(cellId, event.currentTarget, { historyKey })
       }}
       onKeyDown={onKeyDown}
       suppressContentEditableWarning
@@ -88,13 +101,19 @@ const TableBlockComponent = ({
   readOnly,
   onChange,
   onDelete,
+  onRevertHistoryGroup,
   onKeyDown,
 }: TableBlockProps) => {
   const wrapRef = useRef<HTMLDivElement>(null)
   const composingCellRef = useRef<string | null>(null)
   const locked = readOnly || disabled
   const selection = useTableSelection(block)
-  const { setColumnDrag } = useTableColumnResize(block, onChange, locked)
+  const { beginColumnDrag } = useTableColumnResize(
+    block,
+    onChange,
+    locked,
+    onRevertHistoryGroup,
+  )
   const areas = useMemo(() => getTableCellAreas(block), [block])
   const dimensions = useMemo(() => getTableDimensions(block), [block])
   const activeArea =
@@ -121,18 +140,25 @@ const TableBlockComponent = ({
     closeMenu()
   }, [clearSelection, closeMenu, locked])
 
-  const commitCell = (cellId: string, editable: HTMLElement) => {
+  const commitCell = (
+    cellId: string,
+    editable: HTMLElement,
+    options?: HistoryCommitOptions,
+  ) => {
     if (locked) return
-    onChange({
-      ...block,
-      rows: block.rows.map((currentRow) =>
-        currentRow.map((currentCell) =>
-          currentCell.id === cellId
-            ? { ...currentCell, html: editable.innerHTML }
-            : currentCell,
+    onChange(
+      {
+        ...block,
+        rows: block.rows.map((currentRow) =>
+          currentRow.map((currentCell) =>
+            currentCell.id === cellId
+              ? { ...currentCell, html: editable.innerHTML }
+              : currentCell,
+          ),
         ),
-      ),
-    })
+      },
+      options?.historyKey ? options : undefined,
+    )
   }
 
   const handleCellKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -222,6 +248,7 @@ const TableBlockComponent = ({
                         cellId={cell.id}
                         composingCellRef={composingCellRef}
                         disabled={disabled}
+                        historyKey={`${block.id}:cell:${cell.id}`}
                         html={cell.html}
                         onCommit={commitCell}
                         onKeyDown={handleCellKeyDown}
@@ -298,13 +325,11 @@ const TableBlockComponent = ({
                 onMouseDown={(event) => {
                   if (locked) return
                   event.preventDefault()
-                  setColumnDrag({
-                    column: index,
-                    startX: event.clientX,
-                    startWidth:
-                      Number.parseInt(block.columnWidths[index] ?? '', 10) ||
-                      160,
-                  })
+                  beginColumnDrag(
+                    index,
+                    event.clientX,
+                    Number.parseInt(block.columnWidths[index] ?? '', 10) || 160,
+                  )
                 }}
               />
             ))}

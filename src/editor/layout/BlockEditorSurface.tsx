@@ -85,6 +85,7 @@ export const BlockEditorSurface = ({
         model.handleEditorFocusChange(true)
       }}
       onFocusCapture={(event) => {
+        model.breakHistoryGroup()
         const target = event.target as HTMLElement
         const block = target.closest<HTMLElement>('[data-block-id]')
         if (block?.dataset.blockId) {
@@ -103,6 +104,7 @@ export const BlockEditorSurface = ({
         interactions.editorKeyDown(event)
       }}
       onMouseDown={(event) => {
+        model.breakHistoryGroup()
         const target = event.target as HTMLElement
         if (
           model.selectedBlockIds.length &&
@@ -117,6 +119,7 @@ export const BlockEditorSurface = ({
       }}
       onPointerCancel={selectionDrag.onPointerCancel}
       onPointerDown={(event) => {
+        model.breakHistoryGroup()
         if (selectionDrag.onPointerDown(event)) model.clearBlockSelection()
       }}
       onPointerMove={(event) =>

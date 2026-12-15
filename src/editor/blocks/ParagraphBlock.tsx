@@ -1,5 +1,6 @@
 import { memo, useRef, type KeyboardEvent } from 'react'
 
+import { isTypingInputType, type HistoryCommitOptions } from '@/model/history'
 import type { TextBlock } from '@/model/types'
 import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
 
@@ -8,9 +9,9 @@ type ParagraphBlockProps = {
   disabled: boolean
   readOnly: boolean
   placeholder?: string
-  onChange: (block: TextBlock) => void
+  onChange: (block: TextBlock, options?: HistoryCommitOptions) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
-  onTextChange: (text: string) => void
+  onTextChange: (text: string) => boolean
 }
 
 const ParagraphBlockComponent = ({
@@ -25,10 +26,19 @@ const ParagraphBlockComponent = ({
   const composingRef = useRef(false)
   const { ref, dangerouslySetInnerHTML } =
     useSyncedEditableHtml<HTMLParagraphElement>(block.html)
-  const commitInput = (editable: HTMLElement, skipShortcut = false) => {
+  const historyKey = `${block.id}:text`
+  const commitInput = (
+    editable: HTMLElement,
+    options: { skipShortcut?: boolean; historyKey?: string } = {},
+  ) => {
     if (readOnly || disabled) return
-    onChange({ ...block, html: editable.innerHTML })
-    if (!skipShortcut) onTextChange(editable.textContent ?? '')
+    if (!options.skipShortcut && onTextChange(editable.textContent ?? '')) {
+      return
+    }
+    onChange(
+      { ...block, html: editable.innerHTML },
+      options.historyKey ? { historyKey: options.historyKey } : undefined,
+    )
   }
 
   return (
@@ -39,19 +49,19 @@ const ParagraphBlockComponent = ({
       data-editor-input
       data-placeholder={placeholder}
       onInput={(event) => {
-        if (!composingRef.current) {
-          commitInput(
-            event.currentTarget,
-            event.nativeEvent.inputType === 'insertFromPaste',
-          )
-        }
+        if (composingRef.current) return
+        const inputType = event.nativeEvent.inputType
+        commitInput(event.currentTarget, {
+          skipShortcut: inputType === 'insertFromPaste',
+          historyKey: isTypingInputType(inputType) ? historyKey : undefined,
+        })
       }}
       onCompositionStart={() => {
         composingRef.current = true
       }}
       onCompositionEnd={(event) => {
         composingRef.current = false
-        commitInput(event.currentTarget)
+        commitInput(event.currentTarget, { historyKey })
       }}
       onKeyDown={onKeyDown}
       suppressContentEditableWarning

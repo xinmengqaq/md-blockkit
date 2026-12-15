@@ -73,6 +73,8 @@ export const useBlockEditorModel = (
     formatSelected: selection.formatSelected,
     commit: session.commit,
     applyHistory: session.applyHistory,
+    breakHistoryGroup: session.breakHistoryGroup,
+    revertHistoryGroup: session.revertHistoryGroup,
     focusBlock: focus.focusBlock,
     ...mutations,
   }

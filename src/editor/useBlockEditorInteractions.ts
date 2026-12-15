@@ -32,10 +32,11 @@ export const useBlockEditorInteractions = (
 
   // 输入层识别 Markdown 快捷语法，文档层只接收转换目标
   const applyMarkdownShortcut = (blockId: string, text: string) => {
-    if (readOnly || disabled) return
+    if (readOnly || disabled) return false
     const choice = getMarkdownBlockShortcut(text)
-    if (!choice) return
+    if (!choice) return false
     model.convertBlock(blockId, choice, { resetContent: true })
+    return true
   }
 
   return {

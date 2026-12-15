@@ -6,6 +6,43 @@ export type EditorHistory = {
   future: EditorBlock[][]
 }
 
+export type HistoryCommitOptions = {
+  // 同一编辑位置连续提交时用于合并为一步；不传表示独立历史步骤
+  historyKey?: string
+}
+
+const typingInputTypes = new Set([
+  'insertText',
+  'insertCompositionText',
+  'deleteContentBackward',
+  'deleteContentForward',
+  'deleteWordBackward',
+  'deleteWordForward',
+  'deleteSoftLineBackward',
+  'deleteSoftLineForward',
+])
+
+// 只有连续的文字输入和删除才合并历史；粘贴、换行、格式和结构变化各自成步
+export const isTypingInputType = (inputType: string | undefined) =>
+  inputType !== undefined && typingInputTypes.has(inputType)
+
+const caretNavigationKeys = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'Tab',
+  'Escape',
+])
+
+// 光标或焦点移动会结束当前连续输入组
+export const isCaretNavigationKey = (key: string) =>
+  caretNavigationKeys.has(key)
+
 export const createHistory = (blocks: EditorBlock[]): EditorHistory => ({
   past: [],
   present: blocks,
@@ -17,6 +54,16 @@ export const pushHistory = (
   blocks: EditorBlock[],
 ): EditorHistory => ({
   past: [...history.past, history.present],
+  present: blocks,
+  future: [],
+})
+
+// 合并连续输入：保留 past 的第一步，只更新当前内容
+export const coalesceHistory = (
+  history: EditorHistory,
+  blocks: EditorBlock[],
+): EditorHistory => ({
+  ...history,
   present: blocks,
   future: [],
 })

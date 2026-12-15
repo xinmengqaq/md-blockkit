@@ -2,6 +2,7 @@ import type { KeyboardEvent, MutableRefObject } from 'react'
 
 import { isBlockEmpty } from '@/model/blockModel'
 import { moveBlock, removeBlock } from '@/model/commands'
+import { isCaretNavigationKey } from '@/model/history'
 import type { EditorBlock } from '@/model/types'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import { splitEditorAtCaret } from '../selection/selectionRange'
@@ -68,6 +69,15 @@ export const createEditorKeyboardHandlers = (
 
   const editorKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (readOnly || disabled) return
+    if (
+      !event.nativeEvent.isComposing &&
+      (isCaretNavigationKey(event.key) ||
+        ((event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          event.key.toLowerCase() === 'a'))
+    ) {
+      model.breakHistoryGroup()
+    }
     if (event.key === 'Escape' && model.shortcutDrawerOpen) {
       event.preventDefault()
       model.setShortcutDrawerOpen(false)

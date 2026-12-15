@@ -108,6 +108,7 @@ export const EditorBlockContent = ({
           readOnly={readOnly}
           onChange={model.replaceBlock}
           onDelete={() => model.deleteToolbarBlock(block.id)}
+          onRevertHistoryGroup={model.revertHistoryGroup}
           onKeyDown={onKeyDown}
         />
       )

@@ -1,5 +1,6 @@
 import { memo, useRef, type KeyboardEvent } from 'react'
 
+import { isTypingInputType, type HistoryCommitOptions } from '@/model/history'
 import type { TextBlock } from '@/model/types'
 import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
 
@@ -7,7 +8,7 @@ type QuoteBlockProps = {
   block: TextBlock
   disabled: boolean
   readOnly: boolean
-  onChange: (block: TextBlock) => void
+  onChange: (block: TextBlock, options?: HistoryCommitOptions) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
 }
 
@@ -21,9 +22,16 @@ const QuoteBlockComponent = ({
   const composingRef = useRef(false)
   const { ref, dangerouslySetInnerHTML } =
     useSyncedEditableHtml<HTMLQuoteElement>(block.html)
-  const commitInput = (editable: HTMLElement) => {
+  const historyKey = `${block.id}:text`
+  const commitInput = (
+    editable: HTMLElement,
+    options?: HistoryCommitOptions,
+  ) => {
     if (readOnly || disabled) return
-    onChange({ ...block, html: editable.innerHTML })
+    onChange(
+      { ...block, html: editable.innerHTML },
+      options?.historyKey ? options : undefined,
+    )
   }
 
   return (
@@ -33,14 +41,20 @@ const QuoteBlockComponent = ({
       contentEditable={!readOnly && !disabled}
       data-editor-input
       onInput={(event) => {
-        if (!composingRef.current) commitInput(event.currentTarget)
+        if (composingRef.current) return
+        commitInput(
+          event.currentTarget,
+          isTypingInputType(event.nativeEvent.inputType)
+            ? { historyKey }
+            : undefined,
+        )
       }}
       onCompositionStart={() => {
         composingRef.current = true
       }}
       onCompositionEnd={(event) => {
         composingRef.current = false
-        commitInput(event.currentTarget)
+        commitInput(event.currentTarget, { historyKey })
       }}
       onKeyDown={onKeyDown}
       suppressContentEditableWarning

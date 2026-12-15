@@ -5,6 +5,7 @@ import {
   insertListItemAfter,
   splitListItem,
 } from '@/model/commands'
+import { isTypingInputType, type HistoryCommitOptions } from '@/model/history'
 import type { ListBlock as ListBlockType } from '@/model/types'
 import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
 import { splitEditorAtCaret } from '@/editor/selection/selectionRange'
@@ -27,7 +28,7 @@ type ListBlockProps = {
   block: ListBlockType
   disabled: boolean
   readOnly: boolean
-  onChange: (block: ListBlockType) => void
+  onChange: (block: ListBlockType, options?: HistoryCommitOptions) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
   onExitItem: (itemId: string) => void
 }
@@ -37,8 +38,13 @@ type ListItemEditableProps = {
   html: string
   disabled: boolean
   readOnly: boolean
+  historyKey: string
   composingItemRef: MutableRefObject<string | null>
-  onCommit: (itemId: string, editable: HTMLElement) => void
+  onCommit: (
+    itemId: string,
+    editable: HTMLElement,
+    options?: HistoryCommitOptions,
+  ) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
 }
 
@@ -47,6 +53,7 @@ const ListItemEditable = ({
   html,
   disabled,
   readOnly,
+  historyKey,
   composingItemRef,
   onCommit,
   onKeyDown,
@@ -64,7 +71,12 @@ const ListItemEditable = ({
       onInput={(event) => {
         if (locked) return
         if (composingItemRef.current !== itemId) {
-          onCommit(itemId, event.currentTarget)
+          const inputType = event.nativeEvent.inputType
+          onCommit(
+            itemId,
+            event.currentTarget,
+            isTypingInputType(inputType) ? { historyKey } : undefined,
+          )
         }
       }}
       onCompositionStart={() => {
@@ -72,7 +84,9 @@ const ListItemEditable = ({
       }}
       onCompositionEnd={(event) => {
         composingItemRef.current = null
-        if (!locked) onCommit(itemId, event.currentTarget)
+        if (!locked) {
+          onCommit(itemId, event.currentTarget, { historyKey })
+        }
       }}
       onKeyDown={onKeyDown}
       suppressContentEditableWarning
@@ -93,16 +107,23 @@ const ListBlockComponent = ({
   const listRef = useRef<HTMLOListElement & HTMLUListElement>(null)
   const composingItemRef = useRef<string | null>(null)
   const locked = readOnly || disabled
-  const commitItem = (itemId: string, editable: HTMLElement) => {
+  const commitItem = (
+    itemId: string,
+    editable: HTMLElement,
+    options?: HistoryCommitOptions,
+  ) => {
     if (locked) return
-    onChange({
-      ...block,
-      items: block.items.map((current) =>
-        current.id === itemId
-          ? { ...current, html: editable.innerHTML }
-          : current,
-      ),
-    })
+    onChange(
+      {
+        ...block,
+        items: block.items.map((current) =>
+          current.id === itemId
+            ? { ...current, html: editable.innerHTML }
+            : current,
+        ),
+      },
+      options?.historyKey ? options : undefined,
+    )
   }
 
   const focusItem = (itemId: string) => {
@@ -150,6 +171,7 @@ const ListBlockComponent = ({
           <ListItemEditable
             composingItemRef={composingItemRef}
             disabled={disabled}
+            historyKey={`${block.id}:item:${item.id}`}
             html={item.html}
             itemId={item.id}
             onCommit={commitItem}
