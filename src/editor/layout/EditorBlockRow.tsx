@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react'
+import { useRef } from 'react'
 
-import type { EditorBlock } from '@/model/types'
+import type { EditorBlock, InsertionTarget } from '@/model/types'
 import { BlockInsertMenu } from '../toolbars/BlockInsertMenu'
 import { BlockToolbar } from '../toolbars/BlockToolbar'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
@@ -9,6 +10,7 @@ import {
   type BlockEditorModel,
 } from '../useBlockEditorModel'
 import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
+import type { BlockFocusSnapshot } from '../selection/useBlockFocus'
 import { EditorBlockContent } from './EditorBlockContent'
 
 type EditorBlockRowProps = {
@@ -38,6 +40,36 @@ export const EditorBlockRow = ({
   onClearSelectedImage,
   onSelectImage,
 }: EditorBlockRowProps) => {
+  const pendingInsertOriginRef = useRef<BlockFocusSnapshot | null>(null)
+  const insertMenu = model.insertMenu
+  const isInsertBeforeOpen =
+    insertMenu?.blockId === block.id && insertMenu.position === 'before'
+  const isInsertAfterOpen =
+    insertMenu?.blockId === block.id && insertMenu.position === 'after'
+
+  const captureInsertOrigin = () => {
+    if (!model.insertMenu) {
+      pendingInsertOriginRef.current = model.captureFocusPosition()
+    }
+  }
+
+  const toggleInsertMenu = (position: InsertionTarget['position']) => {
+    if (
+      insertMenu?.blockId === block.id &&
+      insertMenu.position === position
+    ) {
+      model.closeInsertMenu(false)
+      return
+    }
+    const origin =
+      pendingInsertOriginRef.current ?? model.captureFocusPosition()
+    pendingInsertOriginRef.current = null
+    model.setToolbarBlockId(null)
+    interactions.dismissTextToolbar()
+    model.setShortcutDrawerOpen(false)
+    model.openInsertMenu({ blockId: block.id, position }, origin)
+  }
+
   const deleteBlock = () => {
     if (block.type === 'image') {
       imageUpload.setRemoveBlock(block)
@@ -68,7 +100,7 @@ export const EditorBlockRow = ({
             onConvert={(choice) => {
               if (choice.type === 'image') {
                 model.setToolbarBlockId(null)
-                imageUpload.openInsert(block.id)
+                imageUpload.openInsert({ blockId: block.id, position: 'after' })
                 return
               }
               model.convertBlock(
@@ -78,7 +110,14 @@ export const EditorBlockRow = ({
             }}
             onDelete={deleteBlock}
             onDuplicate={() => model.duplicateToolbarBlock(block.id)}
-            onInsert={(type) => model.insertToolbarBlock(block.id, type)}
+            onInsert={(type) => {
+              if (type === 'image') {
+                model.setToolbarBlockId(null)
+                imageUpload.openInsert({ blockId: block.id, position: 'after' })
+                return
+              }
+              model.insertToolbarBlock(block.id, type)
+            }}
             onMove={(direction) => model.moveToolbarBlock(block.id, direction)}
             onToggle={(modifiers) => {
               if (
@@ -87,7 +126,8 @@ export const EditorBlockRow = ({
                 modifiers.shiftKey
               ) {
                 model.setToolbarBlockId(null)
-                model.setInsertAfterId(null)
+                model.closeInsertMenu(false)
+                onClearSelectedImage()
                 interactions.dismissTextToolbar()
                 model.setShortcutDrawerOpen(false)
                 model.selectBlock(
@@ -98,7 +138,7 @@ export const EditorBlockRow = ({
               }
               model.clearBlockSelection()
               onClearSelectedImage()
-              model.setInsertAfterId(null)
+              model.closeInsertMenu(false)
               interactions.dismissTextToolbar()
               model.setShortcutDrawerOpen(false)
               model.setToolbarBlockId((current) =>
@@ -106,21 +146,29 @@ export const EditorBlockRow = ({
               )
             }}
           />
+          {index === 0 ? (
+            <button
+              aria-expanded={isInsertBeforeOpen}
+              aria-label="在此块前插入"
+              className="block-editor__insert-button block-editor__insert-button--before"
+              disabled={disabled}
+              title="在上方插入内容块"
+              type="button"
+              onClick={() => toggleInsertMenu('before')}
+              onMouseDown={captureInsertOrigin}
+            >
+              <Plus aria-hidden="true" />
+            </button>
+          ) : null}
           <button
-            aria-expanded={model.insertAfterId === block.id}
+            aria-expanded={isInsertAfterOpen}
             aria-label="在此块后插入"
             className="block-editor__insert-button"
             disabled={disabled}
             title="插入内容块"
             type="button"
-            onClick={() => {
-              model.setToolbarBlockId(null)
-              interactions.dismissTextToolbar()
-              model.setShortcutDrawerOpen(false)
-              model.setInsertAfterId((current) =>
-                current === block.id ? null : block.id,
-              )
-            }}
+            onClick={() => toggleInsertMenu('after')}
+            onMouseDown={captureInsertOrigin}
           >
             <Plus aria-hidden="true" />
           </button>
@@ -136,24 +184,23 @@ export const EditorBlockRow = ({
           readOnly={readOnly}
           selectedImageBlockId={selectedImageBlockId}
           onSelectImage={(blockId, anchor) => {
-            model.setInsertAfterId(null)
+            model.closeInsertMenu(false)
             model.setToolbarBlockId(null)
             interactions.dismissTextToolbar()
             onSelectImage(blockId, anchor)
           }}
         />
       </div>
-      {model.insertAfterId === block.id ? (
+      {!readOnly && insertMenu?.blockId === block.id ? (
         <BlockInsertMenu
           disabled={disabled}
-          onClose={() => {
-            model.setInsertAfterId(null)
-            model.focusBlock(block.id)
-          }}
+          placement={insertMenu.position}
+          onClose={() => model.closeInsertMenu(true)}
           onSelect={(choice) => {
             if (choice.type === 'image') {
-              model.setInsertAfterId(null)
-              imageUpload.openInsert(block.id)
+              const origin = model.takeInsertOrigin()
+              model.closeInsertMenu(false)
+              imageUpload.openInsert(insertMenu, origin)
               return
             }
             model.insertBlock(choice)

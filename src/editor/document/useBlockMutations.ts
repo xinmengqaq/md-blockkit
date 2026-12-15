@@ -7,12 +7,18 @@ import {
   duplicateBlock,
   exitListItem,
   insertBlockAfter,
+  insertBlockBefore,
   moveBlock,
   removeBlock,
   updateBlock,
 } from '@/model/commands'
 import type { HistoryCommitOptions } from '@/model/history'
-import type { BlockTypeChoice, EditorBlock, ImageBlock } from '@/model/types'
+import type {
+  BlockTypeChoice,
+  EditorBlock,
+  ImageBlock,
+  InsertionTarget,
+} from '@/model/types'
 
 type BlockMutationOptions = {
   // 快捷语法用触发文字换类型，转换完成后丢弃触发文字
@@ -22,17 +28,20 @@ type BlockMutationOptions = {
 type BlockMutationDeps = {
   blocksRef: MutableRefObject<EditorBlock[]>
   commit: (next: EditorBlock[], options?: HistoryCommitOptions) => void
-  focusBlock: (blockId: string) => void
-  insertAfterId: string | null
-  setInsertAfterId: (blockId: string | null) => void
+  focusBlock: (
+    blockId: string,
+    position?: 'start' | 'end' | { offset: number },
+  ) => void
+  insertMenu: InsertionTarget | null
+  closeInsertMenu: (restoreFocus?: boolean) => void
 }
 
 export const useBlockMutations = ({
   blocksRef,
   commit,
   focusBlock,
-  insertAfterId,
-  setInsertAfterId,
+  insertMenu,
+  closeInsertMenu,
 }: BlockMutationDeps) => {
   const replaceBlock = useCallback(
     (block: EditorBlock, options?: HistoryCommitOptions) =>
@@ -42,43 +51,65 @@ export const useBlockMutations = ({
 
   const insertBlock = useCallback(
     (choice: BlockTypeChoice) => {
-      if (!insertAfterId) return
+      if (!insertMenu) return
       let block = createBlockByType(choice.type)
       if (block.type === 'heading' && choice.level) {
         block = { ...block, level: choice.level }
       }
-      commit(insertBlockAfter(blocksRef.current, insertAfterId, block))
-      setInsertAfterId(null)
-      focusBlock(block.id)
+      const current = blocksRef.current
+      const next =
+        insertMenu.position === 'before'
+          ? insertBlockBefore(current, insertMenu.blockId, block)
+          : insertBlockAfter(current, insertMenu.blockId, block)
+      if (next === current) return
+      commit(next)
+      closeInsertMenu(false)
+      focusBlock(block.id, 'start')
     },
-    [blocksRef, commit, focusBlock, insertAfterId, setInsertAfterId],
+    [blocksRef, closeInsertMenu, commit, focusBlock, insertMenu],
   )
 
   const insertToolbarBlock = useCallback(
-    (blockId: string, type: EditorBlock['type']) => {
+    (blockId: string, type: EditorBlock['type'], position: 'before' | 'after' = 'after') => {
       const block = createBlockByType(type)
-      commit(insertBlockAfter(blocksRef.current, blockId, block))
+      const current = blocksRef.current
+      const next =
+        position === 'before'
+          ? insertBlockBefore(current, blockId, block)
+          : insertBlockAfter(current, blockId, block)
+      if (next === current) return
+      commit(next)
       focusBlock(block.id)
     },
     [blocksRef, commit, focusBlock],
   )
 
   const insertImageBlock = useCallback(
-    (url: string, alt = '', afterId?: string) => {
+    (url: string, alt = '', target?: InsertionTarget) => {
       const image = {
         ...createBlockByType('image'),
         url,
         alt,
       } as ImageBlock
       const current = blocksRef.current
-      const anchorId = afterId ?? current.at(-1)?.id
-      const next = anchorId
-        ? insertBlockAfter(current, anchorId, image)
-        : [image]
+      let next: EditorBlock[]
+      if (target) {
+        next =
+          target.position === 'before'
+            ? insertBlockBefore(current, target.blockId, image)
+            : insertBlockAfter(current, target.blockId, image)
+      } else {
+        const anchorId = current.at(-1)?.id
+        next = anchorId
+          ? insertBlockAfter(current, anchorId, image)
+          : [image]
+      }
+      if (next === current) return
       commit(next)
-      setInsertAfterId(null)
+      closeInsertMenu(false)
+      focusBlock(image.id)
     },
-    [blocksRef, commit, setInsertAfterId],
+    [blocksRef, closeInsertMenu, commit, focusBlock],
   )
 
   const convertBlock = useCallback(

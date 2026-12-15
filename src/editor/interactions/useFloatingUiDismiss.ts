@@ -25,7 +25,7 @@ export const useFloatingUiDismiss = (
   const dismissFloatingUi = useCallback(() => {
     if (textSelectionRef.current) dismissTextToolbar()
     model.setToolbarBlockId(null)
-    model.setInsertAfterId(null)
+    model.closeInsertMenu(false)
     model.setShortcutDrawerOpen(false)
   }, [dismissTextToolbar, model, textSelectionRef])
 
@@ -33,7 +33,7 @@ export const useFloatingUiDismiss = (
     const hasOpenFloatingUi = Boolean(
       textSelection ||
       model.toolbarBlockId ||
-      model.insertAfterId ||
+      model.insertMenu ||
       model.shortcutDrawerOpen,
     )
     if (!hasOpenFloatingUi) return
@@ -44,16 +44,22 @@ export const useFloatingUiDismiss = (
       dismissFloatingUi()
     }
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape' || isComposingKeyboardEvent(event)) return
+      if (
+        event.defaultPrevented ||
+        event.key !== 'Escape' ||
+        isComposingKeyboardEvent(event)
+      ) {
+        return
+      }
       event.preventDefault()
       event.stopPropagation()
       dismissFloatingUi()
     }
     document.addEventListener('pointerdown', closeOnPointerDown, true)
-    document.addEventListener('keydown', closeOnEscape, true)
+    document.addEventListener('keydown', closeOnEscape)
     return () => {
       document.removeEventListener('pointerdown', closeOnPointerDown, true)
-      document.removeEventListener('keydown', closeOnEscape, true)
+      document.removeEventListener('keydown', closeOnEscape)
     }
   }, [dismissFloatingUi, model, textSelection])
 

@@ -59,7 +59,7 @@ export const useTextToolbar = (
         isSameTextSelection(current, next) ? current : next,
       )
       if (next) {
-        model.setInsertAfterId(null)
+        model.closeInsertMenu(false)
         model.setToolbarBlockId(null)
         model.setShortcutDrawerOpen(false)
       }
@@ -113,7 +113,7 @@ export const useTextToolbar = (
 
   const showTextToolbar = (selection: EditorSelection) => {
     if (readOnly || disabled) return
-    model.setInsertAfterId(null)
+    model.closeInsertMenu(false)
     model.setToolbarBlockId(null)
     model.setShortcutDrawerOpen(false)
     textSelectionRef.current = selection

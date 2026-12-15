@@ -36,7 +36,7 @@ export const BlockEditorSurface = ({
   const selectionDrag = useBlockSelectionDrag(!readOnly && !disabled)
   const {
     clearBlockSelection,
-    setInsertAfterId,
+    closeInsertMenu,
     setShortcutDrawerOpen,
     setToolbarBlockId,
   } = model
@@ -46,14 +46,14 @@ export const BlockEditorSurface = ({
     if (!disabled) return
     clearBlockSelection()
     setToolbarBlockId(null)
-    setInsertAfterId(null)
+    closeInsertMenu(false)
     setShortcutDrawerOpen(false)
     dismissTextToolbar()
   }, [
     clearBlockSelection,
     disabled,
     dismissTextToolbar,
-    setInsertAfterId,
+    closeInsertMenu,
     setShortcutDrawerOpen,
     setToolbarBlockId,
   ])

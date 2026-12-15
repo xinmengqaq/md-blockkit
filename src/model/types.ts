@@ -20,6 +20,11 @@ export type BlockTypeChoice = {
 
 export type TextAlign = 'left' | 'center' | 'right'
 
+export type InsertionTarget = {
+  blockId: string
+  position: 'before' | 'after'
+}
+
 export type EditorBlockBase = {
   id: string
   type: BlockType

@@ -19,6 +19,7 @@ import type { BlockType, BlockTypeChoice, HeadingLevel } from '@/model/types'
 
 type BlockInsertMenuProps = {
   disabled: boolean
+  placement?: 'before' | 'after'
   onSelect: (choice: BlockTypeChoice) => void
   onClose: () => void
 }
@@ -45,6 +46,7 @@ const menuItems = [
 
 export const BlockInsertMenu = ({
   disabled,
+  placement = 'after',
   onSelect,
   onClose,
 }: BlockInsertMenuProps) => {
@@ -58,7 +60,7 @@ export const BlockInsertMenu = ({
   return (
     <div
       ref={menuRef}
-      className="block-editor__insert-menu"
+      className={`block-editor__insert-menu block-editor__insert-menu--${placement}`}
       role="menu"
       onKeyDown={(event) => {
         if (isComposingKeyboardEvent(event.nativeEvent)) return

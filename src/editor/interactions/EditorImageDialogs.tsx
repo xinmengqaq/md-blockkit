@@ -22,6 +22,15 @@ export const EditorImageDialogs = ({
     if (imageUpload.error) setToastSignal((signal) => signal + 1)
   }, [imageUpload.error])
 
+  const { cancelPicker, fileInputRef } = imageUpload
+  useEffect(() => {
+    const input = fileInputRef.current
+    if (!input) return
+    const handleCancel = () => cancelPicker()
+    input.addEventListener('cancel', handleCancel)
+    return () => input.removeEventListener('cancel', handleCancel)
+  }, [cancelPicker, fileInputRef])
+
   return (
     <>
       <input

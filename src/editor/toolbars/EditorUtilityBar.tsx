@@ -26,16 +26,16 @@ export const EditorUtilityBar = ({
       active instanceof HTMLElement
         ? active.closest<HTMLElement>('[data-block-id]')
         : null
+    const blockId =
+      block?.dataset.blockId ?? model.lastFocusedBlockIdRef.current
     imageUpload.openInsert(
-      block?.dataset.blockId ??
-        model.lastFocusedBlockIdRef.current ??
-        undefined,
+      blockId ? { blockId, position: 'after' } : undefined,
     )
   }
 
   const openShortcutDrawer = () => {
     model.setToolbarBlockId(null)
-    model.setInsertAfterId(null)
+    model.closeInsertMenu(false)
     interactions.dismissTextToolbar()
     model.setShortcutDrawerOpen((current) => !current)
   }

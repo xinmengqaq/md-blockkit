@@ -66,9 +66,14 @@
 }
 
 .block-editor__block:hover > .block-editor__insert-button,
+.block-editor__block:has(:focus-visible) > .block-editor__insert-button,
 .block-editor__insert-button:focus-visible,
 .block-editor__insert-button[aria-expanded='true'] {
   opacity: 1;
+}
+
+.block-editor__insert-button--before {
+  top: -26px;
 }
 
 .block-editor__insert-button:hover {
@@ -112,6 +117,7 @@
 }
 
 .block-editor__block:hover > .block-editor__block-handle,
+.block-editor__block:has(:focus-visible) > .block-editor__block-handle,
 .block-editor__block-handle:focus-visible,
 .block-editor__block-handle[aria-expanded='true'] {
   opacity: 1;

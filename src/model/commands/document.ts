@@ -26,6 +26,19 @@ export const insertBlockAfter = (
   return [...blocks.slice(0, index + 1), block, ...blocks.slice(index + 1)]
 }
 
+export const insertBlockBefore = (
+  blocks: EditorBlock[],
+  targetId: string,
+  block: EditorBlock,
+) => {
+  const index = blocks.findIndex((item) => item.id === targetId)
+  if (index < 0) {
+    return blocks
+  }
+
+  return [...blocks.slice(0, index), block, ...blocks.slice(index)]
+}
+
 export const updateBlock = (
   blocks: EditorBlock[],
   blockId: string,

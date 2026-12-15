@@ -1,19 +1,21 @@
 import { useCallback, useRef, useState } from 'react'
 
+import type { InsertionTarget } from '@/model/types'
+
 export const useEditorChrome = () => {
-  const [insertAfterId, setInsertAfterId] = useState<string | null>(null)
+  const [insertMenu, setInsertMenu] = useState<InsertionTarget | null>(null)
   const [toolbarBlockId, setToolbarBlockId] = useState<string | null>(null)
   const [shortcutDrawerOpen, setShortcutDrawerOpen] = useState(false)
   const lastFocusedBlockIdRef = useRef<string | null>(null)
 
   const resetChrome = useCallback(() => {
-    setInsertAfterId(null)
+    setInsertMenu(null)
     setToolbarBlockId(null)
   }, [])
 
   return {
-    insertAfterId,
-    setInsertAfterId,
+    insertMenu,
+    setInsertMenu,
     toolbarBlockId,
     setToolbarBlockId,
     shortcutDrawerOpen,

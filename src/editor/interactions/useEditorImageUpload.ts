@@ -3,8 +3,9 @@ import { type ChangeEvent, useEffect, useRef, useState } from 'react'
 import { releaseImageDraft } from '@/images/drafts'
 import type { ImageDraft } from '@/images/types'
 
-import type { ImageBlock } from '@/model/types'
+import type { ImageBlock, InsertionTarget } from '@/model/types'
 import type { BlockEditorModel } from '../useBlockEditorModel'
+import type { BlockFocusSnapshot } from '../selection/useBlockFocus'
 
 const CONTENT_FILE_ACCEPT =
   '.jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif'
@@ -17,7 +18,8 @@ const CONTENT_FILE_TYPES = new Set([
 const CONTENT_FILE_EXTENSION = /\.(jpe?g|png|webp|gif)$/i
 
 type PendingImageAction =
-  { kind: 'insert'; afterId?: string } | { kind: 'replace'; blockId: string }
+  | { kind: 'insert'; target?: InsertionTarget }
+  | { kind: 'replace'; blockId: string }
 
 type EditorImageUploadOptions = {
   model: BlockEditorModel
@@ -50,7 +52,7 @@ const applyImageDraft = (
   model: BlockEditorModel,
 ): string | null | undefined => {
   if (action.kind === 'insert') {
-    model.insertImageBlock(draft.previewUrl, '', action.afterId)
+    model.insertImageBlock(draft.previewUrl, '', action.target)
     return null
   }
   const block = model.blocksRef.current.find(
@@ -103,6 +105,7 @@ export const useEditorImageUpload = ({
   const disabledRef = useRef(disabled)
   const operationRef = useRef(0)
   const mountedRef = useRef(false)
+  const insertOriginRef = useRef<BlockFocusSnapshot | null>(null)
   disabledRef.current = disabled
 
   useEffect(() => {
@@ -113,9 +116,16 @@ export const useEditorImageUpload = ({
     }
   }, [])
 
+  const restoreInsertOrigin = () => {
+    const origin = insertOriginRef.current
+    insertOriginRef.current = null
+    if (origin) model.restoreFocusPosition(origin)
+  }
+
   useEffect(() => {
     if (!disabled) return
     operationRef.current += 1
+    insertOriginRef.current = null
     setCropFile(null)
     setPendingAction(null)
     setRemoveBlock(null)
@@ -137,9 +147,15 @@ export const useEditorImageUpload = ({
     if (nextError) {
       setError(nextError)
       setPendingAction(null)
+      restoreInsertOrigin()
       return
     }
     setCropFile(file)
+  }
+
+  const cancelPicker = () => {
+    if (pendingAction?.kind === 'insert') restoreInsertOrigin()
+    setPendingAction(null)
   }
 
   const applyDraft = (draft: ImageDraft) => {
@@ -157,6 +173,7 @@ export const useEditorImageUpload = ({
       releaseImageDraft(draft)
       return
     }
+    insertOriginRef.current = null
     onDraftCreate?.(draft)
     setError(null)
   }
@@ -164,6 +181,7 @@ export const useEditorImageUpload = ({
   const closeCrop = () => {
     setCropFile(null)
     setPendingAction(null)
+    restoreInsertOrigin()
   }
 
   const recrop = async (block: ImageBlock) => {
@@ -213,8 +231,19 @@ export const useEditorImageUpload = ({
     applyDraft,
     closeCrop,
     confirmRemove,
-    openInsert: (afterId?: string) => openPicker({ kind: 'insert', afterId }),
-    openReplace: (blockId: string) => openPicker({ kind: 'replace', blockId }),
+    openInsert: (
+      target?: InsertionTarget,
+      origin?: BlockFocusSnapshot | null,
+    ) => {
+      insertOriginRef.current =
+        origin === undefined ? model.captureFocusPosition() : origin
+      openPicker({ kind: 'insert', target })
+    },
+    openReplace: (blockId: string) => {
+      insertOriginRef.current = model.captureFocusPosition()
+      openPicker({ kind: 'replace', blockId })
+    },
+    cancelPicker,
     recrop,
     selectFile,
     setError,
