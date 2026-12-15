@@ -59,9 +59,7 @@ body {
 }
 
 .playground__instances {
-  align-items: flex-start;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 24px;
   min-width: 0;
 }
@@ -70,10 +68,6 @@ body {
   display: grid;
   gap: 8px;
   min-width: 0;
-}
-
-.playground__instance--narrow {
-  max-width: 375px;
   width: 100%;
 }
 
