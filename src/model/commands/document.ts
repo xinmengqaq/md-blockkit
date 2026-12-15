@@ -98,6 +98,16 @@ export const duplicateBlock = (blocks: EditorBlock[], blockId: string) => {
     : blocks
 }
 
+const escapeHtmlText = (value: string) =>
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+
+const codeAsHtml = (code: string) =>
+  escapeHtmlText(code).replaceAll('\n', '<br>')
+
 const blockText = (block: EditorBlock): string => {
   switch (block.type) {
     case 'paragraph':
@@ -105,7 +115,7 @@ const blockText = (block: EditorBlock): string => {
     case 'heading':
       return block.html
     case 'code':
-      return block.code
+      return codeAsHtml(block.code)
     case 'unordered-list':
     case 'ordered-list':
     case 'task-list':

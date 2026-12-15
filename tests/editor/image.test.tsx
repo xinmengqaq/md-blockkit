@@ -152,7 +152,7 @@ describe('DocumentEditor', () => {
     fireEvent.click(
       within(firstBlock).getByRole('button', { name: '打开块工具' }),
     )
-    fireEvent.click(screen.getByRole('button', { name: '复制块' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '创建副本' }))
     expect(screen.getAllByRole('img', { name: '待保存图片' })).toHaveLength(2)
 
     fireEvent.click(screen.getAllByRole('img', { name: '待保存图片' })[0])

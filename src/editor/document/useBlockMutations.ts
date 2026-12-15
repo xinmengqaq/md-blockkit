@@ -2,6 +2,7 @@ import { useCallback, type MutableRefObject } from 'react'
 
 import { createParagraphBlock } from '@/model/blockModel'
 import {
+  canConvertBlock,
   convertBlockType,
   createBlockByType,
   duplicateBlock,
@@ -118,7 +119,10 @@ export const useBlockMutations = ({
       choice: BlockTypeChoice,
       options?: BlockMutationOptions,
     ) => {
-      let next = convertBlockType(blocksRef.current, blockId, choice.type)
+      const current = blocksRef.current
+      const source = current.find((block) => block.id === blockId)
+      if (!source || !canConvertBlock(source, choice).allowed) return
+      let next = convertBlockType(current, blockId, choice.type)
       if (choice.type === 'heading' && choice.level) {
         next = updateBlock(next, blockId, { level: choice.level })
       }
@@ -128,6 +132,10 @@ export const useBlockMutations = ({
         } else if (choice.type !== 'divider') {
           next = updateBlock(next, blockId, { html: '', code: '' })
         }
+      }
+      if (next.every((block, index) => block === current[index])) {
+        focusBlock(blockId)
+        return
       }
       commit(next)
       focusBlock(blockId)

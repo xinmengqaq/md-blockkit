@@ -7,6 +7,8 @@ import type { EditorSelection } from '../selection/selectionRange'
 const floatingUiInteractiveSelector = [
   '.block-editor__text-toolbar',
   '.block-editor__block-toolbar',
+  '.block-editor__block-menu',
+  '.block-editor__block-submenu',
   '.block-editor__insert-menu',
   '.block-editor__shortcut-drawer',
   '.block-editor__table-menu',

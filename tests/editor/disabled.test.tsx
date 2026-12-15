@@ -171,7 +171,7 @@ describe('disabled 权限', () => {
     ).not.toBeInTheDocument()
     expect(container.querySelectorAll('.is-multi-selected')).toHaveLength(0)
     expect(
-      screen.queryByRole('toolbar', { name: '块工具' }),
+      screen.queryByRole('menu', { name: '块工具' }),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('dialog', { name: '快捷键概览' }),
@@ -200,9 +200,9 @@ describe('disabled 权限', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: '打开块工具' }))
-    expect(screen.getByRole('toolbar', { name: '块工具' })).toBeInTheDocument()
+    expect(screen.getByRole('menu', { name: '块工具' })).toBeInTheDocument()
     rerender(<DocumentEditor disabled value="正文" onChange={vi.fn()} />)
-    expect(screen.queryByRole('toolbar', { name: '块工具' })).toBeNull()
+    expect(screen.queryByRole('menu', { name: '块工具' })).toBeNull()
 
     rerender(<DocumentEditor value="正文" onChange={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: '在此块后插入' }))

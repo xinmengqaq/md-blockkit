@@ -1,0 +1,39 @@
+import { isBlockEmpty } from './predicates'
+import type { BlockTypeChoice, EditorBlock } from './types'
+
+export type ConversionDenyReason =
+  | 'table-content'
+  | 'image-content'
+  | 'table-target'
+  | 'divider-target'
+
+export type ConversionSupport =
+  | { allowed: true }
+  | { allowed: false; reason: ConversionDenyReason }
+
+// 菜单、命令和批量转换共用同一份内容保留规则，避免入口可用但执行时静默清空内容。
+export const canConvertBlock = (
+  block: EditorBlock,
+  choice: BlockTypeChoice,
+): ConversionSupport => {
+  if (block.type === choice.type) {
+    return { allowed: true }
+  }
+  if (choice.type === 'table') {
+    return isBlockEmpty(block)
+      ? { allowed: true }
+      : { allowed: false, reason: 'table-target' }
+  }
+  if (choice.type === 'divider') {
+    return isBlockEmpty(block)
+      ? { allowed: true }
+      : { allowed: false, reason: 'divider-target' }
+  }
+  if (block.type === 'table') {
+    return { allowed: false, reason: 'table-content' }
+  }
+  if (block.type === 'image' && !isBlockEmpty(block)) {
+    return { allowed: false, reason: 'image-content' }
+  }
+  return { allowed: true }
+}

@@ -1,3 +1,5 @@
+export { canConvertBlock } from '../conversion'
+export type { ConversionDenyReason, ConversionSupport } from '../conversion'
 export {
   convertBlockType,
   createBlockByType,

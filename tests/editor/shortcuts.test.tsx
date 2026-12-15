@@ -36,10 +36,10 @@ describe('DocumentEditor', () => {
     const outside = screen.getByRole('button', { name: '外部操作' })
 
     fireEvent.click(screen.getByRole('button', { name: '打开块工具' }))
-    expect(screen.getByRole('toolbar', { name: '块工具' })).toBeInTheDocument()
+    expect(screen.getByRole('menu', { name: '块工具' })).toBeInTheDocument()
     fireEvent.pointerDown(outside)
     expect(
-      screen.queryByRole('toolbar', { name: '块工具' }),
+      screen.queryByRole('menu', { name: '块工具' }),
     ).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '在此块后插入' }))

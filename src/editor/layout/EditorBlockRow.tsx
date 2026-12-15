@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react'
 import { useRef } from 'react'
 
 import type { EditorBlock, InsertionTarget } from '@/model/types'
+import { text } from '../text'
 import { BlockInsertMenu } from '../toolbars/BlockInsertMenu'
 import { BlockToolbar } from '../toolbars/BlockToolbar'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
@@ -149,10 +150,10 @@ export const EditorBlockRow = ({
           {index === 0 ? (
             <button
               aria-expanded={isInsertBeforeOpen}
-              aria-label="在此块前插入"
+              aria-label={text.insert.before}
               className="block-editor__insert-button block-editor__insert-button--before"
               disabled={disabled}
-              title="在上方插入内容块"
+              title={text.insert.beforeTitle}
               type="button"
               onClick={() => toggleInsertMenu('before')}
               onMouseDown={captureInsertOrigin}
@@ -162,10 +163,10 @@ export const EditorBlockRow = ({
           ) : null}
           <button
             aria-expanded={isInsertAfterOpen}
-            aria-label="在此块后插入"
+            aria-label={text.insert.after}
             className="block-editor__insert-button"
             disabled={disabled}
-            title="插入内容块"
+            title={text.insert.afterTitle}
             type="button"
             onClick={() => toggleInsertMenu('after')}
             onMouseDown={captureInsertOrigin}
