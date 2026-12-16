@@ -1,3 +1,4 @@
+import type { HistoryCommitOptions } from '@/model/history'
 import type { ImageBlock, TextAlign } from '@/model/types'
 import type { EditorImageUpload } from '../../interactions/useEditorImageUpload'
 import { ImageToolbar } from './ImageToolbar'
@@ -8,9 +9,13 @@ type SelectedImageToolbarProps = {
   disabled: boolean
   imageUpload: EditorImageUpload
   onAlignChange: (align: TextAlign) => void
-  onAltChange: (alt: string) => void
+  onAltChange: (alt: string, options?: HistoryCommitOptions) => void
+  onAltCancel: (initialAlt: string, historyKey: string) => void
+  onBreakHistoryGroup: () => void
   onWidthChange: (width: number) => void
-  onClose: () => void
+  onCrop: () => void
+  onView: () => void
+  onClose: (reason?: 'escape' | 'outside') => void
 }
 
 export const SelectedImageToolbar = ({
@@ -20,21 +25,29 @@ export const SelectedImageToolbar = ({
   imageUpload,
   onAlignChange,
   onAltChange,
+  onAltCancel,
+  onBreakHistoryGroup,
   onWidthChange,
+  onCrop,
+  onView,
   onClose,
 }: SelectedImageToolbarProps) => (
   <ImageToolbar
     anchor={anchor}
     block={block}
     disabled={disabled}
-    draft={imageUpload.getDraft(block.url)}
+    isGif={imageUpload.isGifBlock(block)}
+    legacyImageFlow={imageUpload.legacyImageFlow}
     preparingCrop={imageUpload.preparingCrop}
     onAlignChange={onAlignChange}
+    onAltCancel={onAltCancel}
     onAltChange={onAltChange}
-    onWidthChange={onWidthChange}
+    onBreakHistoryGroup={onBreakHistoryGroup}
     onClose={onClose}
-    onRecrop={() => void imageUpload.recrop(block)}
+    onCrop={onCrop}
     onRemove={() => imageUpload.setRemoveBlock(block)}
     onReplace={() => imageUpload.openReplace(block.id)}
+    onView={onView}
+    onWidthChange={onWidthChange}
   />
 )

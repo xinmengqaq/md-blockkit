@@ -27,6 +27,16 @@
   color: var(--mbk-color-text);
 }
 
+.image-crop-dialog__notice {
+  background: var(--mbk-color-surface-muted);
+  border-bottom: 1px solid var(--mbk-color-border);
+  color: var(--mbk-color-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+  padding: 10px 22px;
+}
+
 .image-crop-dialog__close-copy {
   margin: 0;
 }
@@ -126,6 +136,30 @@
 
 .image-crop-dialog__preview--content {
   width: 100%;
+}
+
+.image-crop-dialog__preview-canvas {
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+.image-crop-dialog__preview-rotated {
+  position: absolute;
+}
+
+.image-crop-dialog__preview-image-wrap {
+  height: 100%;
+  position: relative;
+  width: 100%;
+}
+
+.image-crop-dialog__preview img.image-crop-dialog__preview-image {
+  left: 50%;
+  max-width: none;
+  object-fit: fill;
+  position: absolute;
+  top: 50%;
 }
 
 .image-crop-dialog__error {

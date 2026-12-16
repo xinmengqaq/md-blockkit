@@ -1,12 +1,34 @@
 import type { ImageDraft } from '@/images/types'
 import type { ColorSwatches } from './colorSwatches'
 
+export type FileValidatePurpose = 'image' | 'markdown'
+
+export type FileValidateAction = 'insert' | 'replace' | 'import'
+
+export type FileValidateRequest = {
+  file: File
+  purpose: FileValidatePurpose
+  action: FileValidateAction
+}
+
+export type FileValidateDecision =
+  | boolean
+  | {
+      allowed: boolean
+      reason?: string
+    }
+
+export type ValidateFile = (
+  request: FileValidateRequest,
+) => FileValidateDecision | Promise<FileValidateDecision>
+
 export type DocumentEditorProps = {
   value: string
   onChange: (value: string) => void
   readOnly?: boolean
   disabled?: boolean
   legacyPaste?: boolean
+  legacyImageFlow?: boolean
   placeholder?: string
   className?: string
   colorSwatches?: ColorSwatches
@@ -14,4 +36,5 @@ export type DocumentEditorProps = {
   imageDrafts?: ReadonlyMap<string, ImageDraft>
   onImageDraftCreate?: (draft: ImageDraft) => void
   onImageDraftRelease?: (previewUrl: string) => void
+  validateFile?: ValidateFile
 }

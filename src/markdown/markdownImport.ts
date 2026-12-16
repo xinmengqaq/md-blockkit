@@ -4,6 +4,8 @@ import remarkParse from 'remark-parse'
 import remarkStringify from 'remark-stringify'
 import { unified } from 'unified'
 
+import { text } from '@/text'
+
 type MarkdownNode = {
   type: string
   value?: string
@@ -121,14 +123,14 @@ export const normalizeMarkdownImport = (markdown: string) => {
 
 export const readMarkdownFile = async (file: File) => {
   if (!file.name.toLowerCase().endsWith('.md')) {
-    throw new Error('请选择 .md 文件')
+    throw new Error(text.markdownImport.extensionError)
   }
 
   let markdown: string
   try {
     markdown = await file.text()
   } catch {
-    throw new Error('无法读取 Markdown 文件，请重新选择')
+    throw new Error(text.markdownImport.readError)
   }
 
   try {
@@ -136,6 +138,76 @@ export const readMarkdownFile = async (file: File) => {
     if (!result) throw new Error('empty')
     return result
   } catch {
-    throw new Error('Markdown 文件没有可导入的正文')
+    throw new Error(text.markdownImport.emptyError)
+  }
+}
+
+export type MarkdownImportReport = {
+  removedImages: string[]
+  wikiLinks: string[]
+  callouts: string[]
+}
+
+export const analyzeMarkdownImport = (
+  markdown: string,
+): MarkdownImportReport => {
+  const source = markdown.replace(/^\uFEFF/, '')
+  const removedImages: string[] = []
+  const wikiLinks: string[] = []
+  const callouts: string[] = []
+  const addUnique = (list: string[], value: string) => {
+    const trimmed = value.trim()
+    if (trimmed && !list.includes(trimmed)) list.push(trimmed)
+  }
+
+  for (const match of source.matchAll(/!\[\[[^\]]+\]\]/g)) {
+    addUnique(removedImages, match[0])
+  }
+  for (const match of source.matchAll(/!\[[^\]]*\]\([^)]+\)/g)) {
+    addUnique(removedImages, match[0])
+  }
+  const referenceIds = new Set<string>()
+  for (const match of source.matchAll(/!\[[^\]]*\]\[([^\]]*)\]/g)) {
+    addUnique(removedImages, match[0])
+    if (match[1]) referenceIds.add(match[1].toLowerCase())
+  }
+  for (const id of referenceIds) {
+    const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const definition = new RegExp(`^\\s*\\[${escaped}\\]:\\s*\\S+.*$`, 'im')
+    const match = source.match(definition)
+    if (match) addUnique(removedImages, match[0])
+  }
+  for (const match of source.matchAll(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g)) {
+    if (match.index !== undefined && source[match.index - 1] === '!') continue
+    addUnique(wikiLinks, match[0])
+  }
+  for (const match of source.matchAll(
+    /^>\s*\[![a-z0-9_-]+\][+-]?[^\n]*$/gim,
+  )) {
+    addUnique(callouts, match[0])
+  }
+
+  return { removedImages, wikiLinks, callouts }
+}
+
+export const readMarkdownFileWithReport = async (file: File) => {
+  if (!file.name.toLowerCase().endsWith('.md')) {
+    throw new Error(text.markdownImport.extensionError)
+  }
+
+  let markdown: string
+  try {
+    markdown = await file.text()
+  } catch {
+    throw new Error(text.markdownImport.readError)
+  }
+
+  const report = analyzeMarkdownImport(markdown)
+  try {
+    const result = normalizeMarkdownImport(markdown.replace(/^\uFEFF/, ''))
+    if (!result) throw new Error('empty')
+    return { content: result, report }
+  } catch {
+    throw new Error(text.markdownImport.emptyError)
   }
 }

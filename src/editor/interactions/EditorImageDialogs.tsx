@@ -1,7 +1,10 @@
-import { ImageOff } from 'lucide-react'
+import { Check, ImageOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { ImageCropDialog } from '@/images/crop'
+import { CropCloseConfirm } from '@/images/crop/CropCloseConfirm'
+import { formatFileSize } from '@/images/crop/cropConfig'
+import { text } from '@/text'
 import { Button, Modal, Toast } from '@/ui'
 
 import type { EditorImageUpload } from './useEditorImageUpload'
@@ -9,11 +12,78 @@ import type { EditorImageUpload } from './useEditorImageUpload'
 type EditorImageDialogsProps = {
   disabled: boolean
   imageUpload: EditorImageUpload
+  retainImageUrl?: (previewUrl: string) => () => void
+}
+
+type LegacyGifDialogProps = {
+  file: File
+  previewUrl: string
+  onConfirm: () => void
+  onCancel: () => void
+}
+
+const LegacyGifDialog = ({
+  file,
+  previewUrl,
+  onConfirm,
+  onCancel,
+}: LegacyGifDialogProps) => {
+  const [confirmingClose, setConfirmingClose] = useState(false)
+  const requestClose = () => setConfirmingClose(true)
+
+  if (confirmingClose) {
+    return (
+      <CropCloseConfirm
+        onContinue={() => setConfirmingClose(false)}
+        onDiscard={onCancel}
+      />
+    )
+  }
+
+  return (
+    <Modal
+      open
+      title={text.image.gifConfirmTitle}
+      onClose={requestClose}
+      panelClassName="image-crop-modal"
+      footer={
+        <>
+          <Button onClick={requestClose} variant="secondary">
+            {text.image.cropDialogCancel}
+          </Button>
+          <Button icon={<Check />} onClick={onConfirm}>
+            {text.image.gifConfirmButton}
+          </Button>
+        </>
+      }
+    >
+      <div className="image-crop-dialog image-crop-dialog--gif">
+        <div className="image-crop-dialog__gif-preview">
+          <img src={previewUrl} alt={text.image.gifPreviewAlt} />
+        </div>
+        <dl className="image-crop-dialog__file-info">
+          <div>
+            <dt>{text.image.cropFileName}</dt>
+            <dd title={file.name}>{file.name}</dd>
+          </div>
+          <div>
+            <dt>{text.image.cropFileType}</dt>
+            <dd>{file.type || 'image/gif'}</dd>
+          </div>
+          <div>
+            <dt>{text.image.cropFileSize}</dt>
+            <dd>{formatFileSize(file.size)}</dd>
+          </div>
+        </dl>
+      </div>
+    </Modal>
+  )
 }
 
 export const EditorImageDialogs = ({
   disabled,
   imageUpload,
+  retainImageUrl,
 }: EditorImageDialogsProps) => {
   const removeBlock = imageUpload.removeBlock
   const [toastSignal, setToastSignal] = useState(0)
@@ -22,7 +92,13 @@ export const EditorImageDialogs = ({
     if (imageUpload.error) setToastSignal((signal) => signal + 1)
   }, [imageUpload.error])
 
-  const { cancelPicker, fileInputRef } = imageUpload
+  useEffect(() => {
+    if (!removeBlock?.url || !retainImageUrl) return
+    return retainImageUrl(removeBlock.url)
+  }, [removeBlock?.url, retainImageUrl])
+
+  const { cancelPicker, fileInputRef, inlineCrop, legacyCropModal } =
+    imageUpload
   useEffect(() => {
     const input = fileInputRef.current
     if (!input) return
@@ -39,6 +115,7 @@ export const EditorImageDialogs = ({
         aria-hidden="true"
         className="block-editor__visually-hidden"
         disabled={disabled}
+        multiple={imageUpload.multiple}
         onChange={imageUpload.selectFile}
         tabIndex={-1}
         type="file"
@@ -49,15 +126,60 @@ export const EditorImageDialogs = ({
         signal={toastSignal}
         type="error"
       />
-      <ImageCropDialog
-        file={imageUpload.cropFile}
-        open={Boolean(imageUpload.cropFile) && !disabled}
-        onApply={imageUpload.applyDraft}
-        onClose={imageUpload.closeCrop}
-      />
+      {legacyCropModal ? (
+        <ImageCropDialog
+          key={legacyCropModal.id}
+          open
+          applying={legacyCropModal.applying}
+          confirmOnClose
+          error={legacyCropModal.error}
+          file={legacyCropModal.file}
+          sourceUrl={legacyCropModal.sourceUrl}
+          state={legacyCropModal.state}
+          onApply={() => void imageUpload.applyLegacyCrop()}
+          onClose={imageUpload.closeLegacyCropModal}
+          onNaturalSize={imageUpload.reportLegacyCropNaturalSize}
+          onStateChange={imageUpload.updateLegacyCropState}
+        />
+      ) : null}
+      {imageUpload.legacyGifModal ? (
+        <LegacyGifDialog
+          key={imageUpload.legacyGifModal.id}
+          file={imageUpload.legacyGifModal.file}
+          previewUrl={imageUpload.legacyGifModal.previewUrl}
+          onCancel={imageUpload.cancelLegacyGif}
+          onConfirm={imageUpload.confirmLegacyGif}
+        />
+      ) : null}
+      {inlineCrop?.modalOpen ? (
+        <ImageCropDialog
+          key={`inline-${inlineCrop.blockId}-${inlineCrop.sourceUrl}`}
+          open
+          applying={inlineCrop.applying}
+          error={inlineCrop.error}
+          file={inlineCrop.sourceFile}
+          notice={inlineCrop.remoteOnly ? text.image.cropRemoteOnly : null}
+          sourceUrl={inlineCrop.sourceUrl}
+          state={inlineCrop.state}
+          onApply={() => void imageUpload.applyInlineCrop(inlineCrop.blockId)}
+          onClose={() => {
+            if (inlineCrop.applying) {
+              imageUpload.cancelInlineCrop(inlineCrop.blockId)
+            } else {
+              imageUpload.closeInlineCropModal(inlineCrop.blockId)
+            }
+          }}
+          onNaturalSize={(size) =>
+            imageUpload.reportInlineCropNaturalSize(inlineCrop.blockId, size)
+          }
+          onStateChange={(state) =>
+            imageUpload.updateInlineCropState(inlineCrop.blockId, state)
+          }
+        />
+      ) : null}
       <Modal
         open={Boolean(removeBlock) && !disabled}
-        title="移除正文图片"
+        title={text.image.removeDialogTitle}
         onClose={() => imageUpload.setRemoveBlock(null)}
         footer={
           <>
@@ -65,14 +187,14 @@ export const EditorImageDialogs = ({
               onClick={() => imageUpload.setRemoveBlock(null)}
               variant="secondary"
             >
-              取消
+              {text.image.removeDialogCancel}
             </Button>
             <Button
               disabled={disabled}
               onClick={imageUpload.confirmRemove}
               variant="danger"
             >
-              移除图片
+              {text.image.removeDialogConfirm}
             </Button>
           </>
         }
@@ -83,7 +205,7 @@ export const EditorImageDialogs = ({
           ) : (
             <div className="block-editor__image-placeholder">
               <ImageOff aria-hidden="true" />
-              <span>图片不可预览</span>
+              <span>{text.image.removeDialogPreviewFailed}</span>
             </div>
           )}
         </div>

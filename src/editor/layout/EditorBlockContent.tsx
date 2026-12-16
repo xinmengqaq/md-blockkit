@@ -5,6 +5,7 @@ import { ListBlock } from '../blocks/ListBlock'
 import { ParagraphBlock } from '../blocks/ParagraphBlock'
 import { QuoteBlock } from '../blocks/QuoteBlock'
 import { TableBlock } from '../blocks/table/TableBlock'
+import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import { assertNever } from '@/model/assertNever'
@@ -13,23 +14,27 @@ import type { EditorBlock } from '@/model/types'
 type EditorBlockContentProps = {
   block: EditorBlock
   disabled: boolean
+  imageUpload: EditorImageUpload
   interactions: BlockEditorInteractions
   model: BlockEditorModel
   placeholder?: string
   readOnly: boolean
   selectedImageBlockId?: string
   onSelectImage: (blockId: string, anchor: HTMLElement) => void
+  onViewImage: (blockId: string) => void
 }
 
 export const EditorBlockContent = ({
   block,
   disabled,
+  imageUpload,
   interactions,
   model,
   placeholder,
   readOnly,
   selectedImageBlockId,
   onSelectImage,
+  onViewImage,
 }: EditorBlockContentProps) => {
   const onKeyDown = interactions.blockKeyDown(block)
 
@@ -95,9 +100,23 @@ export const EditorBlockContent = ({
         <ImageBlock
           block={block}
           disabled={disabled}
+          imageUpload={imageUpload}
           readOnly={readOnly}
           selected={selectedImageBlockId === block.id}
+          onContinueWriting={() => {
+            const current = model.blocksRef.current
+            const index = current.findIndex((item) => item.id === block.id)
+            const next = index >= 0 ? current[index + 1] : undefined
+            if (next && next.type !== 'image' && next.type !== 'divider') {
+              model.focusBlock(next.id, 'start')
+              return
+            }
+            const draftId = model.appendTailDraft(block.id)
+            if (draftId) model.focusBlock(draftId, 'start')
+          }}
           onSelect={(anchor) => onSelectImage(block.id, anchor)}
+          onView={() => onViewImage(block.id)}
+          onWidthChange={(width) => model.replaceBlock({ ...block, width })}
         />
       )
     case 'table':

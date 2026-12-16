@@ -79,12 +79,18 @@ describe('DocumentEditor', () => {
     expect(onChange.mock.lastCall?.[0]).not.toContain('alert')
   })
 
-  it('粘贴图片应拒绝生成地址且不影响普通文本粘贴', () => {
+  it('legacyImageFlow 下粘贴图片应拒绝生成地址且不影响普通文本粘贴', () => {
     // Given 剪贴板同时可能包含图片和普通文本内容
     // When 管理员在正文编辑器中执行粘贴
     // Then 图片不上传也不生成本地地址，编辑器提示使用上传按钮且普通文本仍可正常插入
     const onChange = vi.fn()
-    render(<DocumentEditor value="当前段落" onChange={onChange} />)
+    render(
+      <DocumentEditor
+        legacyImageFlow
+        value="当前段落"
+        onChange={onChange}
+      />,
+    )
     const editor = screen.getByText('当前段落')
     const image = new File(['image'], 'pasted.png', { type: 'image/png' })
 

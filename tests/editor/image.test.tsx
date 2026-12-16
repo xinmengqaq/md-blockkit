@@ -1,3 +1,4 @@
+import { waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -24,8 +25,12 @@ describe('DocumentEditor', () => {
 
     expect(screen.getByText('图片加载失败')).toBeInTheDocument()
     expect(
-      screen.queryByText('https://example.com/broken.png'),
-    ).not.toBeInTheDocument()
+      screen.getByText('https://example.com/broken.png'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('替代文本：封面')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '重试' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '更换图片' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '移除图片' })).toBeInTheDocument()
   })
 
   it('图片工具应支持左中右排版并保存设置', () => {
@@ -80,7 +85,11 @@ describe('DocumentEditor', () => {
     })
 
     // Then 预览宽度和保存内容都应同步更新
-    expect(screen.getByRole('img', { name: '封面' })).toHaveStyle({
+    expect(
+      screen
+        .getByRole('img', { name: '封面' })
+        .closest('.block-editor__image-stage'),
+    ).toHaveStyle({
       width: '75%',
     })
     expect(onChange).toHaveBeenLastCalledWith(
@@ -88,7 +97,7 @@ describe('DocumentEditor', () => {
     )
   })
 
-  it('顶部上传图片应插入最近聚焦块之后', () => {
+  it('顶部上传图片应插入最近聚焦块之后并通过一次提交写入', async () => {
     // Given 管理员把光标放在正文中间的内容块
     // When 上传按钮夺取焦点后选择并确认一张正文图片
     // Then 新图片仍插入原光标块之后，后面的正文顺序保持不变
@@ -115,11 +124,13 @@ describe('DocumentEditor', () => {
         },
       },
     )
-    fireEvent.click(screen.getByRole('button', { name: '确认 GIF' }))
 
-    expect(onChange).toHaveBeenLastCalledWith(
-      '第一段\n\n第二段\n\n![](blob:cursor-image)\n\n第三段',
-    )
+    await waitFor(() => {
+      expect(onChange).toHaveBeenLastCalledWith(
+        '第一段\n\n第二段\n\n![](blob:cursor-image)\n\n第三段',
+      )
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     createObjectUrl.mockRestore()
   })
 

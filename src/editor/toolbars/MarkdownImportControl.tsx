@@ -2,18 +2,27 @@ import { FileUp } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { ConfirmDialog } from '@/ui'
+import {
+  readMarkdownFileWithReport,
+  type MarkdownImportReport,
+} from '@/markdown/markdownImport'
+import { text } from '@/text'
 
-import { readMarkdownFile } from '@/markdown/markdownImport'
+import { validateWithHost } from '../interactions/imageFilePolicy'
+import type { ValidateFile } from '../types'
 
 type MarkdownImportControlProps = {
   currentContent: string
   disabled?: boolean
+  validateFile?: ValidateFile
+  documentRevision?: number
   onImport: (content: string) => void
 }
 
 type PendingImport = {
   content: string
   fileName: string
+  report: MarkdownImportReport
 }
 
 type ImportFeedback = {
@@ -21,17 +30,49 @@ type ImportFeedback = {
   message: string
 }
 
+const REPORT_ITEM_LIMIT = 5
+
+const ReportList = ({ items }: { items: string[] }) => {
+  if (!items.length) return null
+  const visible = items.slice(0, REPORT_ITEM_LIMIT)
+  const rest = items.length - visible.length
+  return (
+    <ul className="block-editor__markdown-import-report">
+      {visible.map((item) => (
+        <li key={item}>
+          <code>{item}</code>
+        </li>
+      ))}
+      {rest > 0 ? (
+        <li className="block-editor__markdown-import-more">
+          {text.markdownImport.moreItems(rest)}
+        </li>
+      ) : null}
+    </ul>
+  )
+}
+
 export const MarkdownImportControl = ({
   currentContent,
   disabled,
+  validateFile,
+  documentRevision,
   onImport,
 }: MarkdownImportControlProps) => {
   const inputRef = useRef<HTMLInputElement>(null)
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null)
   const [feedback, setFeedback] = useState<ImportFeedback | null>(null)
   const disabledRef = useRef(disabled)
+  const validateFileRef = useRef(validateFile)
+  const currentContentRef = useRef(currentContent)
+  const documentRevisionRef = useRef(documentRevision)
+  const previousContentRef = useRef(currentContent)
+  const previousRevisionRef = useRef(documentRevision)
   const readVersionRef = useRef(0)
   disabledRef.current = disabled
+  validateFileRef.current = validateFile
+  currentContentRef.current = currentContent
+  documentRevisionRef.current = documentRevision
 
   useEffect(() => {
     if (!disabled) return
@@ -40,42 +81,147 @@ export const MarkdownImportControl = ({
     setFeedback(null)
   }, [disabled])
 
+  useEffect(() => {
+    if (previousRevisionRef.current === documentRevision) return
+    previousRevisionRef.current = documentRevision
+    readVersionRef.current += 1
+    setPendingImport(null)
+  }, [documentRevision])
+
+  useEffect(() => {
+    if (previousContentRef.current === currentContent) return
+    previousContentRef.current = currentContent
+    if (documentRevision !== undefined) return
+    readVersionRef.current += 1
+    setPendingImport(null)
+  }, [currentContent, documentRevision])
+
   const applyImport = (nextImport: PendingImport) => {
     if (disabledRef.current) return
     onImport(nextImport.content)
     setPendingImport(null)
-    setFeedback({ type: 'success', message: `已导入 ${nextImport.fileName}` })
+    setFeedback({
+      type: 'success',
+      message: text.markdownImport.imported(nextImport.fileName),
+    })
   }
+
+  const isStillCurrent = (
+    readVersion: number,
+    startContent: string,
+  ) =>
+    !disabledRef.current &&
+    readVersion === readVersionRef.current &&
+    currentContentRef.current === startContent &&
+    (documentRevision === undefined ||
+      documentRevisionRef.current === documentRevision)
 
   const selectFile = async (file: File) => {
     if (disabledRef.current) return
     const readVersion = ++readVersionRef.current
+    const startContent = currentContentRef.current
+    const startRevision = documentRevision
     setFeedback(null)
     try {
-      const content = await readMarkdownFile(file)
-      if (disabledRef.current || readVersion !== readVersionRef.current) return
-      const nextImport = { content, fileName: file.name }
+      if (!file.name.toLowerCase().endsWith('.md')) {
+        throw new Error(text.markdownImport.extensionError)
+      }
+      if (validateFileRef.current) {
+        const validation = await validateWithHost(
+          validateFileRef.current,
+          { file, purpose: 'markdown', action: 'import' },
+          {
+            defaultReason: text.markdownImport.defaultReject,
+            failureReason: text.markdownImport.validationFailed,
+          },
+        )
+        if (
+          disabledRef.current ||
+          readVersion !== readVersionRef.current ||
+          currentContentRef.current !== startContent ||
+          (documentRevision !== undefined &&
+            documentRevisionRef.current !== startRevision)
+        ) {
+          return
+        }
+        if (!validation.allowed) {
+          setFeedback({ type: 'error', message: validation.reason })
+          return
+        }
+      }
+      if (
+        disabledRef.current ||
+        readVersion !== readVersionRef.current ||
+        currentContentRef.current !== startContent ||
+        (documentRevision !== undefined &&
+          documentRevisionRef.current !== startRevision)
+      ) {
+        return
+      }
+      const { content, report } = await readMarkdownFileWithReport(file)
+      if (!isStillCurrent(readVersion, startContent)) return
+      const nextImport = { content, fileName: file.name, report }
       if (currentContent.trim()) {
         setPendingImport(nextImport)
       } else {
         applyImport(nextImport)
       }
     } catch (error) {
-      if (disabledRef.current || readVersion !== readVersionRef.current) return
+      if (!isStillCurrent(readVersion, startContent)) return
       setFeedback({
         type: 'error',
         message:
-          error instanceof Error ? error.message : '无法导入 Markdown 文件',
+          error instanceof Error
+            ? error.message
+            : text.markdownImport.readError,
       })
     }
   }
+
+  const description = pendingImport ? (
+    <div className="block-editor__markdown-import-confirm">
+      <p>{text.markdownImport.description(pendingImport.fileName)}</p>
+      {pendingImport.report.removedImages.length > 0 ? (
+        <section>
+          <p>
+            {text.markdownImport.removedImages(
+              pendingImport.report.removedImages.length,
+            )}
+          </p>
+          <ReportList items={pendingImport.report.removedImages} />
+        </section>
+      ) : null}
+      {pendingImport.report.wikiLinks.length > 0 ? (
+        <section>
+          <p>
+            {text.markdownImport.convertedWiki(
+              pendingImport.report.wikiLinks.length,
+            )}
+          </p>
+          <ReportList items={pendingImport.report.wikiLinks} />
+        </section>
+      ) : null}
+      {pendingImport.report.callouts.length > 0 ? (
+        <section>
+          <p>
+            {text.markdownImport.convertedCallouts(
+              pendingImport.report.callouts.length,
+            )}
+          </p>
+          <ReportList items={pendingImport.report.callouts} />
+        </section>
+      ) : null}
+    </div>
+  ) : (
+    ''
+  )
 
   return (
     <div className="block-editor__markdown-import">
       <input
         ref={inputRef}
         accept=".md,text/markdown"
-        aria-label="选择 Markdown 文件"
+        aria-label={text.markdownImport.selectLabel}
         className="block-editor__visually-hidden"
         disabled={disabled}
         type="file"
@@ -86,9 +232,9 @@ export const MarkdownImportControl = ({
         }}
       />
       <button
-        aria-label="导入 Markdown"
+        aria-label={text.markdownImport.trigger}
         disabled={disabled}
-        title="导入 Markdown"
+        title={text.markdownImport.trigger}
         type="button"
         onClick={() => inputRef.current?.click()}
       >
@@ -103,11 +249,11 @@ export const MarkdownImportControl = ({
         </p>
       ) : null}
       <ConfirmDialog
-        cancelText="保留当前正文"
-        confirmText="确认导入"
-        description={`将使用“${pendingImport?.fileName ?? ''}”的内容覆盖当前正文。`}
+        cancelText={text.markdownImport.cancel}
+        confirmText={text.markdownImport.confirm}
+        description={description}
         open={Boolean(pendingImport) && !disabled}
-        title="覆盖当前正文"
+        title={text.markdownImport.dialogTitle}
         onCancel={() => setPendingImport(null)}
         onConfirm={() => {
           if (pendingImport && !disabledRef.current) applyImport(pendingImport)

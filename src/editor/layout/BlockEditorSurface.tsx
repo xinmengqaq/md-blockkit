@@ -1,4 +1,4 @@
-import { type MouseEvent as ReactMouseEvent, useEffect } from 'react'
+import { type MouseEvent as ReactMouseEvent, useEffect, useState } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
@@ -6,10 +6,14 @@ import { useBlockDragReorder } from '../selection/useBlockDragReorder'
 import { useBlockSelectionDrag } from '../selection/useBlockSelectionDrag'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
+import { useImageFileDrop } from '../interactions/useImageFileDrop'
 import { useSelectedEditorImage } from '../blocks/image/useSelectedEditorImage'
+import { ImageViewer } from '../blocks/image/ImageViewer'
+import type { ImageBlock } from '@/model/types'
 import type { DocumentEditorProps } from '../types'
 import { EditorBlockRow } from './EditorBlockRow'
 import { EditorFloatingLayers } from './EditorFloatingLayers'
+import { ImageOperationOverlay } from './ImageOperationOverlay'
 import { EditorUtilityBar } from '../toolbars/EditorUtilityBar'
 
 const cx = (...classes: Array<string | false | undefined>) =>
@@ -17,11 +21,12 @@ const cx = (...classes: Array<string | false | undefined>) =>
 
 type BlockEditorSurfaceProps = Pick<
   DocumentEditorProps,
-  'readOnly' | 'disabled' | 'placeholder' | 'className'
+  'readOnly' | 'disabled' | 'placeholder' | 'className' | 'validateFile'
 > & {
   model: BlockEditorModel
   interactions: BlockEditorInteractions
   imageUpload: EditorImageUpload
+  retainImageUrl?: (previewUrl: string) => () => void
 }
 
 export const BlockEditorSurface = ({
@@ -29,11 +34,23 @@ export const BlockEditorSurface = ({
   disabled = false,
   placeholder = '输入正文',
   className,
+  validateFile,
   model,
   interactions,
   imageUpload,
+  retainImageUrl,
 }: BlockEditorSurfaceProps) => {
-  const selectedImage = useSelectedEditorImage(model.blocks, disabled)
+  const selectedImage = useSelectedEditorImage(
+    model.blocks,
+    disabled || readOnly,
+  )
+  const [viewerBlockId, setViewerBlockId] = useState<string | null>(null)
+  const viewerBlock = viewerBlockId
+    ? model.blocks.find(
+        (block): block is ImageBlock =>
+          block.id === viewerBlockId && block.type === 'image',
+      )
+    : undefined
   const selectionDrag = useBlockSelectionDrag(!readOnly && !disabled)
   const {
     clearBlockSelection,
@@ -43,6 +60,11 @@ export const BlockEditorSurface = ({
     setToolbarBlockId,
   } = model
   const { dismissTextToolbar } = interactions
+  const imageDrop = useImageFileDrop({
+    model,
+    imageUpload,
+    enabled: !readOnly && !disabled && imageUpload.supportsDragDrop,
+  })
   const blockDrag = useBlockDragReorder({
     enabled: !readOnly && !disabled && !model.moveState,
     blocksRef: model.blocksRef,
@@ -62,6 +84,18 @@ export const BlockEditorSurface = ({
   })
 
   useEffect(() => {
+    if (!viewerBlock || disabled || readOnly) {
+      if (viewerBlockId) setViewerBlockId(null)
+      return
+    }
+  }, [disabled, readOnly, viewerBlock, viewerBlockId])
+
+  useEffect(() => {
+    if (!viewerBlock?.url || !retainImageUrl || disabled || readOnly) return
+    return retainImageUrl(viewerBlock.url)
+  }, [disabled, readOnly, retainImageUrl, viewerBlock?.url])
+
+  useEffect(() => {
     if (!disabled) return
     clearBlockSelection()
     discardTailDraft()
@@ -69,6 +103,7 @@ export const BlockEditorSurface = ({
     closeInsertMenu(false)
     setShortcutDrawerOpen(false)
     dismissTextToolbar()
+    setViewerBlockId(null)
   }, [
     clearBlockSelection,
     disabled,
@@ -98,6 +133,7 @@ export const BlockEditorSurface = ({
         blockDrag.dragging && 'block-editor--block-dragging',
         className,
       )}
+      {...imageDrop.dropHandlers}
       onBlur={(event) => {
         const editor = event.currentTarget
         requestAnimationFrame(() => {
@@ -216,8 +252,10 @@ export const BlockEditorSurface = ({
         interactions.editorKeyDown(event)
       }}
       onMouseDown={(event) => {
-        model.breakHistoryGroup()
         const target = event.target as HTMLElement
+        if (!target.closest('.block-editor__image-toolbar')) {
+          model.breakHistoryGroup()
+        }
         if (
           model.moveState &&
           !target.closest(
@@ -242,7 +280,13 @@ export const BlockEditorSurface = ({
         selectionDrag.onPointerCancel()
       }}
       onPointerDown={(event) => {
-        model.breakHistoryGroup()
+        if (
+          !(event.target as HTMLElement).closest(
+            '.block-editor__image-toolbar',
+          )
+        ) {
+          model.breakHistoryGroup()
+        }
         if (blockDrag.onPointerDown(event)) return
         if (selectionDrag.onPointerDown(event)) model.clearBlockSelection()
       }}
@@ -263,12 +307,31 @@ export const BlockEditorSurface = ({
           style={selectionDrag.selectionRect}
         />
       ) : null}
+      {imageDrop.indicator ? (
+        <div
+          aria-hidden="true"
+          className="block-editor__file-drop-line"
+          data-file-drop-boundary={imageDrop.indicator.boundary}
+          style={{
+            top: imageDrop.indicator.top,
+            left: imageDrop.indicator.left,
+            width: imageDrop.indicator.width,
+          }}
+        />
+      ) : null}
+      {imageUpload.feedback ? (
+        <ImageOperationOverlay
+          editorRef={model.editorRef}
+          feedback={imageUpload.feedback}
+        />
+      ) : null}
       {!readOnly ? (
         <EditorUtilityBar
           disabled={disabled}
           imageUpload={imageUpload}
           interactions={interactions}
           model={model}
+          validateFile={validateFile}
         />
       ) : null}
       <div className="block-editor__document">
@@ -292,6 +355,9 @@ export const BlockEditorSurface = ({
             selectedImageBlockId={selectedImage.selection?.blockId}
             onClearSelectedImage={selectedImage.clear}
             onSelectImage={selectedImage.select}
+            onViewImage={(blockId) => {
+              if (!disabled && !readOnly) setViewerBlockId(blockId)
+            }}
           />
         ))}
       </div>
@@ -302,6 +368,16 @@ export const BlockEditorSurface = ({
           interactions={interactions}
           model={model}
           selectedImage={selectedImage}
+          onViewImage={(blockId) => {
+            if (!disabled) setViewerBlockId(blockId)
+          }}
+        />
+      ) : null}
+      {viewerBlock && !disabled && !readOnly ? (
+        <ImageViewer
+          alt={viewerBlock.alt}
+          url={viewerBlock.url}
+          onClose={() => setViewerBlockId(null)}
         />
       ) : null}
     </div>

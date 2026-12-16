@@ -1,129 +1,126 @@
 import { Check } from 'lucide-react'
+import { useState } from 'react'
 import Cropper from 'react-easy-crop'
 import 'react-easy-crop/react-easy-crop.css'
 
-import type { ImageDraft } from '@/images/types'
+import { text } from '@/text'
 import { Button, Modal } from '@/ui'
-import { CONTENT_CROP, formatFileSize } from './cropConfig'
+
 import { CropCloseConfirm } from './CropCloseConfirm'
 import { CropSidebar } from './CropSidebar'
+import type { ImageCropState } from './cropState'
 import { useImageCropSession } from './useImageCropSession'
 import './imageCropDialog.css'
 
 type ImageCropDialogProps = {
   open: boolean
   file: File | null
+  state: ImageCropState
+  onStateChange: (state: ImageCropState) => void
+  onNaturalSize?: (size: { width: number; height: number }) => void
   onClose: () => void
-  onApply: (draft: ImageDraft) => void
+  onApply: () => void
+  applying?: boolean
+  error?: string | null
+  sourceUrl?: string | null
+  confirmOnClose?: boolean
+  notice?: string | null
 }
 
 export const ImageCropDialog = ({
   open,
   file,
+  state,
+  onStateChange,
+  onNaturalSize,
   onClose,
   onApply,
+  applying = false,
+  error = null,
+  sourceUrl,
+  confirmOnClose = false,
+  notice = null,
 }: ImageCropDialogProps) => {
-  const session = useImageCropSession(open, file, onClose, onApply)
+  const session = useImageCropSession({
+    open,
+    file,
+    state,
+    onStateChange,
+    onNaturalSize,
+    sourceUrl,
+  })
+  const [confirmingClose, setConfirmingClose] = useState(false)
 
   if (!open || !file) return null
 
-  const previewSource = session.previewUrl ?? session.sourceUrl
+  const requestClose = () => {
+    if (confirmOnClose && !applying) {
+      setConfirmingClose(true)
+      return
+    }
+    onClose()
+  }
 
-  if (session.confirmingClose) {
+  if (confirmingClose) {
     return (
       <CropCloseConfirm
-        onContinue={() => session.setConfirmingClose(false)}
+        onContinue={() => setConfirmingClose(false)}
         onDiscard={onClose}
       />
     )
   }
 
-  if (session.isGif) {
-    return (
-      <Modal
-        locked={session.applying}
-        open
-        title="确认正文 GIF"
-        onClose={session.requestClose}
-        panelClassName="image-crop-modal"
-        footer={
-          <>
-            <Button onClick={session.requestClose} variant="secondary">
-              取消
-            </Button>
-            <Button icon={<Check />} onClick={session.confirmGif}>
-              确认 GIF
-            </Button>
-          </>
-        }
-      >
-        <div className="image-crop-dialog image-crop-dialog--gif">
-          <div className="image-crop-dialog__gif-preview">
-            {session.sourceUrl ? (
-              <img src={session.sourceUrl} alt="待确认的 GIF 动画" />
-            ) : null}
-          </div>
-          <dl className="image-crop-dialog__file-info">
-            <div>
-              <dt>文件名</dt>
-              <dd title={file.name}>{file.name}</dd>
-            </div>
-            <div>
-              <dt>格式</dt>
-              <dd>{file.type || 'image/gif'}</dd>
-            </div>
-            <div>
-              <dt>大小</dt>
-              <dd>{formatFileSize(file.size)}</dd>
-            </div>
-          </dl>
-        </div>
-      </Modal>
-    )
-  }
-
   return (
     <Modal
-      locked={session.applying}
       open
-      title={CONTENT_CROP.title}
-      onClose={session.requestClose}
+      title={text.image.cropDialogTitle}
+      onClose={requestClose}
       panelClassName="image-crop-modal"
       footer={
         <>
           <Button
-            disabled={session.applying}
-            onClick={session.requestClose}
+            disabled={false}
+            onClick={requestClose}
             variant="secondary"
           >
-            取消
+            {text.image.cropDialogCancel}
           </Button>
           <Button
             icon={<Check />}
-            loading={session.applying}
-            onClick={() => void session.applyStaticCrop()}
+            loading={applying}
+            onClick={onApply}
           >
-            应用裁剪
+            {text.image.cropDialogApply}
           </Button>
         </>
       }
     >
       <div className="image-crop-dialog">
+        {notice ? (
+          <p className="image-crop-dialog__notice">{notice}</p>
+        ) : null}
         <div className="image-crop-dialog__workspace">
-          <div className="image-crop-dialog__canvas" aria-label="图片裁剪区域">
+          <div
+            className="image-crop-dialog__canvas"
+            aria-label={text.image.cropCanvasLabel}
+          >
             {session.sourceUrl ? (
               <Cropper
-                aspect={session.contentAspect}
+                key={state.aspect === null ? 'pending' : 'ready'}
+                aspect={session.aspect}
                 crop={session.crop}
-                cropShape={CONTENT_CROP.cropShape}
+                cropShape="rect"
                 disableAutomaticStylesInjection
                 image={session.sourceUrl}
-                maxZoom={3}
-                minZoom={1}
+                initialCroppedAreaPercentages={
+                  session.initialPercentages ?? undefined
+                }
+                maxZoom={session.maxZoom}
+                minZoom={session.minZoom}
                 onCropChange={session.setCrop}
-                onCropComplete={(_, pixels) => session.setCroppedArea(pixels)}
+                onCropComplete={session.handleCropComplete}
                 onMediaLoaded={session.handleMediaLoaded}
-                onRotationChange={session.setRotation}
+                onRotationChange={session.handleRotationChange}
                 onZoomChange={session.setZoom}
                 rotation={session.rotation}
                 showGrid={false}
@@ -132,14 +129,15 @@ export const ImageCropDialog = ({
             ) : null}
           </div>
           <CropSidebar
-            aspect={session.contentAspect}
-            contentAspect={session.contentAspect}
-            error={session.error}
-            onContentAspectChange={session.setContentAspect}
+            aspect={session.aspect}
+            error={error}
+            naturalSize={session.naturalSize}
+            onAspectChange={session.handleAspectChange}
             onReset={session.resetCrop}
-            onRotationChange={session.setRotation}
+            onRotationChange={session.handleRotationChange}
             onZoomChange={session.setZoom}
-            previewSource={previewSource}
+            previewSource={session.previewState.rect ? session.sourceUrl : null}
+            previewState={session.previewState}
             rotation={session.rotation}
             zoom={session.zoom}
           />

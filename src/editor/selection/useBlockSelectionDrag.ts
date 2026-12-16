@@ -52,7 +52,7 @@ const isSelectionStart = (target: HTMLElement) =>
   Boolean(
     target.closest('.block-editor__document') &&
     !target.closest(
-      '[data-editor-input],button,input,textarea,select,[role="toolbar"],.block-editor__shortcut-drawer',
+      '[data-editor-input],button,input,textarea,select,[role="toolbar"],.block-editor__shortcut-drawer,.block-editor__image',
     ),
   )
 

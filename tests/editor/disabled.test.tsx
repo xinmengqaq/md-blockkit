@@ -251,6 +251,7 @@ describe('disabled 权限', () => {
     const onDraftCreate = vi.fn()
     const { container, rerender } = render(
       <DocumentEditor
+        legacyImageFlow
         value="正文"
         onChange={onChange}
         onImageDraftCreate={onDraftCreate}
@@ -273,6 +274,7 @@ describe('disabled 权限', () => {
     rerender(
       <DocumentEditor
         disabled
+        legacyImageFlow
         value="正文"
         onChange={onChange}
         onImageDraftCreate={onDraftCreate}

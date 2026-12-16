@@ -19,3 +19,43 @@
 .block-editor__markdown-import-feedback--error {
   color: var(--mbk-color-danger);
 }
+
+.block-editor__markdown-import-confirm {
+  display: grid;
+  gap: 12px;
+}
+
+.block-editor__markdown-import-confirm p {
+  margin: 0;
+}
+
+.block-editor__markdown-import-confirm section {
+  display: grid;
+  gap: 4px;
+}
+
+.block-editor__markdown-import-report {
+  display: grid;
+  gap: 3px;
+  list-style: none;
+  margin: 0;
+  max-height: 132px;
+  overflow: auto;
+  padding: 0;
+}
+
+.block-editor__markdown-import-report code {
+  background: var(--mbk-color-surface-muted);
+  border-radius: var(--mbk-radius-sm);
+  color: var(--mbk-color-text);
+  display: inline-block;
+  font-size: 12px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 1px 5px;
+}
+
+.block-editor__markdown-import-more {
+  color: var(--mbk-color-text-muted);
+  font-size: 12px;
+}

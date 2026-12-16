@@ -1,199 +1,151 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Area, MediaSize, Point } from 'react-easy-crop'
 
-import { createImageDraft } from '@/images/drafts'
-import type { ImageDraft } from '@/images/types'
 import {
-  clamp,
-  DEFAULT_CONTENT_ASPECT,
-  getOutputType,
-  MAX_CONTENT_ASPECT,
-  MIN_CONTENT_ASPECT,
-} from './cropConfig'
-import { createCroppedImageBlob } from './cropImage'
+  cropStateToPercentages,
+  createFullCropState,
+  cropStatesEqual,
+  pixelsToCropState,
+  type ImageCropState,
+} from './cropState'
 
-const INITIAL_CROP: Point = { x: 0, y: 0 }
+const MIN_ZOOM = 1
+const MAX_ZOOM = 10
 
-export const useImageCropSession = (
-  open: boolean,
-  file: File | null,
-  onClose: () => void,
-  onApply: (draft: ImageDraft) => void,
-) => {
-  const [sourceUrl, setSourceUrl] = useState<string | null>(null)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [crop, setCrop] = useState<Point>(INITIAL_CROP)
+type UseImageCropSessionOptions = {
+  open: boolean
+  file: File | null
+  state: ImageCropState
+  onStateChange: (state: ImageCropState) => void
+  onNaturalSize?: (size: { width: number; height: number }) => void
+  sourceUrl?: string | null
+}
+
+export const useImageCropSession = ({
+  open,
+  file,
+  state,
+  onStateChange,
+  onNaturalSize,
+  sourceUrl: providedSourceUrl,
+}: UseImageCropSessionOptions) => {
+  const [ownSourceUrl, setOwnSourceUrl] = useState<string | null>(null)
+  const [crop, setCrop] = useState<Point>({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
-  const [rotation, setRotation] = useState(0)
-  const [contentAspect, setContentAspect] = useState(DEFAULT_CONTENT_ASPECT)
-  const [croppedArea, setCroppedArea] = useState<Area | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [applying, setApplying] = useState(false)
-  const [confirmingClose, setConfirmingClose] = useState(false)
-  const previewUrlRef = useRef<string | null>(null)
-  const hasSetInitialContentAspect = useRef(false)
-  const mountedRef = useRef(false)
-  const sessionVersionRef = useRef(0)
-
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-      sessionVersionRef.current += 1
-    }
-  }, [])
-
-  const clearPreview = useCallback(() => {
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current)
-      previewUrlRef.current = null
-    }
-    setPreviewUrl(null)
-  }, [])
-
-  const requestClose = useCallback(() => {
-    if (!applying) setConfirmingClose(true)
-  }, [applying])
-
-  const replacePreview = useCallback(
-    (blob: Blob) => {
-      const nextUrl = URL.createObjectURL(blob)
-      clearPreview()
-      previewUrlRef.current = nextUrl
-      setPreviewUrl(nextUrl)
-    },
-    [clearPreview],
+  const [naturalSize, setNaturalSize] = useState<{
+    width: number
+    height: number
+  } | null>(null)
+  const [initialPercentages] = useState<Area | null>(() =>
+    open && file ? cropStateToPercentages(state) : null,
   )
+  const stateRef = useRef(state)
+  const naturalSizeRef = useRef<{ width: number; height: number } | null>(null)
+  const onStateChangeRef = useRef(onStateChange)
+  const onNaturalSizeRef = useRef(onNaturalSize)
+  const readyRef = useRef(false)
+
+  stateRef.current = state
+  onStateChangeRef.current = onStateChange
+  onNaturalSizeRef.current = onNaturalSize
+  naturalSizeRef.current = naturalSize
 
   useEffect(() => {
-    if (!open || !file) {
-      setSourceUrl(null)
+    if (providedSourceUrl || !open || !file) {
+      setOwnSourceUrl(null)
       return
     }
     const nextUrl = URL.createObjectURL(file)
-    setSourceUrl(nextUrl)
+    setOwnSourceUrl(nextUrl)
     return () => URL.revokeObjectURL(nextUrl)
-  }, [file, open])
+  }, [file, open, providedSourceUrl])
 
-  useEffect(() => {
-    sessionVersionRef.current += 1
-    clearPreview()
-    hasSetInitialContentAspect.current = false
-    setCrop(INITIAL_CROP)
-    setZoom(1)
-    setRotation(0)
-    setContentAspect(DEFAULT_CONTENT_ASPECT)
-    setCroppedArea(null)
-    setError(null)
-    setApplying(false)
-    setConfirmingClose(false)
-  }, [clearPreview, file, open])
+  const sourceUrl = providedSourceUrl ?? ownSourceUrl
+  const effectiveAspect =
+    state.aspect ??
+    (naturalSize && naturalSize.height > 0
+      ? naturalSize.width / naturalSize.height
+      : 1)
 
-  useEffect(() => clearPreview, [clearPreview])
-
-  const isGif = file?.type === 'image/gif'
-
-  useEffect(() => {
-    if (!open || !sourceUrl || isGif || !croppedArea || !file) return
-    let cancelled = false
-    void createCroppedImageBlob(
-      sourceUrl,
-      croppedArea,
-      rotation,
-      getOutputType(file.type),
-    )
-      .then((blob) => {
-        if (!cancelled) {
-          replacePreview(blob)
-          setError(null)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setError('预览生成失败，请调整后重试')
-      })
-    return () => {
-      cancelled = true
+  const handleMediaLoaded = useCallback((media: MediaSize) => {
+    const size = {
+      width: media.naturalWidth,
+      height: media.naturalHeight,
     }
-  }, [croppedArea, file, isGif, open, replacePreview, rotation, sourceUrl])
+    setNaturalSize(size)
+    naturalSizeRef.current = size
+    readyRef.current = true
+    onNaturalSizeRef.current?.(size)
+    const current = stateRef.current
+    if (
+      current.aspect === null &&
+      media.naturalWidth > 0 &&
+      media.naturalHeight > 0
+    ) {
+      onStateChangeRef.current({
+        ...current,
+        aspect: media.naturalWidth / media.naturalHeight,
+      })
+    }
+  }, [])
 
-  const resetCrop = () => {
-    setCrop(INITIAL_CROP)
-    setZoom(1)
-    setRotation(0)
-    setContentAspect(DEFAULT_CONTENT_ASPECT)
-    setError(null)
-  }
-
-  const handleMediaLoaded = (mediaSize: MediaSize) => {
-    if (hasSetInitialContentAspect.current) return
-    hasSetInitialContentAspect.current = true
-    setContentAspect(
-      clamp(
-        mediaSize.naturalWidth / mediaSize.naturalHeight,
-        MIN_CONTENT_ASPECT,
-        MAX_CONTENT_ASPECT,
-      ),
+  const handleCropComplete = useCallback((_area: Area, pixels: Area) => {
+    if (!readyRef.current) return
+    const natural = naturalSizeRef.current
+    if (!natural || natural.width <= 0 || natural.height <= 0) return
+    const current = stateRef.current
+    const next = pixelsToCropState(
+      pixels,
+      natural.width,
+      natural.height,
+      current.rotation,
+      current.aspect ?? undefined,
     )
-  }
+    if (cropStatesEqual(next, current)) return
+    onStateChangeRef.current(next)
+  }, [])
 
-  const applyStaticCrop = async () => {
-    if (!file || !sourceUrl || !croppedArea) {
-      setError('图片尚未准备完成，请稍后重试')
+  const handleRotationChange = useCallback((rotation: number) => {
+    const current = stateRef.current
+    if (current.rotation === rotation) return
+    onStateChangeRef.current({ ...current, rotation })
+  }, [])
+
+  const handleAspectChange = useCallback((aspect: number) => {
+    if (!Number.isFinite(aspect) || aspect <= 0) return
+    const current = stateRef.current
+    if (current.aspect !== null && Math.abs(current.aspect - aspect) < 1e-6)
       return
-    }
-    const sessionVersion = sessionVersionRef.current
-    setApplying(true)
-    setError(null)
-    try {
-      const croppedBlob = await createCroppedImageBlob(
-        sourceUrl,
-        croppedArea,
-        rotation,
-        getOutputType(file.type),
-      )
-      if (!mountedRef.current || sessionVersion !== sessionVersionRef.current) {
-        return
-      }
-      onApply(createImageDraft(file, croppedBlob))
-      onClose()
-    } catch {
-      if (mountedRef.current && sessionVersion === sessionVersionRef.current) {
-        setError('裁剪图片生成失败，请调整后重试')
-      }
-    } finally {
-      if (mountedRef.current && sessionVersion === sessionVersionRef.current) {
-        setApplying(false)
-      }
-    }
-  }
+    onStateChangeRef.current({ ...current, aspect })
+  }, [])
 
-  const confirmGif = () => {
-    if (!open || !file) return
-    onApply(createImageDraft(file))
-    onClose()
-  }
+  const resetCrop = useCallback(() => {
+    const natural = naturalSizeRef.current
+    const full = natural
+      ? createFullCropState(natural.width, natural.height)
+      : createFullCropState()
+    onStateChangeRef.current(full)
+    setCrop({ x: 0, y: 0 })
+    setZoom(1)
+  }, [])
 
   return {
     sourceUrl,
-    previewUrl,
+    naturalSize,
+    aspect: effectiveAspect,
     crop,
-    setCrop,
     zoom,
+    rotation: state.rotation,
+    initialPercentages,
+    previewState: state,
+    minZoom: MIN_ZOOM,
+    maxZoom: MAX_ZOOM,
+    setCrop,
     setZoom,
-    rotation,
-    setRotation,
-    contentAspect,
-    setContentAspect,
-    setCroppedArea,
-    error,
-    applying,
-    confirmingClose,
-    setConfirmingClose,
-    isGif,
-    requestClose,
-    resetCrop,
     handleMediaLoaded,
-    applyStaticCrop,
-    confirmGif,
+    handleCropComplete,
+    handleRotationChange,
+    handleAspectChange,
+    resetCrop,
   }
 }

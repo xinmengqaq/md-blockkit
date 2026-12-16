@@ -15,7 +15,11 @@ export function createImageDraft(
     originalFile,
     uploadBlob,
     previewUrl,
-    type: originalFile.type === 'image/gif' ? 'gif' : 'static',
+    type:
+      originalFile.type === 'image/gif' ||
+      (!originalFile.type && /\.gif$/i.test(originalFile.name))
+        ? 'gif'
+        : 'static',
     alt,
   }
 }

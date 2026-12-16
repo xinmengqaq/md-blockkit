@@ -1,3 +1,4 @@
+import { text } from '@/text'
 import { Button, Modal } from '@/ui'
 
 type CropCloseConfirmProps = {
@@ -11,7 +12,7 @@ export const CropCloseConfirm = ({
 }: CropCloseConfirmProps) => (
   <Modal
     open
-    title="放弃未确认的裁剪？"
+    title={text.image.cropCloseTitle}
     onClose={onContinue}
     panelClassName="image-crop-confirm-modal"
     footer={
@@ -21,16 +22,16 @@ export const CropCloseConfirm = ({
           onClick={onContinue}
           variant="secondary"
         >
-          继续裁剪
+          {text.image.cropCloseContinue}
         </Button>
         <Button onClick={onDiscard} variant="danger">
-          放弃裁剪
+          {text.image.cropCloseDiscard}
         </Button>
       </>
     }
   >
     <p className="image-crop-dialog__close-copy">
-      当前调整尚未使用，放弃后需要重新选择图片。
+      {text.image.cropCloseCopy}
     </p>
   </Modal>
 )

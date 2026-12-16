@@ -2,7 +2,14 @@ import './styles/variables.css'
 import './styles/syntax-highlight.css'
 
 export { DocumentEditor } from './editor'
-export type { DocumentEditorProps } from './editor'
+export type {
+  DocumentEditorProps,
+  FileValidateAction,
+  FileValidateDecision,
+  FileValidatePurpose,
+  FileValidateRequest,
+  ValidateFile,
+} from './editor'
 export type { ImageDraft } from './images/types'
 export {
   createImageDraft,

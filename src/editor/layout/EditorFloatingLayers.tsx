@@ -24,6 +24,7 @@ type EditorFloatingLayersProps = {
     selection: { anchor: HTMLElement; blockId: string } | null
     clear: () => void
   }
+  onViewImage: (blockId: string) => void
 }
 
 export const EditorFloatingLayers = ({
@@ -32,6 +33,7 @@ export const EditorFloatingLayers = ({
   interactions,
   model,
   selectedImage,
+  onViewImage,
 }: EditorFloatingLayersProps) => {
   const selection = selectedImage.selection
   const image = selection ? selectedImage.block : undefined
@@ -46,6 +48,9 @@ export const EditorFloatingLayers = ({
       ? text.selection.moveEnd
       : text.selection.moveBefore(model.moveState.targetBoundary + 1)
     : null
+  const inlineCropping = Boolean(
+    image && imageUpload.inlineCrop?.blockId === image.id,
+  )
   return (
     <>
       {hasMultiSelection ? (
@@ -98,16 +103,52 @@ export const EditorFloatingLayers = ({
       {model.shortcutDrawerOpen ? (
         <ShortcutDrawer onClose={() => model.setShortcutDrawerOpen(false)} />
       ) : null}
-      {!hasMultiSelection && selection && image ? (
+      {!hasMultiSelection && selection && image && !inlineCropping ? (
         <SelectedImageToolbar
           anchor={selection.anchor}
           block={image}
           disabled={disabled}
           imageUpload={imageUpload}
           onAlignChange={(align) => model.replaceBlock({ ...image, align })}
-          onAltChange={(alt) => model.replaceBlock({ ...image, alt })}
+          onAltCancel={(initialAlt, historyKey) => {
+            const reverted = model.revertHistoryGroup(historyKey)
+            if (reverted) return
+            const current = model.blocksRef.current.find(
+              (block) => block.id === image.id,
+            )
+            if (
+              current?.type === 'image' &&
+              (current.alt ?? '') !== initialAlt
+            ) {
+              model.replaceBlock({ ...current, alt: initialAlt })
+            }
+          }}
+          onAltChange={(alt, options) =>
+            model.replaceBlock({ ...image, alt }, options)
+          }
+          onBreakHistoryGroup={model.breakHistoryGroup}
+          onClose={(reason) => {
+            const blockId = image.id
+            selectedImage.clear()
+            if (reason !== 'escape') return
+            const figure = Array.from(
+              model.editorRef.current?.querySelectorAll<HTMLElement>(
+                '[data-block-focus-target]',
+              ) ?? [],
+            ).find(
+              (element) =>
+                element.closest<HTMLElement>('[data-block-id]')?.dataset
+                  .blockId === blockId,
+            )
+            if (!figure) return
+            if (document.activeElement !== figure) {
+              figure.dataset.suppressImageSelect = 'true'
+              figure.focus({ preventScroll: true })
+            }
+          }}
+          onCrop={() => imageUpload.startCrop(image)}
+          onView={() => onViewImage(image.id)}
           onWidthChange={(width) => model.replaceBlock({ ...image, width })}
-          onClose={selectedImage.clear}
         />
       ) : null}
     </>

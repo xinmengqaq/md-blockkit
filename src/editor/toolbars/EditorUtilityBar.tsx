@@ -6,12 +6,14 @@ import { MarkdownImportControl } from './MarkdownImportControl'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
+import type { ValidateFile } from '../types'
 
 type EditorUtilityBarProps = {
   disabled: boolean
   imageUpload: EditorImageUpload
   interactions: BlockEditorInteractions
   model: BlockEditorModel
+  validateFile?: ValidateFile
 }
 
 export const EditorUtilityBar = ({
@@ -19,6 +21,7 @@ export const EditorUtilityBar = ({
   imageUpload,
   interactions,
   model,
+  validateFile,
 }: EditorUtilityBarProps) => {
   const openImageAtCaret = () => {
     const active = document.activeElement
@@ -45,6 +48,8 @@ export const EditorUtilityBar = ({
       <MarkdownImportControl
         currentContent={serializeBlocksToMarkdown(model.blocks)}
         disabled={disabled}
+        documentRevision={model.documentRevision}
+        validateFile={validateFile}
         onImport={(content) => model.commit(parseMarkdownToBlocks(content))}
       />
       <button

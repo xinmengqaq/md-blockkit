@@ -14,6 +14,7 @@ export type BlockFocusSnapshot = {
 
 const EDITABLE_SELECTOR =
   '[data-editor-input], .block-editor__code-textarea'
+const OBJECT_FOCUS_SELECTOR = '[data-block-focus-target]'
 
 const getTextOffset = (
   editable: HTMLElement,
@@ -46,17 +47,31 @@ const selectEditableOffset = (editable: HTMLElement, offset: number) => {
 // 不传 position 时保持旧行为，只聚焦不移动光标。
 export const useBlockFocus = () => {
   const editorRef = useRef<HTMLDivElement>(null)
+  const focusRequestRef = useRef(0)
 
   const focusBlock = useCallback(
     (blockId: string, position?: BlockFocusPosition) => {
-      requestAnimationFrame(() => {
+      const token = ++focusRequestRef.current
+      let retries = 0
+      const run = () => {
+        if (token !== focusRequestRef.current) return
         const block = findBlockElement(editorRef.current, blockId)
+        if (!block) {
+          if (retries < 2) {
+            retries += 1
+            requestAnimationFrame(run)
+          }
+          return
+        }
         const editables = Array.from(
-          block?.querySelectorAll<HTMLElement>(EDITABLE_SELECTOR) ?? [],
+          block.querySelectorAll<HTMLElement>(EDITABLE_SELECTOR),
         )
         const editable =
           position === 'end' ? editables.at(-1) : editables[0]
-        if (!editable) return
+        if (!editable) {
+          block.querySelector<HTMLElement>(OBJECT_FOCUS_SELECTOR)?.focus()
+          return
+        }
         editable.focus()
         if (!position) return
         if (editable instanceof HTMLTextAreaElement) {
@@ -78,7 +93,8 @@ export const useBlockFocus = () => {
               ? length
               : Math.max(0, Math.min(position.offset, length))
         selectEditableOffset(editable, offset)
-      })
+      }
+      requestAnimationFrame(run)
     },
     [],
   )

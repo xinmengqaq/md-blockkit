@@ -57,6 +57,7 @@ describe('disabled 与异步图片流程', () => {
     const onDraftCreate = vi.fn()
     const { container, rerender } = render(
       <DocumentEditor
+        legacyImageFlow
         value="正文"
         onChange={onChange}
         onImageDraftCreate={onDraftCreate}
@@ -81,6 +82,7 @@ describe('disabled 与异步图片流程', () => {
     rerender(
       <DocumentEditor
         disabled
+        legacyImageFlow
         value="正文"
         onChange={onChange}
         onImageDraftCreate={onDraftCreate}
@@ -119,6 +121,7 @@ describe('disabled 与异步图片流程', () => {
     const onDraftCreate = vi.fn()
     const { rerender } = render(
       <DocumentEditor
+        legacyImageFlow
         value="![封面](https://example.com/a.png)"
         onChange={onChange}
         onImageDraftCreate={onDraftCreate}
@@ -132,6 +135,7 @@ describe('disabled 与异步图片流程', () => {
     rerender(
       <DocumentEditor
         disabled
+        legacyImageFlow
         value="![封面](https://example.com/a.png)"
         onChange={onChange}
         onImageDraftCreate={onDraftCreate}

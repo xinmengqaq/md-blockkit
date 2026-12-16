@@ -12,6 +12,8 @@ export type EditorHistory = {
 export type HistoryCommitOptions = {
   // 同一编辑位置连续提交时用于合并为一步；不传表示独立历史步骤
   historyKey?: string
+  // 个别输入控件（如图片替代文本）在失焦或取消前始终保持同一步输入
+  mergeWindowMs?: number
 }
 
 const typingInputTypes = new Set([

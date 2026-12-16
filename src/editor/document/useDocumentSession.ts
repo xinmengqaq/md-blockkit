@@ -35,6 +35,8 @@ export const useDocumentSession = (
   >(null)
   const [tailDraftId, setTailDraftId] = useState<string | null>(null)
   const tailDraftRef = useRef<string | null>(null)
+  const [documentRevision, setDocumentRevision] = useState(0)
+  const documentRevisionRef = useRef(0)
 
   onChangeRef.current = onChange
   disabledRef.current = disabled
@@ -46,6 +48,8 @@ export const useDocumentSession = (
     historyGroupRef.current = null
     tailDraftRef.current = null
     setTailDraftId(null)
+    documentRevisionRef.current += 1
+    setDocumentRevision(documentRevisionRef.current)
     setBlocks(parsed)
     pendingExternalValueRef.current = null
     return parsed
@@ -58,14 +62,23 @@ export const useDocumentSession = (
     afterEmitRef.current(next)
   }, [])
 
-  const appendTailDraft = useCallback(() => {
+  const appendTailDraft = useCallback((afterBlockId?: string) => {
     if (disabledRef.current) return null
     const existing = tailDraftRef.current
     if (existing && blocksRef.current.some((block) => block.id === existing)) {
       return existing
     }
     const paragraph = createParagraphBlock()
-    const next = [...blocksRef.current, paragraph]
+    const current = blocksRef.current
+    const anchorIndex = afterBlockId
+      ? current.findIndex((block) => block.id === afterBlockId)
+      : current.length - 1
+    const insertIndex = anchorIndex >= 0 ? anchorIndex + 1 : current.length
+    const next = [
+      ...current.slice(0, insertIndex),
+      paragraph,
+      ...current.slice(insertIndex),
+    ]
     blocksRef.current = next
     setBlocks(next)
     tailDraftRef.current = paragraph.id
@@ -98,12 +111,12 @@ export const useDocumentSession = (
 
   const revertHistoryGroup = useCallback(
     (key: string) => {
-      if (disabledRef.current) return
+      if (disabledRef.current) return false
       const group = historyGroupRef.current
-      if (!group || group.key !== key) return
+      if (!group || group.key !== key) return false
       const history = historyRef.current
       const previous = history.past.at(-1)
-      if (!previous) return
+      if (!previous) return false
       const previousSelection = history.pastSelections.at(-1) ?? null
       historyRef.current = {
         past: history.past.slice(0, -1),
@@ -116,8 +129,24 @@ export const useDocumentSession = (
       historyGroupRef.current = null
       emit(previous)
       restoreSelectionRef.current?.(previousSelection)
+      return true
     },
     [emit],
+  )
+
+  const getHistorySnapshots = useCallback(
+    () => [
+      blocksRef.current,
+      historyRef.current.present,
+      ...historyRef.current.past,
+      ...historyRef.current.future,
+    ],
+    [],
+  )
+
+  const getDocumentRevision = useCallback(
+    () => documentRevisionRef.current,
+    [],
   )
 
   const commit = useCallback(
@@ -128,7 +157,7 @@ export const useDocumentSession = (
       const canCoalesce =
         options?.historyKey !== undefined &&
         group?.key === options.historyKey &&
-        now - group.at < HISTORY_COALESCE_MS
+        now - group.at < (options.mergeWindowMs ?? HISTORY_COALESCE_MS)
       historyRef.current = canCoalesce
         ? coalesceHistory(historyRef.current, next)
         : pushHistory(historyRef.current, next)
@@ -181,6 +210,9 @@ export const useDocumentSession = (
     tailDraftId,
     appendTailDraft,
     discardTailDraft,
+    documentRevision,
+    getHistorySnapshots,
+    getDocumentRevision,
     value,
     afterEmitRef,
   }

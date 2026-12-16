@@ -203,7 +203,11 @@ describe('块旁插入入口', () => {
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
     const onChange = vi.fn()
     const { container } = render(
-      <DocumentEditor value="甲乙" onChange={onChange} />,
+      <DocumentEditor
+        legacyImageFlow
+        value="甲乙"
+        onChange={onChange}
+      />,
     )
     const paragraph = screen.getByText('甲乙')
     paragraph.focus()

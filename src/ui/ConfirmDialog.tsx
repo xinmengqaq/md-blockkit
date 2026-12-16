@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import { Button } from './Button'
 import { Modal } from './Modal'
 import './ui.css'
@@ -5,7 +7,7 @@ import './ui.css'
 type ConfirmDialogProps = {
   open: boolean
   title: string
-  description: string
+  description: ReactNode
   confirmText: string
   cancelText?: string
   danger?: boolean
@@ -46,7 +48,11 @@ export const ConfirmDialog = ({
     }
   >
     <div className="ui-confirm-dialog">
-      <p>{description}</p>
+      {typeof description === 'string' ? (
+        <p>{description}</p>
+      ) : (
+        description
+      )}
     </div>
   </Modal>
 )

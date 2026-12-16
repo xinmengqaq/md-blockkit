@@ -28,6 +28,7 @@ type EditorBlockRowProps = {
   selectedImageBlockId?: string
   onClearSelectedImage: () => void
   onSelectImage: (blockId: string, anchor: HTMLElement) => void
+  onViewImage: (blockId: string) => void
 }
 
 export const EditorBlockRow = ({
@@ -43,6 +44,7 @@ export const EditorBlockRow = ({
   selectedImageBlockId,
   onClearSelectedImage,
   onSelectImage,
+  onViewImage,
 }: EditorBlockRowProps) => {
   const pendingInsertOriginRef = useRef<BlockFocusSnapshot | null>(null)
   const beforeButtonRef = useRef<HTMLButtonElement | null>(null)
@@ -239,6 +241,7 @@ export const EditorBlockRow = ({
         <EditorBlockContent
           block={block}
           disabled={disabled}
+          imageUpload={imageUpload}
           interactions={interactions}
           model={model}
           placeholder={placeholder}
@@ -251,6 +254,7 @@ export const EditorBlockRow = ({
             interactions.dismissTextToolbar()
             onSelectImage(blockId, anchor)
           }}
+          onViewImage={onViewImage}
         />
       </div>
       {index === model.blocks.length - 1
