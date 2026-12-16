@@ -4,6 +4,7 @@ coverage
 .DS_Store
 *.tsbuildinfo
 .vite
+.zcode
 
 # 内部工作规范，不打包不进版本库
 AGENTS.md

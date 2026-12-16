@@ -24,6 +24,7 @@ import {
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
+import { useEnterMotion } from '@/motion'
 import { canConvertBlock } from '@/model/conversion'
 import type {
   BlockType,
@@ -132,10 +133,19 @@ export const BlockToolbar = ({
   const menuRef = useRef<HTMLDivElement | null>(null)
   const submenuRef = useRef<HTMLDivElement | null>(null)
   const submenuTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const menuMotionRef = useEnterMotion<HTMLDivElement>('popover', {
+    origin: 'top-left',
+    active: open,
+  })
+  const submenuMotionRef = useEnterMotion<HTMLDivElement>('popover', {
+    origin: 'left',
+    active: submenu !== null,
+  })
   const { refs, floatingStyles } = useFloating({
     open,
     placement: 'bottom-start',
     strategy: 'fixed',
+    transform: false,
     middleware: [offset(6), flip(), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
   })
@@ -143,6 +153,7 @@ export const BlockToolbar = ({
     open: submenu !== null,
     placement: 'right-start',
     strategy: 'fixed',
+    transform: false,
     middleware: [offset(6), flip(), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
   })
@@ -298,6 +309,7 @@ export const BlockToolbar = ({
           <div
             ref={(element) => {
               menuRef.current = element
+              menuMotionRef.current = element
               refs.setFloating(element)
             }}
             aria-label={text.blockMenu.label}
@@ -398,6 +410,7 @@ export const BlockToolbar = ({
             <div
               ref={(element) => {
                 submenuRef.current = element
+                submenuMotionRef.current = element
                 submenuFloating.refs.setFloating(element)
               }}
               aria-label={submenuLabels[submenu]}

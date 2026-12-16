@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 
+import { useEnterMotion } from '@/motion'
 import type { ImageOperationFeedback } from '../interactions/useEditorImageUpload'
 
 type ImageOperationOverlayProps = {
@@ -11,6 +12,7 @@ export const ImageOperationOverlay = ({
   editorRef,
   feedback,
 }: ImageOperationOverlayProps) => {
+  const overlayRef = useEnterMotion<HTMLDivElement>('inline')
   const editor = editorRef.current
   let left = 8
   let top = 8
@@ -32,6 +34,7 @@ export const ImageOperationOverlay = ({
   }
   return (
     <div
+      ref={overlayRef}
       aria-live={feedback.kind === 'processing' ? 'polite' : undefined}
       className={`block-editor__image-operation-status block-editor__image-operation-status--${feedback.kind}`}
       data-image-operation-status={feedback.kind}

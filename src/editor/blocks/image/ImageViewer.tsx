@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { createPortal } from 'react-dom'
 
 import { isComposingKeyboardEvent } from '@/composition'
+import { usePresenceMotion } from '@/motion'
 import { text } from '@/text'
 
 type ImageViewerProps = {
@@ -19,7 +20,21 @@ const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max)
 
 export const ImageViewer = ({ url, alt = '', onClose }: ImageViewerProps) => {
-  const rootRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  const [open, setOpen] = useState(true)
+  const openRef = useRef(true)
+  openRef.current = open
+  const requestCloseRef = useRef<() => void>(() => {})
+  requestCloseRef.current = () => {
+    if (!openRef.current) return
+    setOpen(false)
+  }
+  const { ref: rootRef, rendered } = usePresenceMotion<HTMLDivElement>({
+    open,
+    variant: 'viewer',
+    onExited: () => onCloseRef.current(),
+  })
   const viewportRef = useRef<HTMLDivElement>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
   const previousScrollRef = useRef({ x: 0, y: 0 })
@@ -39,8 +54,6 @@ export const ImageViewer = ({ url, alt = '', onClose }: ImageViewerProps) => {
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
   const [fitMode, setFitMode] = useState(true)
   const [zoom, setZoom] = useState(1)
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
 
   useEffect(() => {
     setNatural(null)
@@ -60,7 +73,7 @@ export const ImageViewer = ({ url, alt = '', onClose }: ImageViewerProps) => {
       if (event.key !== 'Escape' || isComposingKeyboardEvent(event)) return
       event.preventDefault()
       event.stopPropagation()
-      onCloseRef.current()
+      requestCloseRef.current()
     }
     window.addEventListener('keydown', handleKeyDown, true)
 
@@ -88,7 +101,7 @@ export const ImageViewer = ({ url, alt = '', onClose }: ImageViewerProps) => {
         window.scrollTo(x, y)
       }
     }
-  }, [])
+  }, [rootRef])
 
   useEffect(() => {
     if (!panning) return
@@ -157,7 +170,7 @@ export const ImageViewer = ({ url, alt = '', onClose }: ImageViewerProps) => {
   }
 
   const handlePanStart = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return
+    if (event.button !== 0 || !openRef.current) return
     const target = event.target as HTMLElement
     if (target.closest('button')) return
     const viewportElement = viewportRef.current
@@ -190,10 +203,10 @@ export const ImageViewer = ({ url, alt = '', onClose }: ImageViewerProps) => {
     ) {
       return
     }
-    onClose()
+    requestCloseRef.current()
   }
 
-  if (typeof document === 'undefined') return null
+  if (typeof document === 'undefined' || !rendered) return null
 
   return createPortal(
     <div
@@ -249,7 +262,7 @@ export const ImageViewer = ({ url, alt = '', onClose }: ImageViewerProps) => {
           aria-label={text.image.viewerClose}
           className="block-editor__image-viewer__close"
           type="button"
-          onClick={onClose}
+          onClick={() => requestCloseRef.current()}
         >
           <X aria-hidden="true" />
         </button>

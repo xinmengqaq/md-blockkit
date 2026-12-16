@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react'
 import { useRef } from 'react'
 
+import { useEnterMotion } from '@/motion'
 import type { EditorBlock, InsertionTarget } from '@/model/types'
 import { text } from '../text'
 import { BlockInsertMenu } from '../toolbars/BlockInsertMenu'
@@ -29,6 +30,24 @@ type EditorBlockRowProps = {
   onClearSelectedImage: () => void
   onSelectImage: (blockId: string, anchor: HTMLElement) => void
   onViewImage: (blockId: string) => void
+}
+
+const DragDropIndicator = ({
+  boundary,
+  end,
+}: {
+  boundary: number
+  end: boolean
+}) => {
+  const indicatorRef = useEnterMotion<HTMLDivElement>('indicator')
+  return (
+    <div
+      ref={indicatorRef}
+      aria-hidden="true"
+      className={`block-editor__drop-target block-editor__drop-target--drag${end ? ' block-editor__drop-target--end' : ''} is-active`}
+      data-drop-boundary={boundary}
+    />
+  )
 }
 
 export const EditorBlockRow = ({
@@ -94,13 +113,7 @@ export const EditorBlockRow = ({
     if (!blockDragState || blockDragState.targetBoundary !== boundary) {
       return null
     }
-    return (
-      <div
-        aria-hidden="true"
-        className={`block-editor__drop-target block-editor__drop-target--drag${end ? ' block-editor__drop-target--end' : ''} is-active`}
-        data-drop-boundary={boundary}
-      />
-    )
+    return <DragDropIndicator boundary={boundary} end={end} />
   }
 
   const renderMoveTarget = (boundary: number, end = false) => {

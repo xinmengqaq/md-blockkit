@@ -163,7 +163,7 @@
   padding: 7px;
   position: absolute;
   top: calc(100% + 6px);
-  transform: translateX(-50%);
+  translate: -50% 0;
 }
 
 .block-editor__color-menu .block-editor__color-swatch {

@@ -1,15 +1,12 @@
-import { useGSAP } from '@gsap/react'
-import gsap from 'gsap'
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
 import { Button } from './Button'
 import { isComposingKeyboardEvent } from '../composition'
+import { useDialogMotion } from '@/motion'
 import './ui.css'
-
-gsap.registerPlugin(useGSAP)
 
 export type ModalCloseReason = 'backdrop' | 'close-button' | 'escape'
 
@@ -21,8 +18,6 @@ type ModalProps = {
   onClose: (reason: ModalCloseReason) => void
   closeLabel?: string
   locked?: boolean
-  motion?: boolean
-  reducedMotion?: boolean
   panelClassName?: string
 }
 
@@ -43,91 +38,14 @@ export const Modal = ({
   onClose,
   closeLabel = '关闭',
   locked = false,
-  motion = false,
-  reducedMotion = false,
   panelClassName,
 }: ModalProps) => {
   const titleId = useId()
-  const modalRef = useRef<HTMLDivElement>(null)
   const backdropRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const returnFocusRef = useRef<HTMLElement | null>(null)
-  const [rendered, setRendered] = useState(open)
-
-  useEffect(() => {
-    if (!open) return
-    const timer = window.setTimeout(() => setRendered(true), 0)
-    return () => window.clearTimeout(timer)
-  }, [open])
-
-  useGSAP(
-    () => {
-      if (!rendered || !backdropRef.current || !panelRef.current) {
-        return
-      }
-
-      if (!motion || reducedMotion) {
-        const visibilityVars = open
-          ? { autoAlpha: 1, clearProps: 'transform' }
-          : { autoAlpha: 0 }
-        gsap.set([backdropRef.current, panelRef.current], visibilityVars)
-        if (!open) {
-          setRendered(false)
-        }
-        return
-      }
-
-      const timeline = gsap.timeline({
-        defaults: { overwrite: 'auto' },
-        onComplete: open ? undefined : () => setRendered(false),
-      })
-      const mobile = window.matchMedia('(max-width: 767px)').matches
-      const startY = mobile ? 16 : 12
-      const startScale = mobile ? 1 : 0.985
-
-      if (open) {
-        timeline
-          .fromTo(
-            backdropRef.current,
-            { autoAlpha: 0 },
-            { autoAlpha: 1, duration: 0.22, ease: 'power2.out' },
-            0,
-          )
-          .fromTo(
-            panelRef.current,
-            { autoAlpha: 0, y: startY, scale: startScale },
-            {
-              autoAlpha: 1,
-              y: 0,
-              scale: 1,
-              duration: 0.24,
-              ease: 'power2.out',
-            },
-            0,
-          )
-      } else {
-        timeline
-          .to(panelRef.current, {
-            autoAlpha: 0,
-            y: mobile ? 10 : 8,
-            scale: mobile ? 1 : 0.99,
-            duration: 0.15,
-            ease: 'power1.in',
-          })
-          .to(
-            backdropRef.current,
-            { autoAlpha: 0, duration: 0.15, ease: 'power1.in' },
-            0,
-          )
-      }
-    },
-    {
-      dependencies: [motion, open, reducedMotion, rendered],
-      revertOnUpdate: true,
-      scope: modalRef,
-    },
-  )
+  const { rendered } = useDialogMotion({ open, backdropRef, panelRef })
 
   useEffect(() => {
     if (!rendered) {
@@ -240,7 +158,7 @@ export const Modal = ({
   }
 
   return createPortal(
-    <div className="ui-modal" ref={modalRef} role="presentation">
+    <div className="ui-modal" role="presentation">
       <div
         aria-hidden="true"
         className="ui-modal__backdrop"

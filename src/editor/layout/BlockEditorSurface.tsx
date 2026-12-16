@@ -1,6 +1,7 @@
 import { type MouseEvent as ReactMouseEvent, useEffect, useState } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
+import { useEnterMotion } from '@/motion'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
 import { useBlockDragReorder } from '../selection/useBlockDragReorder'
 import { useBlockSelectionDrag } from '../selection/useBlockSelectionDrag'
@@ -64,6 +65,9 @@ export const BlockEditorSurface = ({
     model,
     imageUpload,
     enabled: !readOnly && !disabled && imageUpload.supportsDragDrop,
+  })
+  const dropLineRef = useEnterMotion<HTMLDivElement>('indicator', {
+    active: Boolean(imageDrop.indicator),
   })
   const blockDrag = useBlockDragReorder({
     enabled: !readOnly && !disabled && !model.moveState,
@@ -309,6 +313,7 @@ export const BlockEditorSurface = ({
       ) : null}
       {imageDrop.indicator ? (
         <div
+          ref={dropLineRef}
           aria-hidden="true"
           className="block-editor__file-drop-line"
           data-file-drop-boundary={imageDrop.indicator.boundary}

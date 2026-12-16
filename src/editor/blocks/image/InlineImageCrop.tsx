@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type Point
 
 import { isComposingKeyboardEvent } from '@/composition'
 import { getRotatedLayout, type CropRect } from '@/images/crop/cropState'
+import { useEnterMotion } from '@/motion'
 import type { ImageBlock as ImageBlockType } from '@/model/types'
 import { text } from '@/text'
 import { Button } from '@/ui'
@@ -36,7 +37,7 @@ export const InlineImageCrop = ({
   imageUpload,
 }: InlineImageCropProps) => {
   const session = imageUpload.inlineCrop
-  const workspaceRef = useRef<HTMLDivElement>(null)
+  const workspaceRef = useEnterMotion<HTMLDivElement>('inline')
   const cleanupDragRef = useRef<(() => void) | null>(null)
   const uploadRef = useRef(imageUpload)
   uploadRef.current = imageUpload
@@ -50,7 +51,7 @@ export const InlineImageCrop = ({
     if (!activeBlockId) return
     workspaceRef.current?.focus({ preventScroll: true })
     return () => cleanupDragRef.current?.()
-  }, [activeBlockId, activeSourceUrl])
+  }, [activeBlockId, activeSourceUrl, workspaceRef])
 
   if (!session || session.blockId !== block.id) return null
 

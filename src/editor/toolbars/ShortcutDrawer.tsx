@@ -1,5 +1,7 @@
 import { X } from 'lucide-react'
 
+import { useEnterMotion } from '@/motion'
+
 const shortcutGroups = [
   {
     title: '基础编辑',
@@ -47,35 +49,39 @@ const shortcutGroups = [
   },
 ] as const
 
-export const ShortcutDrawer = ({ onClose }: { onClose: () => void }) => (
-  <aside
-    aria-label="快捷键概览"
-    aria-modal="false"
-    className="block-editor__shortcut-drawer"
-    role="dialog"
-  >
-    <header>
-      <h2>快捷键概览</h2>
-      <button aria-label="关闭快捷键概览" type="button" onClick={onClose}>
-        <X aria-hidden="true" />
-      </button>
-    </header>
-    <div className="block-editor__shortcut-groups">
-      {shortcutGroups.map((group) => (
-        <section key={group.title}>
-          <h3>{group.title}</h3>
-          <dl>
-            {group.items.map(([keys, action]) => (
-              <div key={`${keys}-${action}`}>
-                <dt>{action}</dt>
-                <dd>
-                  <kbd>{keys}</kbd>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      ))}
-    </div>
-  </aside>
-)
+export const ShortcutDrawer = ({ onClose }: { onClose: () => void }) => {
+  const drawerRef = useEnterMotion<HTMLElement>('drawer')
+  return (
+    <aside
+      ref={drawerRef}
+      aria-label="快捷键概览"
+      aria-modal="false"
+      className="block-editor__shortcut-drawer"
+      role="dialog"
+    >
+      <header>
+        <h2>快捷键概览</h2>
+        <button aria-label="关闭快捷键概览" type="button" onClick={onClose}>
+          <X aria-hidden="true" />
+        </button>
+      </header>
+      <div className="block-editor__shortcut-groups">
+        {shortcutGroups.map((group) => (
+          <section key={group.title}>
+            <h3>{group.title}</h3>
+            <dl>
+              {group.items.map(([keys, action]) => (
+                <div key={`${keys}-${action}`}>
+                  <dt>{action}</dt>
+                  <dd>
+                    <kbd>{keys}</kbd>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
+    </aside>
+  )
+}

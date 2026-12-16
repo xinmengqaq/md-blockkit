@@ -21,6 +21,7 @@ import { useContext, useEffect, useState } from 'react'
 
 import { ColorSwatchesContext } from '../colorSwatches'
 import { isComposingKeyboardEvent } from '@/composition'
+import { useEnterMotion } from '@/motion'
 import type { EditorSelection } from '@/editor/selection/selectionRange'
 import { createRangeReference } from '@/editor/selection/selectionRange'
 
@@ -58,10 +59,18 @@ export const TextToolbar = ({
   const [colorMenu, setColorMenu] = useState<
     'color' | 'background-color' | null
   >(null)
+  const rootRef = useEnterMotion<HTMLDivElement>('popover', {
+    origin: 'bottom',
+  })
+  const colorMenuRef = useEnterMotion<HTMLDivElement>('popover', {
+    origin: 'top',
+    active: colorMenu !== null,
+  })
   const { refs, floatingStyles } = useFloating({
     open: true,
     placement: 'top',
     strategy: 'fixed',
+    transform: false,
     middleware: [offset(8), flip(), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
   })
@@ -88,7 +97,10 @@ export const TextToolbar = ({
 
   return (
     <div
-      ref={refs.setFloating}
+      ref={(element) => {
+        rootRef.current = element
+        refs.setFloating(element)
+      }}
       aria-label="文字工具"
       className="block-editor__toolbar block-editor__text-toolbar"
       role="toolbar"
@@ -168,6 +180,7 @@ export const TextToolbar = ({
       </div>
       {colorMenu ? (
         <div
+          ref={colorMenuRef}
           aria-label={colorLabel}
           className="block-editor__color-menu"
           role="group"

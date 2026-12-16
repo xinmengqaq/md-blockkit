@@ -2,6 +2,7 @@ import { FileUp } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { ConfirmDialog } from '@/ui'
+import { useEnterMotion } from '@/motion'
 import {
   readMarkdownFileWithReport,
   type MarkdownImportReport,
@@ -62,6 +63,9 @@ export const MarkdownImportControl = ({
   const inputRef = useRef<HTMLInputElement>(null)
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null)
   const [feedback, setFeedback] = useState<ImportFeedback | null>(null)
+  const feedbackRef = useEnterMotion<HTMLParagraphElement>('inline', {
+    active: Boolean(feedback),
+  })
   const disabledRef = useRef(disabled)
   const validateFileRef = useRef(validateFile)
   const currentContentRef = useRef(currentContent)
@@ -232,6 +236,7 @@ export const MarkdownImportControl = ({
       </button>
       {feedback ? (
         <p
+          ref={feedbackRef}
           className={`block-editor__markdown-import-feedback block-editor__markdown-import-feedback--${feedback.type}`}
           role={feedback.type === 'error' ? 'alert' : 'status'}
         >

@@ -5,10 +5,25 @@ import tseslint from 'typescript-eslint'
 
 // 分层方向：document ← selection ← toolbars/interactions ← layout ← 组合层（editor 根）。
 // 扩展只能依赖内核，内核不得反向 import UI；规则同时覆盖 @/ 别名与相对路径。
+const motionBoundaryMessage =
+  'GSAP 与动效只能通过 src/motion 统一接入，组件内不要直接导入'
+const motionPaths = [
+  { name: 'gsap', message: motionBoundaryMessage },
+  { name: '@gsap/react', message: motionBoundaryMessage },
+]
+const motionPatterns = [{ group: ['gsap/**'], message: motionBoundaryMessage }]
+const gsapOnlyRestrict = [
+  'error',
+  {
+    paths: motionPaths,
+    patterns: motionPatterns,
+  },
+]
 const restrict = (patterns, message) => [
   'error',
   {
-    patterns: [{ group: patterns, message }],
+    paths: motionPaths,
+    patterns: [{ group: patterns, message }, ...motionPatterns],
   },
 ]
 
@@ -31,6 +46,12 @@ export default tseslint.config(
         'warn',
         { allowConstantExport: true },
       ],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': gsapOnlyRestrict,
     },
   },
   {
@@ -181,6 +202,12 @@ export default tseslint.config(
         ],
         'blocks/ 是叶子实现，不得依赖外壳、工具栏或文档状态',
       ),
+    },
+  },
+  {
+    files: ['src/motion/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': 'off',
     },
   },
 )

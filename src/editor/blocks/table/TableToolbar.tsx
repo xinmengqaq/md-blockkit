@@ -12,6 +12,9 @@ import {
   Trash2,
 } from 'lucide-react'
 
+import type { RefObject } from 'react'
+
+import { useEnterMotion } from '@/motion'
 import type { TextAlign } from '@/model/types'
 
 type TableToolbarProps = {
@@ -64,7 +67,7 @@ const ActionButton = ({
   </button>
 )
 
-export const TableToolbar = ({
+const TableMenu = ({
   disabled,
   hasHeader,
   canMerge,
@@ -73,8 +76,14 @@ export const TableToolbar = ({
   onAction,
   onAlignment,
   onToggleHeader,
-}: TableToolbarProps) => (
-  <div aria-label="表格工具" className="block-editor__table-menu" role="menu">
+  menuRef,
+}: TableToolbarProps & { menuRef: RefObject<HTMLDivElement | null> }) => (
+  <div
+    ref={menuRef}
+    aria-label="表格工具"
+    className="block-editor__table-menu"
+    role="menu"
+  >
     <div className="block-editor__table-menu-section">
       <ActionButton
         disabled={disabled}
@@ -177,3 +186,10 @@ export const TableToolbar = ({
     </div>
   </div>
 )
+
+export const TableToolbar = (props: TableToolbarProps) => {
+  const menuRef = useEnterMotion<HTMLDivElement>('popover', {
+    origin: 'top-right',
+  })
+  return <TableMenu {...props} menuRef={menuRef} />
+}

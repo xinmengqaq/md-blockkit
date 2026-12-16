@@ -1036,7 +1036,8 @@ export const useEditorImageUpload = ({
     if (!current) return
     if (blockId && current.blockId !== blockId) return
     beginOperation()
-    exitInlineCrop(current)
+    const active = inlineCropRef.current
+    if (active) exitInlineCrop(active)
   }
 
   const applyInlineCrop = async (blockId: string) => {

@@ -12,9 +12,10 @@ import {
   Quote,
   Table,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
+import { useEnterMotion } from '@/motion'
 import type { BlockType, BlockTypeChoice, HeadingLevel } from '@/model/types'
 
 type BlockInsertMenuProps = {
@@ -51,11 +52,13 @@ export const BlockInsertMenu = ({
   onClose,
 }: BlockInsertMenuProps) => {
   const [activeIndex, setActiveIndex] = useState(0)
-  const menuRef = useRef<HTMLDivElement>(null)
+  const menuRef = useEnterMotion<HTMLDivElement>('popover', {
+    origin: placement === 'before' ? 'bottom-left' : 'top-left',
+  })
 
   useEffect(() => {
     menuRef.current?.querySelector<HTMLButtonElement>('button')?.focus()
-  }, [])
+  }, [menuRef])
 
   return (
     <div

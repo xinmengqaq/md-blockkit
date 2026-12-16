@@ -41,6 +41,12 @@
 
 .block-editor__block-content {
   min-width: 0;
+  outline: 1px solid transparent;
+  outline-offset: 3px;
+  transition:
+    opacity 140ms ease,
+    background-color 140ms ease,
+    outline-color 140ms ease;
 }
 
 .block-editor__insert-button {
@@ -185,6 +191,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .block-editor__block-content,
   .block-editor__insert-button,
   .block-editor__block-handle {
     transition: none;

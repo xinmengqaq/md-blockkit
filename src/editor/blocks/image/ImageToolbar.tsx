@@ -17,6 +17,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
+import { useEnterMotion } from '@/motion'
 import type { HistoryCommitOptions } from '@/model/history'
 import type { ImageBlock, TextAlign } from '@/model/types'
 import { text } from '@/text'
@@ -143,12 +144,15 @@ export const ImageToolbar = ({
   onRemove,
   onReplace,
 }: ImageToolbarProps) => {
-  const toolbarRef = useRef<HTMLDivElement | null>(null)
+  const toolbarRef = useEnterMotion<HTMLDivElement>('popover', {
+    origin: 'bottom',
+  })
   const altInitialRef = useRef<string | null>(null)
   const { refs, floatingStyles } = useFloating({
     open: true,
     placement: 'top',
     strategy: 'fixed',
+    transform: false,
     middleware: [offset(8), flip(), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
   })
@@ -182,7 +186,7 @@ export const ImageToolbar = ({
       document.removeEventListener('pointerdown', close)
       document.removeEventListener('keydown', close)
     }
-  }, [anchor, onClose])
+  }, [anchor, onClose, toolbarRef])
 
   return (
     <div

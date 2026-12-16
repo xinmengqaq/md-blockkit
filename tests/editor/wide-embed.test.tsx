@@ -179,14 +179,18 @@ describe('宽屏嵌入与滚动', () => {
     })
     const menu = screen.getByRole('menu', { name: '块工具' })
     expect(menu).toHaveStyle({ position: 'fixed' })
-    const initialTransform = menu.style.transform
-    expect(initialTransform).not.toBe('')
+    const initialLeft = menu.style.left
+    const initialTop = menu.style.top
+    expect(initialLeft).not.toBe('')
+    expect(initialTop).not.toBe('')
+    expect(menu.style.transform).toBe('')
 
     top = 360
     await act(async () => {
       window.dispatchEvent(new Event('scroll'))
       await new Promise((resolve) => setTimeout(resolve, 20))
     })
-    expect(menu.style.transform).not.toBe(initialTransform)
+    expect(menu.style.top).not.toBe(initialTop)
+    expect(menu.style.left).toBe(initialLeft)
   })
 })

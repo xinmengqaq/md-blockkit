@@ -30,6 +30,7 @@ import {
 } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
+import { useEnterMotion } from '@/motion'
 import type { BulkInlineFormat } from '@/model/commands'
 import { canConvertSelectedBlocks } from '@/model/conversion'
 import type { BlockTypeChoice, EditorBlock } from '@/model/types'
@@ -150,6 +151,13 @@ export const BlockSelectionToolbar = ({
   const paragraphReason = getReasonLabel(paragraphSupport)
 
   const [convertOpen, setConvertOpen] = useState(false)
+  const rootRef = useEnterMotion<HTMLDivElement>('popover', {
+    origin: 'top-left',
+  })
+  const convertMenuMotionRef = useEnterMotion<HTMLDivElement>('popover', {
+    origin: 'top-left',
+    active: convertOpen,
+  })
   const convertButtonRef = useRef<HTMLButtonElement | null>(null)
   const convertMenuRef = useRef<HTMLDivElement | null>(null)
   const confirmMoveRef = useRef<HTMLButtonElement | null>(null)
@@ -160,6 +168,7 @@ export const BlockSelectionToolbar = ({
     open: true,
     placement: 'bottom-start',
     strategy: 'fixed',
+    transform: false,
     middleware: [offset(8), flip(), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
   })
@@ -167,6 +176,7 @@ export const BlockSelectionToolbar = ({
     open: convertOpen,
     placement: 'bottom-start',
     strategy: 'fixed',
+    transform: false,
     middleware: [offset(4), flip(), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
   })
@@ -269,7 +279,10 @@ export const BlockSelectionToolbar = ({
   return (
     <>
       <div
-        ref={refs.setFloating}
+        ref={(element) => {
+          rootRef.current = element
+          refs.setFloating(element)
+        }}
         aria-label={text.selection.label}
         className={`block-editor__toolbar block-editor__selection-toolbar${moving ? ' block-editor__selection-toolbar--moving' : ''}`}
         role="toolbar"
@@ -430,6 +443,7 @@ export const BlockSelectionToolbar = ({
         <div
           ref={(element) => {
             convertMenuRef.current = element
+            convertMenuMotionRef.current = element
             convertFloating.refs.setFloating(element)
           }}
           aria-label={text.selection.convertMenu}

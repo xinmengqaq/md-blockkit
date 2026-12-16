@@ -34,6 +34,13 @@
   width: 100%;
 }
 
+.block-editor__image-stage > img,
+.block-editor__image-placeholder {
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
 .block-editor__image-placeholder {
   align-content: center;
   background: var(--mbk-color-surface-muted);
@@ -538,9 +545,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .block-editor__image-stage > img,
+  .block-editor__image-placeholder,
   .block-editor__image-toolbar,
   .block-editor__image-crop-workspace {
     scroll-behavior: auto;
+    transition: none;
   }
 }
 
