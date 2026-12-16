@@ -19,7 +19,7 @@ export const useBlockEditorInteractions = (
   imageHandlers?: ImagePasteHandlers,
 ) => {
   const textToolbar = useTextToolbar(model, readOnly, disabled)
-  const selectionClipboard = useSelectionClipboard(model)
+  const selectionClipboard = useSelectionClipboard(model, readOnly, disabled)
   const dismissFloatingUi = useFloatingUiDismiss(
     model,
     textToolbar.textSelection,

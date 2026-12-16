@@ -66,6 +66,7 @@ export const useImageDraftReferences = ({
       mountedRef.current = false
       const { blocks: latestBlocks, getHistorySnapshots: latestHistory } =
         latestRef.current
+      if (!candidates.size) return
       const urls = collectReferencedUrls(
         latestBlocks,
         latestHistory(),
@@ -85,12 +86,13 @@ export const useImageDraftReferences = ({
   }, [])
 
   useEffect(() => {
-    for (const key of imageDrafts.keys()) candidatesRef.current.add(key)
+    const candidates = candidatesRef.current
+    if (!candidates.size) return
     const next = collectReferencedUrls(
       blocks,
       getHistorySnapshots(),
       pinsRef.current,
-      candidatesRef.current,
+      candidates,
     )
     const previous = referencedRef.current
     for (const url of next) {

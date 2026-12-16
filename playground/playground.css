@@ -27,6 +27,12 @@ body {
   min-width: 0;
 }
 
+.playground__editor-instance > .block-editor__utility-bar {
+  justify-content: flex-end;
+  margin-bottom: 12px;
+  position: static;
+}
+
 .playground__header h1 {
   font-size: 28px;
   margin: 0 0 8px;

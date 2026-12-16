@@ -142,20 +142,29 @@ export const useMultiBlockSelection = (
   )
 
   const deleteSelectedBlocks = useCallback(() => {
-    const selected = selectedIdsRef.current
-    if (!selected.length) return
+    // 选区 ref 先于 React 提交更新，旧剪切回调不能删除新选区。
+    if (!selectedBlockIds.length || selectedIdsRef.current !== selectedBlockIds) {
+      return false
+    }
     const current = blocksRef.current
-    const next = removeSelectedBlocks(current, selected)
-    const target = getDeleteFocusTarget(current, selected, next)
+    const next = removeSelectedBlocks(current, selectedBlockIds)
+    const target = getDeleteFocusTarget(current, selectedBlockIds, next)
     commit(next)
     clearBlockSelection()
-    if (!target) return
-    if (target.selectOnly) {
+    if (target?.selectOnly) {
       publishSelection([target.blockId], target.blockId)
-      return
+    } else if (target) {
+      focusBlock(target.blockId, target.position)
     }
-    focusBlock(target.blockId, target.position)
-  }, [blocksRef, clearBlockSelection, commit, focusBlock, publishSelection])
+    return true
+  }, [
+    blocksRef,
+    clearBlockSelection,
+    commit,
+    focusBlock,
+    publishSelection,
+    selectedBlockIds,
+  ])
 
   const duplicateBlocks = useCallback(
     (blockIds: string[]) => {

@@ -196,9 +196,6 @@ export const useEditorImageUpload = ({
   onDraftCreateRef.current = onDraftCreate
   trackDraftUrlRef.current = trackDraftUrl
   imageDraftsRef.current = imageDrafts
-  for (const [url, draft] of imageDrafts) {
-    knownDraftsRef.current.set(url, draft)
-  }
 
   const commitInlineCrop = (
     next: InlineCropSession | null,
@@ -258,6 +255,17 @@ export const useEditorImageUpload = ({
     clearFeedbackTimer()
     feedbackRef.current = null
     setFeedbackState(null)
+  }
+
+  const beginOperation = () => {
+    operationRef.current += 1
+    const inline = inlineCropRef.current
+    if (inline?.applying) commitInlineCrop({ ...inline, applying: false })
+    const legacy = legacyCropRef.current
+    if (legacy?.applying) commitLegacyCrop({ ...legacy, applying: false })
+    setPreparingCrop(false)
+    if (feedbackRef.current?.kind === 'processing') clearFeedback()
+    return operationRef.current
   }
 
   const showFeedback = (
@@ -352,6 +360,12 @@ export const useEditorImageUpload = ({
     onDraftCreateRef.current?.(draft)
   }
 
+  const forgetDraft = (previewUrl: string) => {
+    // 已交给宿主的预览地址可能仍被其他实例使用。
+    knownDraftsRef.current.delete(previewUrl)
+    cropMemoryRef.current.delete(previewUrl)
+  }
+
   const releaseInternalDrafts = (drafts: ImageDraft[]) => {
     drafts.forEach((draft) => releaseImageDraft(draft))
   }
@@ -377,7 +391,7 @@ export const useEditorImageUpload = ({
   }
 
   const getDraft = (url: string): ImageDraft | undefined =>
-    knownDraftsRef.current.get(url) ?? imageDraftsRef.current.get(url)
+    imageDraftsRef.current.get(url) ?? knownDraftsRef.current.get(url)
 
   const isGifBlock = (block: ImageBlock): boolean => {
     const draft = getDraft(block.url)
@@ -425,7 +439,7 @@ export const useEditorImageUpload = ({
 
   useEffect(() => {
     if (!disabled && !readOnly) return
-    operationRef.current += 1
+    beginOperation()
     pickerActionRef.current = null
     pickerResolvedRef.current = false
     const inline = inlineCropRef.current
@@ -447,7 +461,7 @@ export const useEditorImageUpload = ({
   useEffect(() => {
     if (revisionRef.current === model.documentRevision) return
     revisionRef.current = model.documentRevision
-    operationRef.current += 1
+    beginOperation()
     pickerActionRef.current = null
     pickerResolvedRef.current = false
     const inline = inlineCropRef.current
@@ -467,7 +481,7 @@ export const useEditorImageUpload = ({
 
   const openPicker = (action: PickerAction) => {
     if (disabledRef.current || readOnlyRef.current) return
-    operationRef.current += 1
+    beginOperation()
     setErrorState(null)
     pickerActionRef.current = action
     pickerResolvedRef.current = false
@@ -572,9 +586,8 @@ export const useEditorImageUpload = ({
     file: File,
     action: PickerAction,
   ) => {
-    const token = ++operationRef.current
+    const token = beginOperation()
     const revision = model.getDocumentRevision()
-    setPreparingCrop(false)
     const technical = getImageFileTechnicalError(file)
     if (technical) {
       setErrorState(technical)
@@ -637,9 +650,8 @@ export const useEditorImageUpload = ({
     files: File[],
   ) => {
     if (disabledRef.current || readOnlyRef.current || !files.length) return
-    const token = ++operationRef.current
+    const token = beginOperation()
     const revision = model.getDocumentRevision()
-    setPreparingCrop(false)
     if (!isOperationTargetAlive(operation)) return
     const incoming = operation.kind === 'replace' ? files.slice(0, 1) : files
     const anchor =
@@ -866,7 +878,7 @@ export const useEditorImageUpload = ({
 
   const startInlineCrop = async (block: ImageBlock) => {
     if (disabledRef.current || readOnlyRef.current || isGifBlock(block)) return
-    const token = ++operationRef.current
+    const token = beginOperation()
     const revision = model.getDocumentRevision()
     clearFeedback()
     setErrorState(null)
@@ -908,7 +920,7 @@ export const useEditorImageUpload = ({
 
   const startLegacyRecrop = async (block: ImageBlock) => {
     if (disabledRef.current || readOnlyRef.current || isGifBlock(block)) return
-    const token = ++operationRef.current
+    const token = beginOperation()
     const revision = model.getDocumentRevision()
     clearFeedback()
     setErrorState(null)
@@ -1023,7 +1035,7 @@ export const useEditorImageUpload = ({
     const current = inlineCropRef.current
     if (!current) return
     if (blockId && current.blockId !== blockId) return
-    operationRef.current += 1
+    beginOperation()
     exitInlineCrop(current)
   }
 
@@ -1044,7 +1056,7 @@ export const useEditorImageUpload = ({
       model.focusBlock(current.blockId)
       return
     }
-    const token = ++operationRef.current
+    const token = beginOperation()
     const revision = model.getDocumentRevision()
     const blockUrl = current.blockUrl
 
@@ -1081,15 +1093,14 @@ export const useEditorImageUpload = ({
         rotation,
         getImageOutputType(current.sourceFile),
       )
-      if (
-        !isCurrent(token, revision) ||
-        inlineCropRef.current !== current &&
-          inlineCropRef.current?.sourceUrl !== sourceUrl
-      ) {
-        return
-      }
+      if (!isCurrent(token, revision)) return
       const active = inlineCropRef.current
-      if (!active || active.blockId !== blockId || active.blockUrl !== blockUrl) {
+      if (
+        !active ||
+        active.blockId !== blockId ||
+        active.blockUrl !== blockUrl ||
+        active.sourceUrl !== sourceUrl
+      ) {
         return
       }
       const block = findImageBlock(blockId)
@@ -1212,7 +1223,7 @@ export const useEditorImageUpload = ({
       closeLegacyCropSession(session)
       return
     }
-    const token = ++operationRef.current
+    const token = beginOperation()
     const revision = model.getDocumentRevision()
     if (
       session.mode === 'recrop' &&
@@ -1236,14 +1247,9 @@ export const useEditorImageUpload = ({
         rotation,
         getImageOutputType(session.file),
       )
-      if (
-        !isCurrent(token, revision) ||
-        legacyCropRef.current?.id !== session.id
-      ) {
-        return
-      }
+      if (!isCurrent(token, revision)) return
       const active = legacyCropRef.current
-      if (!active) return
+      if (!active || active.id !== session.id) return
       const draft = createImageDraft(session.file, blob)
       applyLegacyDraft(active, draft, token, revision)
     } catch {
@@ -1260,7 +1266,7 @@ export const useEditorImageUpload = ({
   const closeLegacyCropModal = () => {
     const session = legacyCropRef.current
     if (!session) return
-    operationRef.current += 1
+    beginOperation()
     closeLegacyCropSession(session, true)
   }
 
@@ -1268,7 +1274,7 @@ export const useEditorImageUpload = ({
     const session = legacyGifRef.current
     if (!session) return
     if (disabledRef.current || readOnlyRef.current) return
-    const token = ++operationRef.current
+    const token = beginOperation()
     const revision = model.getDocumentRevision()
     if (session.mode === 'replace') {
       const block = findImageBlock(session.blockId ?? '')
@@ -1317,7 +1323,7 @@ export const useEditorImageUpload = ({
   const cancelLegacyGif = () => {
     const session = legacyGifRef.current
     if (!session) return
-    operationRef.current += 1
+    beginOperation()
     revokeSource(session.previewUrl)
     commitLegacyGif(null)
     if (session.mode === 'insert') restoreOrigin(session.origin)
@@ -1344,6 +1350,7 @@ export const useEditorImageUpload = ({
     supportsDragDrop: !legacyImageFlow,
     applyInlineCrop,
     applyLegacyCrop,
+    forgetDraft,
     cancelInlineCrop,
     cancelLegacyGif,
     cancelPicker,

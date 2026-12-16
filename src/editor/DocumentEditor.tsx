@@ -6,8 +6,11 @@ import { useEditorImageUpload } from './interactions/useEditorImageUpload'
 import { useImageDraftReferences } from './interactions/useImageDraftReferences'
 import { useBlockEditorModel } from './useBlockEditorModel'
 import { text } from '@/text'
+import type { ImageDraft } from '@/images/types'
 import type { DocumentEditorProps } from './types'
 import './styles/index.css'
+
+const EMPTY_IMAGE_DRAFTS: ReadonlyMap<string, ImageDraft> = new Map()
 
 export const DocumentEditor = ({
   value,
@@ -20,7 +23,7 @@ export const DocumentEditor = ({
   className,
   colorSwatches,
   onSaveShortcut,
-  imageDrafts = new Map(),
+  imageDrafts = EMPTY_IMAGE_DRAFTS,
   onImageDraftCreate,
   onImageDraftRelease,
   validateFile,
@@ -30,7 +33,10 @@ export const DocumentEditor = ({
     blocks: model.blocks,
     getHistorySnapshots: model.getHistorySnapshots,
     imageDrafts,
-    onDraftRelease: onImageDraftRelease,
+    onDraftRelease: (previewUrl) => {
+      imageUpload.forgetDraft(previewUrl)
+      onImageDraftRelease?.(previewUrl)
+    },
   })
   const imageUpload = useEditorImageUpload({
     model,

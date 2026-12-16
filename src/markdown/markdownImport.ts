@@ -11,6 +11,43 @@ type MarkdownNode = {
   value?: string
   identifier?: string
   children?: MarkdownNode[]
+  position?: {
+    start: { offset?: number }
+    end: { offset?: number }
+  }
+}
+
+export type MarkdownImportReport = {
+  removedImages: string[]
+  wikiLinks: string[]
+  callouts: string[]
+}
+
+const createReport = (): MarkdownImportReport => ({
+  removedImages: [],
+  wikiLinks: [],
+  callouts: [],
+})
+
+const addUnique = (list: string[], value: string) => {
+  const trimmed = value.trim()
+  if (trimmed && !list.includes(trimmed)) list.push(trimmed)
+}
+
+const nodeSource = (node: MarkdownNode, source: string) => {
+  const start = node.position?.start.offset
+  const end = node.position?.end.offset
+  return start === undefined || end === undefined
+    ? ''
+    : source.slice(start, end)
+}
+
+const nodeFirstLine = (node: MarkdownNode, source: string) =>
+  nodeSource(node, source).split('\n')[0]
+
+type NormalizeContext = {
+  source: string
+  report?: MarkdownImportReport
 }
 
 const calloutLabels: Record<string, string> = {
@@ -51,20 +88,33 @@ const collectReferences = (
   )
 }
 
-const normalizeObsidianText = (value: string) =>
+const normalizeObsidianText = (
+  value: string,
+  report?: MarkdownImportReport,
+) =>
   value
-    .replace(/!\[\[[^\]]+\]\]/g, '')
-    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_match, target, alias) =>
-      String(alias ?? target).trim(),
-    )
+    .replace(/!\[\[[^\]]+\]\]/g, (match) => {
+      if (report) addUnique(report.removedImages, match)
+      return ''
+    })
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (match, target, alias) => {
+      if (report) addUnique(report.wikiLinks, match)
+      return String(alias ?? target).trim()
+    })
 
-const normalizeCallout = (node: MarkdownNode): MarkdownNode[] | null => {
+const normalizeCallout = (
+  node: MarkdownNode,
+  context: NormalizeContext,
+): MarkdownNode[] | null => {
   if (node.type !== 'blockquote') return null
   const [first, ...remaining] = node.children ?? []
   if (first?.type !== 'paragraph') return null
   const firstText = first.children?.find((child) => child.type === 'text')
   const marker = firstText?.value?.match(/^\[!([a-z0-9_-]+)\][+-]?\s*/i)
   if (!firstText || !marker) return null
+  if (context.report) {
+    addUnique(context.report.callouts, nodeFirstLine(node, context.source))
+  }
 
   const type = marker[1].toLowerCase()
   const title = firstText.value?.slice(marker[0].length).trim() ?? ''
@@ -77,34 +127,50 @@ const normalizeChildren = (
   children: MarkdownNode[],
   imageReferences: Set<string>,
   linkReferences: Set<string>,
+  context: NormalizeContext,
 ): MarkdownNode[] =>
   children.flatMap((node) => {
-    if (node.type === 'image' || node.type === 'imageReference') return []
+    if (node.type === 'image' || node.type === 'imageReference') {
+      if (context.report) {
+        addUnique(context.report.removedImages, nodeSource(node, context.source))
+      }
+      return []
+    }
     if (
       node.type === 'definition' &&
       node.identifier &&
       imageReferences.has(node.identifier.toLowerCase()) &&
       !linkReferences.has(node.identifier.toLowerCase())
     ) {
+      if (context.report) {
+        addUnique(
+          context.report.removedImages,
+          nodeFirstLine(node, context.source),
+        )
+      }
       return []
     }
 
     if (node.type === 'text' && node.value) {
-      node.value = normalizeObsidianText(node.value)
+      node.value = normalizeObsidianText(node.value, context.report)
     }
     if (node.children) {
       node.children = normalizeChildren(
         node.children,
         imageReferences,
         linkReferences,
+        context,
       )
     }
     if (node.type === 'paragraph' && node.children?.length === 0) return []
 
-    return normalizeCallout(node) ?? [node]
+    return normalizeCallout(node, context) ?? [node]
   })
 
-export const normalizeMarkdownImport = (markdown: string) => {
+const normalizeMarkdownSource = (
+  markdown: string,
+  report?: MarkdownImportReport,
+) => {
   const processor = unified()
     .use(remarkParse)
     .use(remarkGfm)
@@ -117,84 +183,23 @@ export const normalizeMarkdownImport = (markdown: string) => {
     root.children ?? [],
     imageReferences,
     linkReferences,
+    { source: markdown, report },
   )
   return processor.stringify(root as unknown as Root).trim()
 }
 
-export const readMarkdownFile = async (file: File) => {
-  if (!file.name.toLowerCase().endsWith('.md')) {
-    throw new Error(text.markdownImport.extensionError)
-  }
-
-  let markdown: string
-  try {
-    markdown = await file.text()
-  } catch {
-    throw new Error(text.markdownImport.readError)
-  }
-
-  try {
-    const result = normalizeMarkdownImport(markdown.replace(/^\uFEFF/, ''))
-    if (!result) throw new Error('empty')
-    return result
-  } catch {
-    throw new Error(text.markdownImport.emptyError)
-  }
-}
-
-export type MarkdownImportReport = {
-  removedImages: string[]
-  wikiLinks: string[]
-  callouts: string[]
-}
+export const normalizeMarkdownImport = (markdown: string) =>
+  normalizeMarkdownSource(markdown)
 
 export const analyzeMarkdownImport = (
   markdown: string,
 ): MarkdownImportReport => {
-  const source = markdown.replace(/^\uFEFF/, '')
-  const removedImages: string[] = []
-  const wikiLinks: string[] = []
-  const callouts: string[] = []
-  const addUnique = (list: string[], value: string) => {
-    const trimmed = value.trim()
-    if (trimmed && !list.includes(trimmed)) list.push(trimmed)
-  }
-
-  for (const match of source.matchAll(/!\[\[[^\]]+\]\]/g)) {
-    addUnique(removedImages, match[0])
-  }
-  for (const match of source.matchAll(/!\[[^\]]*\]\([^)]+\)/g)) {
-    addUnique(removedImages, match[0])
-  }
-  const referenceIds = new Set<string>()
-  for (const match of source.matchAll(/!\[[^\]]*\]\[([^\]]*)\]/g)) {
-    addUnique(removedImages, match[0])
-    if (match[1]) referenceIds.add(match[1].toLowerCase())
-  }
-  for (const id of referenceIds) {
-    const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const definition = new RegExp(`^\\s*\\[${escaped}\\]:\\s*\\S+.*$`, 'im')
-    const match = source.match(definition)
-    if (match) addUnique(removedImages, match[0])
-  }
-  for (const match of source.matchAll(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g)) {
-    if (match.index !== undefined && source[match.index - 1] === '!') continue
-    addUnique(wikiLinks, match[0])
-  }
-  for (const match of source.matchAll(
-    /^>\s*\[![a-z0-9_-]+\][+-]?[^\n]*$/gim,
-  )) {
-    addUnique(callouts, match[0])
-  }
-
-  return { removedImages, wikiLinks, callouts }
+  const report = createReport()
+  normalizeMarkdownSource(markdown.replace(/^\uFEFF/, ''), report)
+  return report
 }
 
 export const readMarkdownFileWithReport = async (file: File) => {
-  if (!file.name.toLowerCase().endsWith('.md')) {
-    throw new Error(text.markdownImport.extensionError)
-  }
-
   let markdown: string
   try {
     markdown = await file.text()
@@ -202,9 +207,12 @@ export const readMarkdownFileWithReport = async (file: File) => {
     throw new Error(text.markdownImport.readError)
   }
 
-  const report = analyzeMarkdownImport(markdown)
+  const report = createReport()
   try {
-    const result = normalizeMarkdownImport(markdown.replace(/^\uFEFF/, ''))
+    const result = normalizeMarkdownSource(
+      markdown.replace(/^\uFEFF/, ''),
+      report,
+    )
     if (!result) throw new Error('empty')
     return { content: result, report }
   } catch {

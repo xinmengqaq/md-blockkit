@@ -1,5 +1,5 @@
 import { FileUp } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { ConfirmDialog } from '@/ui'
 import {
@@ -96,6 +96,14 @@ export const MarkdownImportControl = ({
     setPendingImport(null)
   }, [currentContent, documentRevision])
 
+  const useLayout = typeof window === 'undefined' ? useEffect : useLayoutEffect
+  useLayout(
+    () => () => {
+      readVersionRef.current += 1
+    },
+    [],
+  )
+
   const applyImport = (nextImport: PendingImport) => {
     if (disabledRef.current) return
     onImport(nextImport.content)
@@ -120,7 +128,6 @@ export const MarkdownImportControl = ({
     if (disabledRef.current) return
     const readVersion = ++readVersionRef.current
     const startContent = currentContentRef.current
-    const startRevision = documentRevision
     setFeedback(null)
     try {
       if (!file.name.toLowerCase().endsWith('.md')) {
@@ -135,28 +142,11 @@ export const MarkdownImportControl = ({
             failureReason: text.markdownImport.validationFailed,
           },
         )
-        if (
-          disabledRef.current ||
-          readVersion !== readVersionRef.current ||
-          currentContentRef.current !== startContent ||
-          (documentRevision !== undefined &&
-            documentRevisionRef.current !== startRevision)
-        ) {
-          return
-        }
+        if (!isStillCurrent(readVersion, startContent)) return
         if (!validation.allowed) {
           setFeedback({ type: 'error', message: validation.reason })
           return
         }
-      }
-      if (
-        disabledRef.current ||
-        readVersion !== readVersionRef.current ||
-        currentContentRef.current !== startContent ||
-        (documentRevision !== undefined &&
-          documentRevisionRef.current !== startRevision)
-      ) {
-        return
       }
       const { content, report } = await readMarkdownFileWithReport(file)
       if (!isStillCurrent(readVersion, startContent)) return

@@ -46,6 +46,7 @@ export const Playground = () => {
       </header>
       <section className="playground__editor">
         <DocumentEditor
+          className="playground__editor-instance"
           imageDrafts={drafts}
           onChange={setValue}
           onImageDraftCreate={registerDraft}
