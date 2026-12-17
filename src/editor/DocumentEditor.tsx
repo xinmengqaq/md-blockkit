@@ -26,6 +26,7 @@ export const DocumentEditor = ({
   legacyPaste = false,
   legacyImageFlow = false,
   placeholder = '输入正文',
+  minHeight,
   className,
   colorSwatches,
   onSaveShortcut,
@@ -93,6 +94,7 @@ export const DocumentEditor = ({
         hostReadOnly={readOnly}
         imageUpload={imageUpload}
         interactions={interactions}
+        minHeight={minHeight}
         model={model}
         onToggleMode={toggleMode}
         placeholder={placeholder}

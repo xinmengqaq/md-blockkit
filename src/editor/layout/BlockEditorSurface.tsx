@@ -1,6 +1,7 @@
 import {
   type MouseEvent as ReactMouseEvent,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react'
@@ -20,6 +21,7 @@ import type { DocumentEditorProps } from '../types'
 import { EditorBlockRow } from './EditorBlockRow'
 import { EditorFloatingLayers } from './EditorFloatingLayers'
 import { ImageOperationOverlay } from './ImageOperationOverlay'
+import { countMinHeightFillParagraphs } from './minHeightFill'
 import { EditorUtilityBar } from '../toolbars/EditorUtilityBar'
 
 const cx = (...classes: Array<string | false | undefined>) =>
@@ -27,7 +29,12 @@ const cx = (...classes: Array<string | false | undefined>) =>
 
 type BlockEditorSurfaceProps = Pick<
   DocumentEditorProps,
-  'readOnly' | 'disabled' | 'placeholder' | 'className' | 'validateFile'
+  | 'readOnly'
+  | 'disabled'
+  | 'placeholder'
+  | 'minHeight'
+  | 'className'
+  | 'validateFile'
 > & {
   hostReadOnly?: boolean
   readingMode?: boolean
@@ -63,6 +70,7 @@ export const BlockEditorSurface = ({
   onToggleMode,
   disabled = false,
   placeholder = '输入正文',
+  minHeight,
   className,
   validateFile,
   model,
@@ -79,6 +87,11 @@ export const BlockEditorSurface = ({
     ? findImageViewerBlock(model.blocks, viewerBlockId)
     : undefined
   const canOpenViewer = !disabled && (!readOnly || readingMode)
+  const fillKey =
+    minHeight === undefined
+      ? null
+      : `${model.documentRevision}:${minHeight}`
+  const filledKeyRef = useRef<string | null>(null)
   const previousReadingModeRef = useRef(readingMode)
   const selectionDrag = useBlockSelectionDrag(!readOnly && !disabled)
   const {
@@ -114,6 +127,22 @@ export const BlockEditorSurface = ({
       model.setShortcutDrawerOpen(false)
     },
   })
+
+  useLayoutEffect(() => {
+    if (minHeight === undefined || readOnly || disabled) return
+    if (fillKey === null || filledKeyRef.current === fillKey) return
+    const editor = model.editorRef.current
+    if (!editor) return
+    filledKeyRef.current = fillKey
+    const count = countMinHeightFillParagraphs(editor, minHeight)
+    if (count > 0) model.appendFillParagraphs(count)
+  }, [
+    disabled,
+    fillKey,
+    minHeight,
+    model,
+    readOnly,
+  ])
 
   useEffect(() => {
     if (!viewerBlock || !canOpenViewer) {
@@ -400,7 +429,10 @@ export const BlockEditorSurface = ({
           validateFile={validateFile}
         />
       ) : null}
-      <div className="block-editor__document">
+      <div
+        className="block-editor__document"
+        style={minHeight === undefined ? undefined : { minHeight }}
+      >
         {model.blocks.map((block, index) => (
           <EditorBlockRow
             key={block.id}

@@ -86,6 +86,27 @@ export const useDocumentSession = (
     return paragraph.id
   }, [])
 
+  const appendFillParagraphs = useCallback((count: number) => {
+    if (count <= 0) return
+    const next = [
+      ...blocksRef.current,
+      ...Array.from({ length: count }, () => createParagraphBlock()),
+    ]
+    blocksRef.current = next
+    if (
+      historyRef.current.past.length === 0 &&
+      historyRef.current.future.length === 0
+    ) {
+      historyRef.current = createHistory(
+        next,
+        historyRef.current.presentSelection,
+      )
+    } else {
+      historyRef.current = { ...historyRef.current, present: next }
+    }
+    setBlocks(next)
+  }, [])
+
   const discardTailDraft = useCallback((blockId?: string) => {
     const currentDraft = tailDraftRef.current
     if (!currentDraft || (blockId && blockId !== currentDraft)) return
@@ -209,6 +230,7 @@ export const useDocumentSession = (
     restoreSelectionRef,
     tailDraftId,
     appendTailDraft,
+    appendFillParagraphs,
     discardTailDraft,
     documentRevision,
     getHistorySnapshots,

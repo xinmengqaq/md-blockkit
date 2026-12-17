@@ -36,6 +36,7 @@ export type DocumentEditorProps = {
   legacyPaste?: boolean
   legacyImageFlow?: boolean
   placeholder?: string
+  minHeight?: number
   className?: string
   colorSwatches?: ColorSwatches
   onSaveShortcut?: () => void

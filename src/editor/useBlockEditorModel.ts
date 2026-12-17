@@ -119,6 +119,7 @@ export const useBlockEditorModel = (
     formatSelected: selection.formatSelected,
     tailDraftId: session.tailDraftId,
     appendTailDraft: session.appendTailDraft,
+    appendFillParagraphs: session.appendFillParagraphs,
     discardTailDraft: session.discardTailDraft,
     documentRevision: session.documentRevision,
     getHistorySnapshots: session.getHistorySnapshots,

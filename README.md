@@ -69,6 +69,7 @@ export function App() {
 | `onModeChange` | `(mode: EditorMode) => void` | 请求切换模式时调用；不传时非受控模式仍可内部切换 |
 | `showModeToggle` | `boolean` | 默认 `false`。为 `true` 且非 `readOnly` 时在工具条显示进入/退出阅读模式按钮 |
 | `placeholder` | `string` | 默认 `'输入正文'`。自定义空白处的输入提示 |
+| `minHeight` | `number` | 默认沿用样式中的最小高度（620px）。传入时以 px 控制文档初始/最小高度，并在可编辑状态下自动补空段落块覆盖内部空白，点击任意空行即可输入；内容超出后继续增高。`readOnly`、阅读模式或 `disabled` 时不生成空块 |
 
 ### 阅读模式
 
