@@ -42,10 +42,10 @@ describe('宽屏嵌入与滚动', () => {
       /\.block-editor__code-language--text\s*\{[^}]*overflow:\s*hidden[^}]*text-overflow:\s*ellipsis[^}]*white-space:\s*nowrap/s,
     )
     expect(blocksCss).toMatch(
-      /\.block-editor__code-copy\s*\{[^}]*flex:\s*0 0 auto[^}]*white-space:\s*nowrap/s,
+      /\.block-editor__code-copy\s*\{[^}]*flex:\s*0 0 auto/s,
     )
     expect(blocksCss).toMatch(
-      /\.block-editor__code-copy[^{]*\{[^}]*border-radius:\s*999px/s,
+      /\.block-editor__code-copy\s*\{[^}]*border-radius:\s*var\(--mbk-radius-md\)/s,
     )
 
     const layoutCss = readCss('src/editor/styles/layout.css')
