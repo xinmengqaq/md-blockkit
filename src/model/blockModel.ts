@@ -5,6 +5,7 @@ export {
   createListItem,
   createTableCell,
   createDefaultTableBlock,
+  createDetailsBlock,
   DEFAULT_IMAGE_WIDTH,
 } from './factories'
 export {

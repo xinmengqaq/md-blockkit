@@ -1,13 +1,33 @@
+import { useCallback, useMemo } from 'react'
+
+import {
+  actionDefinitions,
+  isActionAvailable,
+} from './actions/definitions'
+import { createActionDispatcher } from './actions/dispatch'
+import { rankActionIds, ACTION_USAGE_FREQUENT_LIMIT } from './actions/usage'
+import { useActionUsage } from './actions/useActionUsage'
+import type {
+  ActionContext,
+  ActionDefinition,
+  ActionDispatch,
+  ActionDispatchInput,
+} from './actions/types'
 import { getMarkdownBlockShortcut } from './interactions/keyboard'
 import {
   createPasteBlocksHandler,
   type ImagePasteHandlers,
 } from './interactions/usePasteBlocks'
 import { createEditorKeyboardHandlers } from './interactions/useEditorKeyboard'
+import { useEditorContextMenus } from './interactions/useEditorContextMenus'
 import { useFloatingUiDismiss } from './interactions/useFloatingUiDismiss'
 import { useSelectionClipboard } from './interactions/useSelectionClipboard'
-import { useTextToolbar } from './toolbars/useTextToolbar'
+import type { EditorImageUpload } from './interactions/useEditorImageUpload'
 import type { BlockEditorModel } from './useBlockEditorModel'
+
+type BlockEditorInteractionOptions = ImagePasteHandlers & {
+  imageUpload?: EditorImageUpload
+}
 
 export const useBlockEditorInteractions = (
   model: BlockEditorModel,
@@ -16,58 +36,145 @@ export const useBlockEditorInteractions = (
   legacyPaste: boolean,
   legacyImageFlow: boolean,
   onSaveShortcut?: () => void,
-  imageHandlers?: ImagePasteHandlers,
+  options: BlockEditorInteractionOptions = {},
 ) => {
-  const textToolbar = useTextToolbar(model, readOnly, disabled)
+  const usage = useActionUsage()
+  const dispatcher = useMemo(
+    () => createActionDispatcher(usage.observer),
+    [usage.observer],
+  )
+  const imageUpload = options.imageUpload
+  const openImageInsert = useCallback(
+    (target?: Parameters<EditorImageUpload['openInsert']>[0], origin?: Parameters<EditorImageUpload['openInsert']>[1]) => {
+      if (!imageUpload) return Promise.resolve(false)
+      return new Promise<boolean>((resolve) => {
+        imageUpload.openInsert(target, origin, resolve)
+      })
+    },
+    [imageUpload],
+  )
+  const buildActionContext = useCallback(
+    (input: ActionDispatchInput = {}): ActionContext => ({
+      model,
+      readOnly,
+      disabled,
+      scope: input.scope ?? 'block',
+      blockId: input.blockId ?? null,
+      selectedBlockIds: input.selectedBlockIds ?? model.selectedBlockIds,
+      insertionTarget: input.insertionTarget,
+      insertionOrigin: input.insertionOrigin,
+      fromInsertMenu: input.fromInsertMenu,
+      openImageInsert,
+    }),
+    [disabled, model, openImageInsert, readOnly],
+  )
+  const dispatchAction: ActionDispatch = useCallback(
+    (actionId, input) =>
+      dispatcher.dispatch(actionId, buildActionContext(input)),
+    [buildActionContext, dispatcher],
+  )
+  const getFrequentBlockActions = useCallback(
+    (blockId: string): ActionDefinition[] => {
+      const context = buildActionContext({
+        scope: 'block',
+        blockId,
+        selectedBlockIds: [blockId],
+      })
+      const candidates = actionDefinitions.filter(
+        (definition) =>
+          definition.frequent && isActionAvailable(definition.id, context),
+      )
+      const rankedIds = rankActionIds(
+        usage.usageStore,
+        candidates.map((definition) => definition.id),
+        Date.now(),
+        ACTION_USAGE_FREQUENT_LIMIT,
+      )
+      const byId = new Map(
+        candidates.map((definition) => [definition.id, definition]),
+      )
+      return rankedIds
+        .map((id) => byId.get(id))
+        .filter((definition): definition is ActionDefinition =>
+          Boolean(definition),
+        )
+    },
+    [buildActionContext, usage.usageStore],
+  )
+
   const selectionClipboard = useSelectionClipboard(model, readOnly, disabled)
+  const contextMenus = useEditorContextMenus({
+    model,
+    readOnly,
+    disabled,
+    copySelectedBlocks: selectionClipboard.copySelectedBlocks,
+    cutSelectedBlocks: selectionClipboard.cutSelectedBlocks,
+  })
   const dismissFloatingUi = useFloatingUiDismiss(
     model,
-    textToolbar.textSelection,
-    textToolbar.textSelectionRef,
-    textToolbar.dismissTextToolbar,
+    contextMenus.contextMenu,
+    contextMenus.contextMenuRef,
+    contextMenus.dismissContextMenu,
   )
   const { blockKeyDown, editorKeyDown } = createEditorKeyboardHandlers(
     model,
     readOnly,
     disabled,
-    textToolbar.textSelectionRef,
-    textToolbar.runTextCommand,
-    textToolbar.setTextLink,
+    contextMenus.textSelectionRef,
+    contextMenus.runTextCommand,
+    contextMenus.setTextLink,
     onSaveShortcut,
+    dispatchAction,
   )
 
   // 输入层识别 Markdown 快捷语法，文档层只接收转换目标
-  const applyMarkdownShortcut = (blockId: string, text: string) => {
+  const applyMarkdownShortcut = (
+    blockId: string,
+    text: string,
+    targetModel: BlockEditorModel = model,
+  ) => {
     if (readOnly || disabled) return false
     const choice = getMarkdownBlockShortcut(text)
     if (!choice) return false
-    model.convertBlock(blockId, choice, { resetContent: true })
+    targetModel.convertBlock(blockId, choice, { resetContent: true })
     return true
   }
 
   return {
-    textSelection: textToolbar.textSelection,
-    dismissTextToolbar: textToolbar.dismissTextToolbar,
+    contextMenu: contextMenus.contextMenu,
+    isContextMenuOpen: contextMenus.isContextMenuOpen,
+    dismissContextMenu: contextMenus.dismissContextMenu,
+    handleContextMenu: contextMenus.handleContextMenu,
     dismissFloatingUi,
+    dispatchAction,
+    getFrequentBlockActions,
+    usageStore: usage.usageStore,
     pasteBlocks: createPasteBlocksHandler(
       model,
       readOnly,
       disabled,
       legacyPaste,
       legacyImageFlow,
-      imageHandlers,
+      {
+        pasteImages: options.pasteImages,
+        onImagePasteRejected: options.onImagePasteRejected,
+      },
     ),
     applyMarkdownShortcut,
     copySelectedBlocks: selectionClipboard.copySelectedBlocks,
     cutSelectedBlocks: selectionClipboard.cutSelectedBlocks,
     selectionClipboardStatus: selectionClipboard.selectionClipboardStatus,
-    runTextCommand: textToolbar.runTextCommand,
-    setTextLink: textToolbar.setTextLink,
+    pasteBlocksFromClipboard: contextMenus.pasteBlocksFromClipboard,
+    toggleTextFormat: contextMenus.toggleTextFormat,
+    clearTextFormatting: contextMenus.clearTextFormatting,
+    setTextLink: contextMenus.setTextLink,
+    removeTextLink: contextMenus.removeTextLink,
+    setTextStyle: contextMenus.setTextStyle,
+    copyTextSelection: contextMenus.copyTextSelection,
+    cutTextSelection: contextMenus.cutTextSelection,
+    pasteTextSelection: contextMenus.pasteTextSelection,
     blockKeyDown,
     editorKeyDown,
-    openTextToolbarOnRightMouseDown:
-      textToolbar.openTextToolbarOnRightMouseDown,
-    openTextToolbarOnContextMenu: textToolbar.openTextToolbarOnContextMenu,
   }
 }
 

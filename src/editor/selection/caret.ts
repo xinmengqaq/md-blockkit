@@ -1,9 +1,3 @@
-import { closestWithin, getEditorSelection } from './selectionRange'
-
-const wordCharacter = /[\p{L}\p{N}_-]/u
-const isWordCharacter = (character: string | undefined) =>
-  character !== undefined && wordCharacter.test(character)
-
 type CaretDocument = Document & {
   caretPositionFromPoint?: (
     x: number,
@@ -12,7 +6,7 @@ type CaretDocument = Document & {
   caretRangeFromPoint?: (x: number, y: number) => Range | null
 }
 
-const getCaretRangeAtPoint = (x: number, y: number) => {
+export const getCaretRangeAtPoint = (x: number, y: number) => {
   const caretDocument = document as CaretDocument
   const range = caretDocument.caretRangeFromPoint?.(x, y)
   if (range) return range
@@ -24,45 +18,3 @@ const getCaretRangeAtPoint = (x: number, y: number) => {
   fallback.collapse(true)
   return fallback
 }
-
-export const selectEditorWordAtPoint = (
-  editor: HTMLElement | null,
-  x: number,
-  y: number,
-) => {
-  const caret = getCaretRangeAtPoint(x, y)
-  if (!editor || !caret || caret.startContainer.nodeType !== Node.TEXT_NODE) {
-    return null
-  }
-
-  const textNode = caret.startContainer as Text
-  const editable = closestWithin(textNode, '[data-editor-input]', editor)
-  if (!editable || !editable.contains(textNode)) return null
-
-  const text = textNode.data
-  if (!text) return null
-  let offset = Math.min(caret.startOffset, text.length)
-  if (!isWordCharacter(text[offset]) && offset > 0) offset -= 1
-  if (!isWordCharacter(text[offset])) return null
-
-  let start = offset
-  let end = offset + 1
-  while (start > 0 && isWordCharacter(text[start - 1])) start -= 1
-  while (end < text.length && isWordCharacter(text[end])) end += 1
-
-  const browserSelection = window.getSelection()
-  if (!browserSelection) return null
-
-  const focus = offset - start <= end - offset ? end : start
-  const range = document.createRange()
-  range.setStart(textNode, Math.min(offset, focus))
-  range.setEnd(textNode, Math.max(offset, focus))
-  browserSelection.removeAllRanges()
-  if (typeof browserSelection.setBaseAndExtent === 'function') {
-    browserSelection.setBaseAndExtent(textNode, offset, textNode, focus)
-  } else {
-    browserSelection.addRange(range)
-  }
-  return getEditorSelection(editor)
-}
-

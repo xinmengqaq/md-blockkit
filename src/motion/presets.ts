@@ -48,13 +48,14 @@ const popoverOffsets: Record<MotionOrigin, TweenVars> = {
 
 const buildPopoverPreset = (origin: MotionOrigin): MotionPreset => ({
   from: {
-    autoAlpha: 0,
+    // 弹层入场期间保持可聚焦：autoAlpha 会写入 visibility:hidden，导致首项 focus 失败。
+    opacity: 0,
     scale: 0.97,
     ...popoverOffsets[origin],
     transformOrigin: transformOrigins[origin],
   },
   to: {
-    autoAlpha: 1,
+    opacity: 1,
     scale: 1,
     x: 0,
     y: 0,
@@ -62,7 +63,7 @@ const buildPopoverPreset = (origin: MotionOrigin): MotionPreset => ({
     ease: 'power2.out',
   },
   exit: {
-    autoAlpha: 0,
+    opacity: 0,
     scale: 0.98,
     duration: 0.11,
     ease: 'power1.in',

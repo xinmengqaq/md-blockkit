@@ -1,13 +1,9 @@
+import { BlockContextMenu } from '../toolbars/BlockContextMenu'
 import { BlockSelectionToolbar } from '../toolbars/BlockSelectionToolbar'
 import { SelectedImageToolbar } from '../blocks/image/SelectedImageToolbar'
 import { ShortcutDrawer } from '../toolbars/ShortcutDrawer'
-import { TextToolbar } from '../toolbars/TextToolbar'
-import {
-  clearSelectionFormatting,
-  removeSelectionLink,
-  setSelectionStyle,
-  toggleInlineTag,
-} from '@/editor/selection/inlineFormat'
+import { TextContextMenu } from '../toolbars/TextContextMenu'
+import { convertActionId } from '../actions/ids'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
@@ -53,7 +49,7 @@ export const EditorFloatingLayers = ({
   )
   return (
     <>
-      {hasMultiSelection ? (
+      {hasMultiSelection && !interactions.contextMenu ? (
         <BlockSelectionToolbar
           anchorRef={model.editorRef}
           clipboardStatus={interactions.selectionClipboardStatus}
@@ -69,41 +65,72 @@ export const EditorFloatingLayers = ({
           onCancelMove={model.cancelMove}
           onClose={model.clearBlockSelection}
           onConfirmMove={model.confirmMove}
-          onConvert={model.convertSelectedBlocks}
+          onConvert={(choice) => {
+            void interactions.dispatchAction(convertActionId(choice), {
+              scope: 'selection',
+              selectedBlockIds: model.selectedBlockIds,
+            })
+          }}
           onCopy={() => void interactions.copySelectedBlocks()}
           onCut={() => void interactions.cutSelectedBlocks()}
           onDelete={model.deleteSelectedBlocks}
-          onDuplicate={model.duplicateSelectedBlocks}
+          onDuplicate={() => {
+            void interactions.dispatchAction('block:duplicate', {
+              scope: 'selection',
+              selectedBlockIds: model.selectedBlockIds,
+            })
+          }}
           onFormat={model.formatSelected}
           onMove={model.beginMove}
-          onParagraph={model.convertSelectedToParagraph}
+          onParagraph={() => {
+            void interactions.dispatchAction('convert:paragraph', {
+              scope: 'selection',
+              selectedBlockIds: model.selectedBlockIds,
+            })
+          }}
         />
       ) : null}
-      {!hasMultiSelection && interactions.textSelection ? (
-        <TextToolbar
-          selection={interactions.textSelection}
-          onClearFormat={() =>
-            interactions.runTextCommand(clearSelectionFormatting)
+      {interactions.contextMenu?.kind === 'text' ? (
+        <TextContextMenu
+          menu={interactions.contextMenu}
+          onClearFormat={interactions.clearTextFormatting}
+          onClose={() =>
+            interactions.dismissContextMenu({
+              keepSelection: true,
+              restoreFocus: true,
+            })
           }
-          onClose={interactions.dismissTextToolbar}
-          onRemoveLink={() => interactions.runTextCommand(removeSelectionLink)}
+          onCopy={interactions.copyTextSelection}
+          onCut={interactions.cutTextSelection}
+          onPaste={interactions.pasteTextSelection}
+          onRemoveLink={interactions.removeTextLink}
           onSetLink={interactions.setTextLink}
-          onSetStyle={(property, color) =>
-            interactions.runTextCommand((selection) =>
-              setSelectionStyle(selection, property, color),
-            )
+          onSetStyle={interactions.setTextStyle}
+          onToggleFormat={interactions.toggleTextFormat}
+        />
+      ) : null}
+      {interactions.contextMenu &&
+      interactions.contextMenu.kind !== 'text' ? (
+        <BlockContextMenu
+          key={
+            interactions.contextMenu.kind === 'block'
+              ? `block:${interactions.contextMenu.blockId}`
+              : 'selection'
           }
-          onToggleFormat={(format) =>
-            interactions.runTextCommand((selection) =>
-              toggleInlineTag(selection, format),
-            )
-          }
+          imageUpload={imageUpload}
+          interactions={interactions}
+          menu={interactions.contextMenu}
+          model={model}
         />
       ) : null}
       {model.shortcutDrawerOpen ? (
         <ShortcutDrawer onClose={() => model.setShortcutDrawerOpen(false)} />
       ) : null}
-      {!hasMultiSelection && selection && image && !inlineCropping ? (
+      {!hasMultiSelection &&
+      selection &&
+      image &&
+      !inlineCropping &&
+      !interactions.contextMenu ? (
         <SelectedImageToolbar
           anchor={selection.anchor}
           block={image}

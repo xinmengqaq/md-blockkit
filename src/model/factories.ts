@@ -1,4 +1,5 @@
 import type {
+  DetailsBlock,
   HeadingBlock,
   ListItem,
   TableBlock,
@@ -47,6 +48,18 @@ export const createDefaultTableBlock = (): TableBlock => ({
   rows: Array.from({ length: 3 }, () =>
     Array.from({ length: 3 }, () => createTableCell()),
   ),
+})
+
+export const createDetailsBlock = (
+  summaryHtml = '',
+  blocks: DetailsBlock['blocks'] = [createParagraphBlock()],
+  open?: boolean,
+): DetailsBlock => ({
+  id: createBlockId(),
+  type: 'details',
+  summaryHtml,
+  ...(open ? { open: true } : {}),
+  blocks,
 })
 
 export const DEFAULT_IMAGE_WIDTH = 100

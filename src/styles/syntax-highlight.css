@@ -3,11 +3,11 @@
 .block-editor__code .token.prolog,
 .block-editor__code .token.doctype,
 .block-editor__code .token.cdata {
-  color: #8d9a91;
+  color: var(--mbk-code-token-comment);
 }
 
 .block-editor__code .token.punctuation {
-  color: #d7d4ce;
+  color: var(--mbk-code-token-punctuation);
 }
 
 .block-editor__code .token.namespace {
@@ -19,12 +19,12 @@
 .block-editor__code .token.constant,
 .block-editor__code .token.symbol,
 .block-editor__code .token.deleted {
-  color: #ff8c8c;
+  color: var(--mbk-code-token-constant);
 }
 
 .block-editor__code .token.boolean,
 .block-editor__code .token.number {
-  color: #e7b276;
+  color: var(--mbk-code-token-number);
 }
 
 .block-editor__code .token.selector,
@@ -33,30 +33,30 @@
 .block-editor__code .token.char,
 .block-editor__code .token.builtin,
 .block-editor__code .token.inserted {
-  color: #9bd49b;
+  color: var(--mbk-code-token-string);
 }
 
 .block-editor__code .token.operator,
 .block-editor__code .token.entity,
 .block-editor__code .token.url {
-  color: #8cc9dc;
+  color: var(--mbk-code-token-operator);
 }
 
 .block-editor__code .token.atrule,
 .block-editor__code .token.attr-value,
 .block-editor__code .token.keyword {
-  color: #d6a6e8;
+  color: var(--mbk-code-token-keyword);
 }
 
 .block-editor__code .token.function,
 .block-editor__code .token.class-name {
-  color: #f0cf78;
+  color: var(--mbk-code-token-function);
 }
 
 .block-editor__code .token.regex,
 .block-editor__code .token.important,
 .block-editor__code .token.variable {
-  color: #efaa83;
+  color: var(--mbk-code-token-variable);
 }
 
 .block-editor__code .token.important,

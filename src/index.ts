@@ -4,6 +4,7 @@ import './styles/syntax-highlight.css'
 export { DocumentEditor } from './editor'
 export type {
   DocumentEditorProps,
+  EditorMode,
   FileValidateAction,
   FileValidateDecision,
   FileValidatePurpose,

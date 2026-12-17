@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react'
 import { isComposingKeyboardEvent } from '@/composition'
 import { useEnterMotion } from '@/motion'
 import type { BlockType, BlockTypeChoice, HeadingLevel } from '@/model/types'
+import { text } from '../text'
 
 type BlockInsertMenuProps = {
   disabled: boolean
@@ -26,18 +27,18 @@ type BlockInsertMenuProps = {
 }
 
 const menuItems = [
-  { label: '段落', type: 'paragraph', icon: Pilcrow },
-  { label: '一级标题', type: 'heading', level: 1, icon: Heading1 },
-  { label: '二级标题', type: 'heading', level: 2, icon: Heading2 },
-  { label: '三级标题', type: 'heading', level: 3, icon: Heading3 },
-  { label: '引用', type: 'quote', icon: Quote },
-  { label: '无序列表', type: 'unordered-list', icon: List },
-  { label: '有序列表', type: 'ordered-list', icon: ListOrdered },
-  { label: '任务列表', type: 'task-list', icon: ListChecks },
-  { label: '代码块', type: 'code', icon: Code2 },
-  { label: '上传图片', type: 'image', icon: Image },
-  { label: '表格', type: 'table', icon: Table },
-  { label: '分割线', type: 'divider', icon: Minus },
+  { label: text.insertMenu.paragraph, type: 'paragraph', icon: Pilcrow },
+  { label: text.insertMenu.heading1, type: 'heading', level: 1, icon: Heading1 },
+  { label: text.insertMenu.heading2, type: 'heading', level: 2, icon: Heading2 },
+  { label: text.insertMenu.heading3, type: 'heading', level: 3, icon: Heading3 },
+  { label: text.insertMenu.quote, type: 'quote', icon: Quote },
+  { label: text.insertMenu.unorderedList, type: 'unordered-list', icon: List },
+  { label: text.insertMenu.orderedList, type: 'ordered-list', icon: ListOrdered },
+  { label: text.insertMenu.taskList, type: 'task-list', icon: ListChecks },
+  { label: text.insertMenu.code, type: 'code', icon: Code2 },
+  { label: text.insertMenu.image, type: 'image', icon: Image },
+  { label: text.insertMenu.table, type: 'table', icon: Table },
+  { label: text.insertMenu.divider, type: 'divider', icon: Minus },
 ] satisfies Array<{
   label: string
   type: BlockType

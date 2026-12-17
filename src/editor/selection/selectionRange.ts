@@ -87,28 +87,65 @@ export const splitEditorAtCaret = (editable: HTMLElement) => {
   }
 }
 
-export const pointAtOffset = (editable: HTMLElement, offset: number) => {
+export type SelectionBoundaryBias = 'start' | 'end'
+
+// 文本节点边界可能落在多个内联元素的收尾/开头；起点优先落到后一个文本节点，
+// 终点优先落到前一个文本节点，拆分或包裹内联标签后 Range 仍精确覆盖原文字。
+export const pointAtOffset = (
+  editable: HTMLElement,
+  offset: number,
+  bias: SelectionBoundaryBias = 'end',
+) => {
   const walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT)
-  let remaining = offset
+  let remaining = Math.max(0, offset)
+  let last: { node: Node; offset: number } | null = null
   let node = walker.nextNode()
   while (node) {
     const length = node.textContent?.length ?? 0
-    if (remaining <= length) return { node, offset: remaining }
+    if (length === 0) {
+      node = walker.nextNode()
+      continue
+    }
+    const fits = bias === 'start' ? remaining < length : remaining <= length
+    if (fits) return { node, offset: remaining }
     remaining -= length
+    last = { node, offset: length }
     node = walker.nextNode()
   }
+  if (last) return last
   return { node: editable, offset: editable.childNodes.length }
 }
 
 export const resolveEditorSelection = (
   selection: EditorSelection,
 ): EditorSelection => {
-  const start = pointAtOffset(selection.editable, selection.start)
-  const end = pointAtOffset(selection.editable, selection.end)
+  const start = pointAtOffset(selection.editable, selection.start, 'start')
+  const end = pointAtOffset(selection.editable, selection.end, 'end')
   const range = document.createRange()
-  range.setStart(start.node, start.offset)
-  range.setEnd(end.node, end.offset)
+  if (selection.start >= selection.end) {
+    range.setStart(start.node, start.offset)
+    range.collapse(true)
+  } else {
+    range.setStart(start.node, start.offset)
+    range.setEnd(end.node, end.offset)
+  }
   return { ...selection, range }
+}
+
+export const editorSelectionFromRange = (
+  editable: HTMLElement,
+  range: Range,
+): EditorSelection => {
+  const before = range.cloneRange()
+  before.selectNodeContents(editable)
+  before.setEnd(range.startContainer, range.startOffset)
+  const start = before.toString().length
+  return {
+    range: range.cloneRange(),
+    editable,
+    start,
+    end: start + range.toString().length,
+  }
 }
 
 export const createRangeReference = (

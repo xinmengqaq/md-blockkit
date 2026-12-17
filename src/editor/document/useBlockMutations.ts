@@ -74,6 +74,25 @@ export const useBlockMutations = ({
     [blocksRef, closeInsertMenu, commit, focusBlock, insertMenu],
   )
 
+  const insertBlockAt = useCallback(
+    (target: InsertionTarget, choice: BlockTypeChoice) => {
+      let block = createBlockByType(choice.type)
+      if (block.type === 'heading' && choice.level) {
+        block = { ...block, level: choice.level }
+      }
+      const current = blocksRef.current
+      const next =
+        target.position === 'before'
+          ? insertBlockBefore(current, target.blockId, block)
+          : insertBlockAfter(current, target.blockId, block)
+      if (next === current) return false
+      commit(next)
+      focusBlock(block.id, 'start')
+      return true
+    },
+    [blocksRef, commit, focusBlock],
+  )
+
   const insertToolbarBlock = useCallback(
     (blockId: string, type: EditorBlock['type'], position: 'before' | 'after' = 'after') => {
       const block = createBlockByType(type)
@@ -210,6 +229,7 @@ export const useBlockMutations = ({
   return {
     replaceBlock,
     insertBlock,
+    insertBlockAt,
     insertToolbarBlock,
     insertImageBlock,
     convertBlock,

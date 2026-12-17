@@ -29,6 +29,11 @@ export const isBlockEmpty = (block: EditorBlock): boolean => {
           (cell) => getPlainTextFromHtml(cell.html).trim().length === 0,
         ),
       )
+    case 'details':
+      return (
+        getPlainTextFromHtml(block.summaryHtml).trim().length === 0 &&
+        block.blocks.every((child) => isBlockEmpty(child))
+      )
     case 'divider':
       return false
     default:
@@ -53,6 +58,12 @@ export const cloneBlockWithNewIds = (block: EditorBlock): EditorBlock => {
         rows: block.rows.map((row) =>
           row.map((cell) => ({ ...cell, id: createBlockId() })),
         ),
+      }
+    case 'details':
+      return {
+        ...block,
+        id: createBlockId(),
+        blocks: block.blocks.map((child) => cloneBlockWithNewIds(child)),
       }
     default:
       return { ...block, id: createBlockId() }

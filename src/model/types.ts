@@ -8,6 +8,7 @@ export type BlockType =
   | 'code'
   | 'image'
   | 'table'
+  | 'details'
   | 'divider'
 
 export type HeadingLevel = 1 | 2 | 3 | 4
@@ -91,6 +92,14 @@ export type DividerBlock = EditorBlockBase & {
   type: 'divider'
 }
 
+export type DetailsBlock = {
+  id: string
+  type: 'details'
+  summaryHtml: string
+  open?: boolean
+  blocks: EditorBlock[]
+}
+
 export type EditorBlock =
   | TextBlock
   | HeadingBlock
@@ -98,4 +107,5 @@ export type EditorBlock =
   | CodeBlock
   | ImageBlock
   | TableBlock
+  | DetailsBlock
   | DividerBlock

@@ -1,10 +1,12 @@
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Copy } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import EditorModule from 'react-simple-code-editor'
 
 import { isComposingKeyboardEvent } from '@/composition'
 import { highlightCode } from '@/html/syntaxHighlight'
 import { useCompositionTracking } from '@/editor/selection/useCompositionTracking'
+import { writeTextToClipboard } from '../interactions/textClipboard'
+import { text } from '../text'
 
 import type { CodeBlock as CodeBlockType } from '@/model/types'
 
@@ -12,10 +14,13 @@ type CodeBlockProps = {
   block: CodeBlockType
   disabled: boolean
   readOnly: boolean
+  readingMode?: boolean
   onChange: (block: CodeBlockType) => void
 }
 
 const CODE_PREVIEW_HEIGHT = 176
+const COPY_FEEDBACK_MS = 1600
+type CopyStatus = 'idle' | 'copied'
 const Editor =
   (EditorModule as unknown as { default?: typeof EditorModule }).default ??
   EditorModule
@@ -24,10 +29,13 @@ export const CodeBlock = ({
   block,
   disabled,
   readOnly,
+  readingMode = false,
   onChange,
 }: CodeBlockProps) => {
   const textareaId = useId()
   const [expanded, setExpanded] = useState(false)
+  const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle')
+  const copyTimerRef = useRef<number | null>(null)
   const [compositionDraft, setCompositionDraft] = useState<string | null>(null)
   const pendingCompositionRef = useRef<string | null>(null)
   const locked = readOnly || disabled
@@ -42,26 +50,74 @@ export const CodeBlock = ({
     setCompositionDraft(null)
   }, [composition, locked])
 
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+    },
+    [],
+  )
+
+  const showCopiedFeedback = () => {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current)
+    }
+    setCopyStatus('copied')
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopyStatus('idle')
+      copyTimerRef.current = null
+    }, COPY_FEEDBACK_MS)
+  }
+
+  const handleCopyCode = () => {
+    void writeTextToClipboard({ text: block.code, html: '' }).then((ok) => {
+      if (ok) showCopiedFeedback()
+    })
+  }
+
   return (
     <div className="block-editor__code">
       <div className="block-editor__code-header">
-        <input
-          aria-label="代码语言"
-          className="block-editor__code-language"
-          disabled={locked}
-          placeholder="语言"
-          value={block.language ?? ''}
-          onChange={(event) => {
-            if (locked) return
-            onChange({ ...block, language: event.target.value || undefined })
-          }}
-        />
+        {readingMode ? (
+          <span className="block-editor__code-language block-editor__code-language--text">
+            {block.language ?? ''}
+          </span>
+        ) : (
+          <input
+            aria-label={text.code.languageLabel}
+            className="block-editor__code-language"
+            disabled={locked}
+            placeholder={text.code.languagePlaceholder}
+            value={block.language ?? ''}
+            onChange={(event) => {
+              if (locked) return
+              onChange({ ...block, language: event.target.value || undefined })
+            }}
+          />
+        )}
+        {readingMode ? (
+          <button
+            aria-label={text.code.copy}
+            className="block-editor__code-copy"
+            data-copy-status={copyStatus}
+            title={text.code.copy}
+            type="button"
+            onClick={handleCopyCode}
+          >
+            {copyStatus === 'copied' ? (
+              <Check aria-hidden="true" />
+            ) : (
+              <Copy aria-hidden="true" />
+            )}
+          </button>
+        ) : null}
         {expandable ? (
           <button
             aria-expanded={expanded}
-            aria-label={expanded ? '收起代码块' : '展开代码块'}
+            aria-label={expanded ? text.code.collapse : text.code.expand}
             className="block-editor__code-expand"
-            title={expanded ? '收起代码块' : '展开代码块'}
+            title={expanded ? text.code.collapse : text.code.expand}
             type="button"
             onClick={() => setExpanded((current) => !current)}
           >
@@ -74,7 +130,7 @@ export const CodeBlock = ({
         ) : null}
       </div>
       <label className="block-editor__visually-hidden" htmlFor={textareaId}>
-        代码内容
+        {text.code.contentLabel}
       </label>
       <div
         className="block-editor__code-viewport"

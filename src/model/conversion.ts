@@ -6,6 +6,8 @@ export type ConversionDenyReason =
   | 'image-content'
   | 'table-target'
   | 'divider-target'
+  | 'details-content'
+  | 'details-target'
 
 export type ConversionSupport =
   | { allowed: true }
@@ -18,6 +20,16 @@ export const canConvertBlock = (
 ): ConversionSupport => {
   if (block.type === choice.type) {
     return { allowed: true }
+  }
+  if (block.type === 'details') {
+    return isBlockEmpty(block)
+      ? { allowed: true }
+      : { allowed: false, reason: 'details-content' }
+  }
+  if (choice.type === 'details') {
+    return isBlockEmpty(block)
+      ? { allowed: true }
+      : { allowed: false, reason: 'details-target' }
   }
   if (choice.type === 'table') {
     return isBlockEmpty(block)

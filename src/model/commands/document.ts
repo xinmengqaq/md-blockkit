@@ -4,6 +4,7 @@ import { assertNever } from '@/model/assertNever'
 import { createBlockId } from '@/model/ids'
 import {
   createDefaultTableBlock,
+  createDetailsBlock,
   createHeadingBlock,
   createListItem,
   createParagraphBlock,
@@ -144,6 +145,10 @@ const blockText = (block: EditorBlock): string => {
     case 'table':
     case 'divider':
       return ''
+    case 'details':
+      return [block.summaryHtml, ...block.blocks.map(blockText)]
+        .filter(Boolean)
+        .join('<br>')
     default:
       return assertNever(block)
   }
@@ -183,6 +188,8 @@ export const createBlockByType = (type: BlockType): EditorBlock => {
       }
     case 'table':
       return createDefaultTableBlock()
+    case 'details':
+      return createDetailsBlock()
     case 'divider':
       return { id: createBlockId(), type: 'divider' }
   }

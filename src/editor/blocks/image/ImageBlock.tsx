@@ -18,6 +18,8 @@ type ImageBlockProps = {
   block: ImageBlockType
   disabled: boolean
   readOnly: boolean
+  readingMode?: boolean
+  embedded?: boolean
   selected?: boolean
   imageUpload?: EditorImageUpload
   onSelect?: (element: HTMLElement) => void
@@ -30,6 +32,8 @@ export const ImageBlock = ({
   block,
   disabled,
   readOnly,
+  readingMode = false,
+  embedded = false,
   selected,
   imageUpload,
   onSelect,
@@ -71,6 +75,19 @@ export const ImageBlock = ({
     !showPlaceholder
 
   const handleFigureKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (readingMode) {
+      if (
+        event.key === 'Enter' &&
+        !event.shiftKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        event.preventDefault()
+        onView?.()
+      }
+      return
+    }
     if (locked) return
     if (event.nativeEvent.isComposing) return
     if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) {
@@ -85,11 +102,19 @@ export const ImageBlock = ({
   }
 
   const handleDoubleClick = (event: ReactMouseEvent<HTMLElement>) => {
+    if (readingMode) {
+      if (!block.url) return
+      event.preventDefault()
+      onView?.()
+      return
+    }
     if (locked || inlineCropActive) return
     if ((event.target as HTMLElement).closest('button')) return
     event.preventDefault()
     onView?.()
   }
+
+  if (readingMode && !block.url) return null
 
   return (
     <figure
@@ -98,8 +123,13 @@ export const ImageBlock = ({
       className="block-editor__image"
       data-block-focus-target
       style={{ textAlign: block.align, justifyItems }}
-      tabIndex={locked ? undefined : 0}
+      tabIndex={readingMode || !locked ? 0 : undefined}
       onClick={(event) => {
+        if (readingMode) {
+          if ((event.target as HTMLElement).closest('button')) return
+          if (block.url) onView?.()
+          return
+        }
         if (locked) return
         if ((event.target as HTMLElement).closest('button')) return
         if (inlineCropActive) return
@@ -109,6 +139,7 @@ export const ImageBlock = ({
       onDoubleClick={handleDoubleClick}
       onFocus={(event) => {
         if (event.target !== event.currentTarget) return
+        if (readingMode) return
         if (event.currentTarget.dataset.suppressImageSelect === 'true') {
           delete event.currentTarget.dataset.suppressImageSelect
           return
@@ -135,7 +166,7 @@ export const ImageBlock = ({
               {block.url}
             </code>
           ) : null}
-          {!readOnly ? (
+          {!readOnly && !embedded ? (
             <div className="block-editor__image-placeholder-actions">
               {block.url ? (
                 <button

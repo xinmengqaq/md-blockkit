@@ -1,4 +1,9 @@
-import { type MouseEvent as ReactMouseEvent, useEffect, useState } from 'react'
+import {
+  type MouseEvent as ReactMouseEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
 import { useEnterMotion } from '@/motion'
@@ -10,7 +15,7 @@ import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
 import { useImageFileDrop } from '../interactions/useImageFileDrop'
 import { useSelectedEditorImage } from '../blocks/image/useSelectedEditorImage'
 import { ImageViewer } from '../blocks/image/ImageViewer'
-import type { ImageBlock } from '@/model/types'
+import type { EditorBlock, ImageBlock } from '@/model/types'
 import type { DocumentEditorProps } from '../types'
 import { EditorBlockRow } from './EditorBlockRow'
 import { EditorFloatingLayers } from './EditorFloatingLayers'
@@ -24,14 +29,38 @@ type BlockEditorSurfaceProps = Pick<
   DocumentEditorProps,
   'readOnly' | 'disabled' | 'placeholder' | 'className' | 'validateFile'
 > & {
+  hostReadOnly?: boolean
+  readingMode?: boolean
+  showModeToggle?: boolean
+  onToggleMode?: () => void
   model: BlockEditorModel
   interactions: BlockEditorInteractions
   imageUpload: EditorImageUpload
   retainImageUrl?: (previewUrl: string) => () => void
 }
 
+const findImageViewerBlock = (
+  blocks: EditorBlock[],
+  blockId: string,
+): ImageBlock | undefined => {
+  for (const block of blocks) {
+    if (block.id === blockId) {
+      return block.type === 'image' ? block : undefined
+    }
+    if (block.type === 'details') {
+      const nested = findImageViewerBlock(block.blocks, blockId)
+      if (nested) return nested
+    }
+  }
+  return undefined
+}
+
 export const BlockEditorSurface = ({
   readOnly = false,
+  hostReadOnly = readOnly,
+  readingMode = false,
+  showModeToggle = false,
+  onToggleMode,
   disabled = false,
   placeholder = '输入正文',
   className,
@@ -47,11 +76,10 @@ export const BlockEditorSurface = ({
   )
   const [viewerBlockId, setViewerBlockId] = useState<string | null>(null)
   const viewerBlock = viewerBlockId
-    ? model.blocks.find(
-        (block): block is ImageBlock =>
-          block.id === viewerBlockId && block.type === 'image',
-      )
+    ? findImageViewerBlock(model.blocks, viewerBlockId)
     : undefined
+  const canOpenViewer = !disabled && (!readOnly || readingMode)
+  const previousReadingModeRef = useRef(readingMode)
   const selectionDrag = useBlockSelectionDrag(!readOnly && !disabled)
   const {
     clearBlockSelection,
@@ -60,7 +88,7 @@ export const BlockEditorSurface = ({
     setShortcutDrawerOpen,
     setToolbarBlockId,
   } = model
-  const { dismissTextToolbar } = interactions
+  const { dismissContextMenu } = interactions
   const imageDrop = useImageFileDrop({
     model,
     imageUpload,
@@ -82,22 +110,47 @@ export const BlockEditorSurface = ({
       model.setToolbarBlockId(null)
       model.closeInsertMenu(false)
       selectedImage.clear()
-      dismissTextToolbar()
+      dismissContextMenu()
       model.setShortcutDrawerOpen(false)
     },
   })
 
   useEffect(() => {
-    if (!viewerBlock || disabled || readOnly) {
+    if (!viewerBlock || !canOpenViewer) {
       if (viewerBlockId) setViewerBlockId(null)
       return
     }
-  }, [disabled, readOnly, viewerBlock, viewerBlockId])
+  }, [canOpenViewer, viewerBlock, viewerBlockId])
 
   useEffect(() => {
-    if (!viewerBlock?.url || !retainImageUrl || disabled || readOnly) return
+    if (!viewerBlock?.url || !retainImageUrl || !canOpenViewer) return
     return retainImageUrl(viewerBlock.url)
-  }, [disabled, readOnly, retainImageUrl, viewerBlock?.url])
+  }, [canOpenViewer, retainImageUrl, viewerBlock?.url])
+
+  // 切换阅读/编辑模式只清理临时选区与浮层，不改正文和历史。
+  useEffect(() => {
+    if (previousReadingModeRef.current === readingMode) return
+    previousReadingModeRef.current = readingMode
+    clearBlockSelection()
+    closeInsertMenu(false)
+    model.cancelMove()
+    setShortcutDrawerOpen(false)
+    dismissContextMenu()
+    selectedImage.clear()
+    setViewerBlockId(null)
+    if (readingMode) {
+      model.discardTailDraft()
+      window.getSelection()?.removeAllRanges()
+    }
+  }, [
+    clearBlockSelection,
+    closeInsertMenu,
+    dismissContextMenu,
+    model,
+    readingMode,
+    selectedImage,
+    setShortcutDrawerOpen,
+  ])
 
   useEffect(() => {
     if (!disabled) return
@@ -106,12 +159,12 @@ export const BlockEditorSurface = ({
     setToolbarBlockId(null)
     closeInsertMenu(false)
     setShortcutDrawerOpen(false)
-    dismissTextToolbar()
+    dismissContextMenu()
     setViewerBlockId(null)
   }, [
     clearBlockSelection,
     disabled,
-    dismissTextToolbar,
+    dismissContextMenu,
     closeInsertMenu,
     discardTailDraft,
     setShortcutDrawerOpen,
@@ -123,7 +176,7 @@ export const BlockEditorSurface = ({
     model.setToolbarBlockId(null)
     model.closeInsertMenu(false)
     selectedImage.clear()
-    dismissTextToolbar()
+    dismissContextMenu()
     model.selectBlocks(blockIds, blockIds.at(-1) ?? null)
   }
 
@@ -133,7 +186,8 @@ export const BlockEditorSurface = ({
       aria-label="块状 Markdown 编辑器"
       className={cx(
         'block-editor',
-        readOnly && 'block-editor--readonly',
+        hostReadOnly && 'block-editor--readonly',
+        readingMode && 'block-editor--reading',
         blockDrag.dragging && 'block-editor--block-dragging',
         className,
       )}
@@ -144,6 +198,7 @@ export const BlockEditorSurface = ({
           model.handleEditorFocusChange(
             editor.contains(document.activeElement),
           )
+          if (interactions.isContextMenuOpen()) return
           const draftId = model.tailDraftId
           if (!draftId) return
           const draftBlock = Array.from(
@@ -209,10 +264,14 @@ export const BlockEditorSurface = ({
         }
       }}
       onContextMenu={(event: ReactMouseEvent<HTMLDivElement>) =>
-        interactions.openTextToolbarOnContextMenu(event)
+        interactions.handleContextMenu(event)
       }
       onKeyDown={(event) => {
         if (isComposingKeyboardEvent(event.nativeEvent)) return
+        if (event.key === 'Escape' && interactions.isContextMenuOpen()) {
+          // 右键菜单打开时 Esc 先交给菜单/浮层关闭逻辑，不抢先清空块选区。
+          return
+        }
         if (model.moveState) {
           if (event.key === 'Escape') {
             event.preventDefault()
@@ -269,6 +328,7 @@ export const BlockEditorSurface = ({
           model.cancelMove()
         }
         if (
+          event.button === 0 &&
           model.selectedBlockIds.length &&
           target.closest('[data-editor-input]') &&
           !event.ctrlKey &&
@@ -277,7 +337,6 @@ export const BlockEditorSurface = ({
         ) {
           model.clearBlockSelection()
         }
-        interactions.openTextToolbarOnRightMouseDown(event)
       }}
       onPointerCancel={(event) => {
         blockDrag.onPointerCancel(event)
@@ -330,12 +389,14 @@ export const BlockEditorSurface = ({
           feedback={imageUpload.feedback}
         />
       ) : null}
-      {!readOnly ? (
+      {!hostReadOnly && (!readingMode || showModeToggle) ? (
         <EditorUtilityBar
           disabled={disabled}
-          imageUpload={imageUpload}
           interactions={interactions}
           model={model}
+          onToggleMode={onToggleMode}
+          readingMode={readingMode}
+          showModeToggle={showModeToggle}
           validateFile={validateFile}
         />
       ) : null}
@@ -351,17 +412,20 @@ export const BlockEditorSurface = ({
             interactions={interactions}
             model={model}
             placeholder={
-              model.blocks[0]?.id === block.id ||
-              model.tailDraftId === block.id
-                ? placeholder
-                : undefined
+              readingMode
+                ? undefined
+                : model.blocks[0]?.id === block.id ||
+                    model.tailDraftId === block.id
+                  ? placeholder
+                  : undefined
             }
             readOnly={readOnly}
+            readingMode={readingMode}
             selectedImageBlockId={selectedImage.selection?.blockId}
             onClearSelectedImage={selectedImage.clear}
             onSelectImage={selectedImage.select}
             onViewImage={(blockId) => {
-              if (!disabled && !readOnly) setViewerBlockId(blockId)
+              if (canOpenViewer) setViewerBlockId(blockId)
             }}
           />
         ))}
@@ -374,11 +438,11 @@ export const BlockEditorSurface = ({
           model={model}
           selectedImage={selectedImage}
           onViewImage={(blockId) => {
-            if (!disabled) setViewerBlockId(blockId)
+            if (canOpenViewer) setViewerBlockId(blockId)
           }}
         />
       ) : null}
-      {viewerBlock && !disabled && !readOnly ? (
+      {viewerBlock && canOpenViewer ? (
         <ImageViewer
           alt={viewerBlock.alt}
           url={viewerBlock.url}

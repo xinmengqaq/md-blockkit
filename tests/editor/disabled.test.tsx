@@ -91,7 +91,7 @@ describe('disabled 权限', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('阻断工具入口、右键文字工具和表格菜单', () => {
+  it('阻断工具入口、右键菜单和表格菜单', () => {
     const onChange = vi.fn()
     render(
       <DocumentEditor
@@ -122,6 +122,7 @@ describe('disabled 权限', () => {
 
     fireEvent.contextMenu(screen.getByText('正文'))
     expect(screen.queryByRole('toolbar', { name: '文字工具' })).toBeNull()
+    expect(screen.queryByRole('menu')).toBeNull()
 
     fireEvent.contextMenu(screen.getByText('单元格'))
     expect(screen.queryByRole('menu', { name: '表格工具' })).toBeNull()
@@ -219,9 +220,9 @@ describe('disabled 权限', () => {
     expect(screen.queryByRole('dialog', { name: '快捷键概览' })).toBeNull()
   })
 
-  it('disabled 时图片不可选中，表格插入与列宽控件禁用', () => {
+  it('disabled 时图片不可选中，表格加号不渲染且列宽控件禁用', () => {
     const onChange = vi.fn()
-    render(
+    const { container } = render(
       <DocumentEditor
         disabled
         value={'![封面](https://example.com/a.png)\n\n| 单元格 |\n| --- |'}
@@ -232,12 +233,10 @@ describe('disabled 权限', () => {
     fireEvent.click(screen.getByRole('img', { name: '封面' }))
     expect(screen.queryByRole('toolbar', { name: '图片工具' })).toBeNull()
 
+    fireEvent.mouseEnter(screen.getByText('单元格').closest('th')!)
     expect(
-      screen.getByRole('button', { name: '在第 1 行上方插入' }),
-    ).toBeDisabled()
-    expect(
-      screen.getByRole('button', { name: '在第 1 列右侧插入' }),
-    ).toBeDisabled()
+      container.querySelectorAll('.block-editor__table-edge-button'),
+    ).toHaveLength(0)
     const handles = screen.getAllByRole('separator')
     handles.forEach((handle) => {
       expect(handle).toHaveAttribute('aria-disabled', 'true')

@@ -1,16 +1,23 @@
 import type { KeyboardEvent, MutableRefObject } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
+import { text } from '@/text'
 import { getPlainTextFromHtml, isBlockEmpty } from '@/model/blockModel'
-import { mergeParagraphBlocks, moveBlock, removeBlock } from '@/model/commands'
+import { mergeParagraphBlocks, removeBlock } from '@/model/commands'
 import { isCaretNavigationKey } from '@/model/history'
 import type { EditorBlock } from '@/model/types'
 import type { BlockEditorModel } from '../useBlockEditorModel'
+import type { ActionDispatch } from '../actions/types'
 import { splitEditorAtCaret } from '../selection/selectionRange'
 import { toggleInlineTag } from '../selection/inlineFormat'
 import type { EditorSelection } from '../selection/selectionRange'
 
-const selectableBoundaryObjectTypes = new Set(['image', 'table', 'divider'])
+const selectableBoundaryObjectTypes = new Set([
+  'image',
+  'table',
+  'details',
+  'divider',
+])
 
 const isSelectableBoundaryObject = (block: EditorBlock) =>
   selectableBoundaryObjectTypes.has(block.type)
@@ -30,9 +37,11 @@ export const createEditorKeyboardHandlers = (
   runTextCommand: (command: (selection: EditorSelection) => void) => void,
   setTextLink: (value: string) => boolean,
   onSaveShortcut?: () => void,
+  dispatchAction?: ActionDispatch,
 ) => {
   const blockKeyDown =
-    (block: EditorBlock) => (event: KeyboardEvent<HTMLElement>) => {
+    (block: EditorBlock, targetModel: BlockEditorModel = model) =>
+    (event: KeyboardEvent<HTMLElement>) => {
       if (readOnly || disabled) return
       if (isComposingKeyboardEvent(event.nativeEvent)) return
       const modifier = event.ctrlKey || event.metaKey
@@ -55,9 +64,9 @@ export const createEditorKeyboardHandlers = (
         }
         if (key === 'k') {
           event.preventDefault()
-          const value = window.prompt('输入链接地址')
+          const value = window.prompt(text.textMenu.linkPrompt)
           if (value !== null && !setTextLink(value)) {
-            window.alert('链接仅支持 http、https、mailto、站内路径或锚点')
+            window.alert(text.textMenu.linkInvalid)
           }
           return
         }
@@ -77,7 +86,7 @@ export const createEditorKeyboardHandlers = (
         const split = splitEditorAtCaret(event.currentTarget)
         if (!split) return
         event.preventDefault()
-        model.splitTextBlock(block.id, split.beforeHtml, split.afterHtml)
+        targetModel.splitTextBlock(block.id, split.beforeHtml, split.afterHtml)
       }
     }
 
@@ -239,14 +248,12 @@ export const createEditorKeyboardHandlers = (
       (event.key === 'ArrowUp' || event.key === 'ArrowDown')
     ) {
       event.preventDefault()
-      model.commit(
-        moveBlock(
-          model.blocksRef.current,
-          blockId,
-          event.key === 'ArrowUp' ? 'up' : 'down',
-        ),
-      )
-      model.focusBlock(blockId)
+      if (dispatchAction) {
+        void dispatchAction(
+          event.key === 'ArrowUp' ? 'block:move-up' : 'block:move-down',
+          { scope: 'block', blockId },
+        )
+      }
     }
   }
 

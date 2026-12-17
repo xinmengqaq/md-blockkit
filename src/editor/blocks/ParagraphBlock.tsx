@@ -1,4 +1,4 @@
-import { memo, type KeyboardEvent } from 'react'
+import { memo, type KeyboardEvent, type Ref } from 'react'
 
 import { isTypingInputType, type HistoryCommitOptions } from '@/model/history'
 import type { TextBlock } from '@/model/types'
@@ -26,8 +26,10 @@ const ParagraphBlockComponent = ({
 }: ParagraphBlockProps) => {
   const composition = useCompositionTracking(block.html, readOnly || disabled)
   const { ref, dangerouslySetInnerHTML } =
-    useSyncedEditableHtml<HTMLParagraphElement>(block.html)
+    useSyncedEditableHtml<HTMLElement>(block.html)
   const historyKey = `${block.id}:text`
+  const hasBlockContainer = /^\s*<div\b/i.test(block.html)
+  const Tag = hasBlockContainer ? 'div' : 'p'
   const commitInput = (
     editable: HTMLElement,
     options: { skipShortcut?: boolean; historyKey?: string } = {},
@@ -45,8 +47,10 @@ const ParagraphBlockComponent = ({
   }
 
   return (
-    <p
-      ref={ref}
+    <Tag
+      ref={
+        ref as Ref<HTMLParagraphElement> & Ref<HTMLDivElement>
+      }
       className="block-editor__paragraph block-editor__editable"
       contentEditable={!readOnly && !disabled}
       data-editor-input

@@ -1,63 +1,25 @@
-import {
-  Heading1,
-  Heading2,
-  Heading3,
-  Heading4,
-  List,
-  ListChecks,
-  ListOrdered,
-  Pilcrow,
-  Quote,
-} from 'lucide-react'
+import { convertActionDefinitions } from '../actions/definitions'
+import type { BlockType, BlockTypeChoice, HeadingLevel } from '@/model/types'
 
-import type { BlockType, HeadingLevel } from '@/model/types'
-import { text } from '../text'
-
-export const blockTypeActions = [
-  { label: text.blockMenu.convertToParagraph, type: 'paragraph', icon: Pilcrow },
-  {
-    label: text.blockMenu.convertToHeading1,
-    type: 'heading',
-    level: 1,
-    icon: Heading1,
-  },
-  {
-    label: text.blockMenu.convertToHeading2,
-    type: 'heading',
-    level: 2,
-    icon: Heading2,
-  },
-  {
-    label: text.blockMenu.convertToHeading3,
-    type: 'heading',
-    level: 3,
-    icon: Heading3,
-  },
-  {
-    label: text.blockMenu.convertToHeading4,
-    type: 'heading',
-    level: 4,
-    icon: Heading4,
-  },
-  { label: text.blockMenu.convertToQuote, type: 'quote', icon: Quote },
-  {
-    label: text.blockMenu.convertToUnorderedList,
-    type: 'unordered-list',
-    icon: List,
-  },
-  {
-    label: text.blockMenu.convertToOrderedList,
-    type: 'ordered-list',
-    icon: ListOrdered,
-  },
-  {
-    label: text.blockMenu.convertToTaskList,
-    type: 'task-list',
-    icon: ListChecks,
-  },
-] satisfies Array<{
+type BlockTypeAction = {
+  id: string
   label: string
   type: BlockType
   level?: HeadingLevel
-  icon: typeof Pilcrow
-}>
+  icon: (typeof convertActionDefinitions)[number]['icon']
+  choice: BlockTypeChoice
+}
+
+export const blockTypeActions: BlockTypeAction[] = convertActionDefinitions
+  .filter((definition) => definition.choice !== undefined)
+  .map((definition) => {
+    const choice = definition.choice as BlockTypeChoice
+    return {
+      id: definition.id,
+      label: definition.label,
+      type: choice.type,
+      level: choice.level,
+      icon: definition.icon,
+      choice,
+    }
+  })

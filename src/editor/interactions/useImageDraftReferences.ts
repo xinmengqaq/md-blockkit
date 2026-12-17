@@ -27,6 +27,7 @@ const collectReferencedUrls = (
       ) {
         urls.add(block.url)
       }
+      if (block.type === 'details') addBlocks(block.blocks)
     }
   }
   addBlocks(blocks)

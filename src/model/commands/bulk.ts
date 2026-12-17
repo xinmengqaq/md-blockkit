@@ -38,6 +38,12 @@ const applyToBlock = (
     case 'image':
     case 'divider':
       return block
+    case 'details':
+      return {
+        ...block,
+        summaryHtml: wrap(block.summaryHtml, tag),
+        blocks: block.blocks.map((child) => applyToBlock(child, tag)),
+      }
     default:
       return assertNever(block)
   }
@@ -139,7 +145,10 @@ export const getDeleteFocusTarget = (
     .find((block) => !selected.has(block.id))
   const target = successor ?? predecessor ?? nextBlocks[0]
   if (!target) return null
-  const selectOnly = target.type === 'image' || target.type === 'divider'
+  const selectOnly =
+    target.type === 'image' ||
+    target.type === 'divider' ||
+    target.type === 'details'
   return {
     blockId: target.id,
     position: successor || !predecessor ? ('start' as const) : ('end' as const),

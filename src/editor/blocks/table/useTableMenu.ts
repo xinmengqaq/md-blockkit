@@ -98,6 +98,7 @@ export const useTableMenu = ({
     if (disabled) return
     if (activeRow === undefined || activeColumn === undefined || !activeCellId)
       return
+    const targetIds = selectedIds.length ? selectedIds : [activeCellId]
     switch (action) {
       case 'insert-row-before':
         updateAndClose(insertTableRow(block, activeRow, 'before'))
@@ -118,9 +119,9 @@ export const useTableMenu = ({
         updateAndClose(deleteTableColumn(block, activeColumn))
         break
       case 'merge': {
-        const next = mergeTableCells(block, selectedIds)
-        const firstId = selectedIds[0]
-        setSelectedIds(firstId ? [firstId] : [])
+        const next = mergeTableCells(block, targetIds)
+        const firstId = targetIds[0]
+        setSelectedIds([])
         setActiveId(firstId ?? null)
         updateAndClose(next)
         break
@@ -129,7 +130,7 @@ export const useTableMenu = ({
         updateAndClose(splitTableCell(block, activeCellId))
         break
       case 'clear':
-        updateAndClose(clearTableCells(block, selectedIds))
+        updateAndClose(clearTableCells(block, targetIds))
         break
       case 'delete-table':
         closeMenu()

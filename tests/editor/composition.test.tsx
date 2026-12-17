@@ -110,26 +110,25 @@ describe('输入法组合与交互冲突（B6）', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('组合期间 Escape 不关闭文字工具与插入菜单', () => {
+  it('组合期间 Escape 不关闭文字菜单与插入菜单', () => {
     const { unmount } = render(
       <DocumentEditor value="正文" onChange={vi.fn()} />,
     )
     const paragraph = screen.getByText('正文')
     selectText(paragraph)
-    expect(
-      screen.getByRole('toolbar', { name: '文字工具' }),
-    ).toBeInTheDocument()
+    fireEvent.contextMenu(paragraph, { clientX: 20, clientY: 20 })
+    const textMenu = screen.getByRole('menu', { name: '文字操作' })
 
     fireEvent.compositionStart(paragraph)
-    fireEvent.keyDown(paragraph, { key: 'Escape', isComposing: true })
+    fireEvent.keyDown(textMenu, { key: 'Escape', isComposing: true })
     expect(
-      screen.getByRole('toolbar', { name: '文字工具' }),
+      screen.getByRole('menu', { name: '文字操作' }),
     ).toBeInTheDocument()
 
     fireEvent.compositionEnd(paragraph)
-    fireEvent.keyDown(paragraph, { key: 'Escape' })
+    fireEvent.keyDown(textMenu, { key: 'Escape' })
     expect(
-      screen.queryByRole('toolbar', { name: '文字工具' }),
+      screen.queryByRole('menu', { name: '文字操作' }),
     ).not.toBeInTheDocument()
     unmount()
 

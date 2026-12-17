@@ -43,10 +43,14 @@ export function App() {
 
 ## 核心能力
 
-- **写作**：段落、标题、引用、有序列表、无序列表、任务列表、代码块、图片、GFM 表格和分割线。支持行内格式、链接、文字色和背景色。
+- **写作**：段落、标题、引用、有序列表、无序列表、任务列表、代码块、图片、GFM 表格、折叠详情块（`<details>`）和分割线。支持行内格式、链接、文字色和背景色。安全提示框 `div`（边框、背景、内边距和圆角）可导入、渲染并往返保存。
+- **代码高亮**：基于 refractor 官方 common 预设，支持 Go、Rust、C/C++、C#、Java、Kotlin、Swift、PHP、Ruby、Python、SQL、Bash、JavaScript/TypeScript、Markdown、YAML、JSON、HTML/CSS 等约 36 种常见语言，并额外支持 JSX、TSX 和 PowerShell。代码块颜色全部由 `--mbk-code-*` CSS 变量控制。
 - **块操作**：在块旁插入内容，拖动排序，批量复制、剪切、移动、转换或删除。无法保留内容的转换会说明原因。
+- **右键操作**：选中文字后在选区内右键打开文字菜单（格式、链接、颜色、剪切/复制/粘贴）；右键块打开块菜单，常用的转换、插入、副本和移动动作会按使用频率出现在「常用」宫格中。表格单元格内有非折叠文字选区时右键打开文字菜单，否则打开表格菜单。菜单打开后焦点进入首项，支持方向键、Home/End、Enter 与 Esc 逐层关闭；Esc 优先关闭已打开的菜单且不清空块选区；浮层在视口上下空间不足时限制最大高度并内部滚动，保持 8px 视口边距。常用宫格与多选/子菜单按钮均提供完整 `aria-label`。
+- **文字格式与链接**：段落中部的部分选区可连续切换加粗、斜体、下划线、删除线、行内代码并正确显示激活态，再次点击取消对应格式，不生成嵌套同名标签或空标签；部分选区设置、重复设置或取消链接不会产生嵌套、重复或空 `<a>`。
+- **图片与阅读**：图片和表格可在原地调整、查看；`showModeToggle` 可提供进入/退出阅读模式的工具条按钮。阅读模式保留文字选择复制、链接、代码高亮、表格横向滚动、详情展开和点击查看大图，并隐藏编辑控件。
 - **文件与图片**：[导入 Markdown](#导入-markdown) 前预览内容变化；粘贴或拖入图片后，可直接调整宽度、对齐、替代文本和裁剪范围。
-- **宽屏嵌入**：宽表格在块内横向滚动，长代码行自动换行。多个编辑器可在同一页面独立使用。
+- **宽屏嵌入**：宽表格在块内横向滚动，长代码行自动换行；表格列宽手柄按真实列边界定位并随横向滚动、合并单元格和列宽变化更新。多个编辑器可在同一页面独立使用。
 
 ## 组件参数
 
@@ -59,9 +63,34 @@ export function App() {
 | `value` | `string` | **必填**。当前文档的 Markdown 全文 |
 | `onChange` | `(value: string) => void` | **必填**。接收修改后的 Markdown 全文 |
 | `onSaveShortcut` | `() => void` | 按下 `Ctrl+S` / `Cmd+S` 时通知宿主，由宿主执行保存 |
-| `readOnly` | `boolean` | 默认 `false`。只读展示，隐藏编辑工具 |
+| `readOnly` | `boolean` | 默认 `false`。宿主强制只读，隐藏编辑工具且不显示模式切换按钮 |
 | `disabled` | `boolean` | 默认 `false`。保留工具条，禁用编辑和图片操作 |
+| `mode` | `'edit' \| 'read'` | 可选受控模式；传入后由宿主控制，切换按钮只调用 `onModeChange` |
+| `defaultMode` | `'edit' \| 'read'` | 默认 `'edit'`。非受控模式下的初始模式 |
+| `onModeChange` | `(mode: EditorMode) => void` | 请求切换模式时调用；不传时非受控模式仍可内部切换 |
+| `showModeToggle` | `boolean` | 默认 `false`。为 `true` 且非 `readOnly` 时在工具条显示进入/退出阅读模式按钮 |
 | `placeholder` | `string` | 默认 `'输入正文'`。自定义空白处的输入提示 |
+
+### 阅读模式
+
+`mode` 可选且受控；不传时使用 `defaultMode` 初始化的内部状态。有效只读状态为 `readOnly || mode === 'read'`，阅读模式根节点带有 `.block-editor--reading` 类。`readOnly` 仍是宿主强制只读，不显示模式切换按钮。
+
+阅读模式下隐藏块旁加号、块柄、多选工具条、插入菜单、悬停/选中框、表格边缘加号与列宽手柄、图片编辑工具条和空块占位；段落、标题、引用、列表正常排版，代码块保留高亮与展开/收起（语言名显示为普通文本），头部左侧为语言名（过长省略），右侧提供高对比度纯图标复制按钮（默认 Copy 图标，完整 `aria-label`/`title` 为「复制代码」，不显示可见文案，复制完整代码，不依赖折叠状态；成功后约 1.6 秒内短暂切换为 Check 图标后恢复，失败时不提示用户，不触发 `onChange`），表格保留边框并在自身区域横向滚动，`<details>` 可点击展开/收起，支持原生文字选择复制、链接点击；图片点击可打开大图查看器。切换模式不清空正文和历史，只清理临时选区，不触发 `onChange`。
+
+```tsx
+<DocumentEditor
+  value={doc}
+  onChange={setDoc}
+  defaultMode="edit"
+  onModeChange={(mode) => console.log(mode)}
+  showModeToggle
+/>
+```
+
+### 详情块与提示框
+
+- **详情块**：Markdown 中的平衡 `<details[ open]>...</details>` 会解析为内部详情块，`<summary>` 按安全行内 HTML 保留，内部 Markdown 递归解析；默认无 `open` 时收起，有 `open` 时展开。编辑态和阅读模式点击 `summary` 都只切换当前视图，不改写 Markdown、不触发 `onChange`；编辑态点击摘要不会被块选区拖拽抢占，摘要可点击编辑并按输入提交，展开后可编辑内部段落、标题、引用、列表、代码和表格；阅读模式展开后切回编辑模式保留当前展开视图状态（不写回 Markdown `open`）。外层详情块作为整块参与移动、复制、删除、转换限制和撤销，内部块暂不提供块柄、块旁加号、多选和拖拽；内部图片仅保留展示和往返，不提供上传/裁剪。非空详情块禁止转换为段落、表格、分割线等有损目标。
+- **提示框**：HTML 块中的安全 `div` 容器及 `border-left`、`background`/`background-color`、`padding`、`border-radius`、`font-weight`、`color`、`text-align`、`width` 等受限样式会被保留并参与 Markdown 导入/导出往返；`url(`、`expression`、`var(`、`position`、`display`、脚本和事件属性会被剔除。
 
 ### 文件与图片
 
@@ -304,7 +333,7 @@ export function App() {
 
 ### 文字与背景色板
 
-`colorSwatches` 只决定文字工具条显示哪些颜色，不会移除已有文档中的其他合法颜色。文字色和背景色可以分别设置。
+`colorSwatches` 只决定文字右键菜单显示哪些颜色，不会移除已有文档中的其他合法颜色。文字色和背景色可以分别设置。
 
 ```tsx
 <DocumentEditor
@@ -319,9 +348,11 @@ export function App() {
 
 支持 `#rgb`、`#rrggbb`、`#rrggbbaa`、`rgb()` 和 `hsl()`，不合法的值会被过滤。
 
+块右键菜单的「常用」宫格会记录成功执行过的转换、插入、创建副本和移动动作，数据保存在同源 `localStorage` 的 `mbk:action-usage` 中，不包含正文内容；没有历史时菜单只显示固定的剪切、复制、粘贴和删除。
+
 ### 主题
 
-引入 `md-blockkit/style.css` 后，覆盖 `--mbk-*` 变量即可调整编辑器界面。完整列表见 [variables.css](./src/styles/variables.css)。
+引入 `md-blockkit/style.css` 后，覆盖 `--mbk-*` 变量即可调整编辑器界面。完整列表见 [variables.css](./src/styles/variables.css)。代码块外壳、控件和 token 颜色使用 `--mbk-code-*` 变量，默认值保持现有深色外观；`--mbk-code-bg`、`--mbk-code-text` 与 token 颜色需要同时覆盖，只改背景不改文字/高亮会导致对比度不足。
 
 ```css
 :root {
@@ -334,6 +365,47 @@ export function App() {
   --mbk-color-danger: #b63b3b;
   --mbk-radius-md: 4px;
 }
+```
+
+浅色代码块示例：
+
+```css
+:root {
+  --mbk-code-bg: #f6f8fa;
+  --mbk-code-header-bg: #eaeef2;
+  --mbk-code-border: #d0d7de;
+  --mbk-code-divider: #d0d7de;
+  --mbk-code-text: #1f2328;
+  --mbk-code-muted: #57606a;
+  --mbk-code-control-hover-bg: #d8dee4;
+  --mbk-code-control-hover-text: #1f2328;
+  --mbk-code-caret: #1f2328;
+  --mbk-code-token-comment: #6e7781;
+  --mbk-code-token-punctuation: #1f2328;
+  --mbk-code-token-constant: #cf222e;
+  --mbk-code-token-number: #0550ae;
+  --mbk-code-token-string: #0a3069;
+  --mbk-code-token-operator: #0550ae;
+  --mbk-code-token-keyword: #cf222e;
+  --mbk-code-token-function: #8250df;
+  --mbk-code-token-variable: #953800;
+}
+```
+
+也可以只在某个编辑器外套一层类名覆盖变量，实现单实例主题：
+
+```css
+.light-code-editor {
+  --mbk-code-bg: #f6f8fa;
+  --mbk-code-text: #1f2328;
+  --mbk-code-token-keyword: #cf222e;
+}
+```
+
+```tsx
+<div className="light-code-editor">
+  <DocumentEditor value={doc} onChange={setDoc} />
+</div>
 ```
 
 ### 动效与滚动联动

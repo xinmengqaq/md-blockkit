@@ -162,6 +162,49 @@ export const getClipboardPaste = (
 }
 
 
+export const readClipboardSource = async (): Promise<ClipboardSource | null> => {
+  if (typeof navigator === 'undefined' || !navigator.clipboard) return null
+  const clipboard = navigator.clipboard
+  const data = new Map<string, string>()
+  if (typeof clipboard.read === 'function') {
+    try {
+      const items = await clipboard.read()
+      for (const item of items) {
+        for (const type of item.types) {
+          if (
+            type !== 'text/plain' &&
+            type !== 'text/html' &&
+            type !== 'text/markdown'
+          ) {
+            continue
+          }
+          try {
+            const blob = await item.getType(type)
+            data.set(type, await blob.text())
+          } catch {
+            // 单个类型读取失败时继续读取其他类型
+          }
+        }
+      }
+    } catch {
+      // 读取富剪贴板失败时退回纯文本读取
+    }
+  }
+  if (data.size === 0 && typeof clipboard.readText === 'function') {
+    try {
+      const text = await clipboard.readText()
+      if (text) data.set('text/plain', text)
+    } catch {
+      return null
+    }
+  }
+  if (data.size === 0) return null
+  return {
+    types: Array.from(data.keys()),
+    getData: (type: string) => data.get(type) ?? '',
+  }
+}
+
 export const writeBlocksToClipboard = async (
   blocks: EditorBlock[],
 ): Promise<boolean> => {

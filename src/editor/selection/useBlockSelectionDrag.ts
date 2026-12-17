@@ -52,7 +52,7 @@ const isSelectionStart = (target: HTMLElement) =>
   Boolean(
     target.closest('.block-editor__document') &&
     !target.closest(
-      '[data-editor-input],button,input,textarea,select,[role="toolbar"],.block-editor__shortcut-drawer,.block-editor__image',
+      '[data-editor-input],button,input,textarea,select,[role="toolbar"],[role="separator"],.block-editor__shortcut-drawer,.block-editor__image,details,summary,[data-details-summary-input],[data-details-inner-id],.block-editor__table-resize-handle,.block-editor__table-resize-controls,.block-editor__table-edge-controls,.block-editor__table-edge-button,.block-editor__table-menu',
     ),
   )
 

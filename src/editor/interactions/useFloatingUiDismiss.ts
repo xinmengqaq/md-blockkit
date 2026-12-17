@@ -2,10 +2,13 @@ import { type MutableRefObject, useCallback, useEffect } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
 import type { BlockEditorModel } from '../useBlockEditorModel'
-import type { EditorSelection } from '../selection/selectionRange'
+import type {
+  DismissContextMenuOptions,
+  EditorContextMenuState,
+} from './useEditorContextMenus'
 
 const floatingUiInteractiveSelector = [
-  '.block-editor__text-toolbar',
+  '.block-editor__context-menu',
   '.block-editor__block-toolbar',
   '.block-editor__block-menu',
   '.block-editor__block-submenu',
@@ -20,29 +23,39 @@ const floatingUiInteractiveSelector = [
 
 export const useFloatingUiDismiss = (
   model: BlockEditorModel,
-  textSelection: EditorSelection | null,
-  textSelectionRef: MutableRefObject<EditorSelection | null>,
-  dismissTextToolbar: () => void,
+  contextMenu: EditorContextMenuState | null,
+  contextMenuRef: MutableRefObject<EditorContextMenuState | null>,
+  dismissContextMenu: (options?: DismissContextMenuOptions) => void,
 ) => {
-  const dismissFloatingUi = useCallback(() => {
-    if (textSelectionRef.current) dismissTextToolbar()
-    model.setToolbarBlockId(null)
-    model.closeInsertMenu(false)
-    model.setShortcutDrawerOpen(false)
-  }, [dismissTextToolbar, model, textSelectionRef])
+  const dismissFloatingUi = useCallback(
+    (options?: { restoreFocus?: boolean }) => {
+      if (contextMenuRef.current) {
+        if (options?.restoreFocus) {
+          dismissContextMenu({ keepSelection: true, restoreFocus: true })
+        } else {
+          dismissContextMenu()
+        }
+      }
+      model.setToolbarBlockId(null)
+      model.closeInsertMenu(false)
+      model.setShortcutDrawerOpen(false)
+    },
+    [contextMenuRef, dismissContextMenu, model],
+  )
 
   useEffect(() => {
     const hasOpenFloatingUi = Boolean(
-      textSelection ||
-      model.toolbarBlockId ||
-      model.insertMenu ||
-      model.shortcutDrawerOpen,
+      contextMenu ||
+        model.toolbarBlockId ||
+        model.insertMenu ||
+        model.shortcutDrawerOpen,
     )
     if (!hasOpenFloatingUi) return
     const closeOnPointerDown = (event: PointerEvent) => {
       const target = event.target
       if (!(target instanceof Element)) return
       if (target.closest(floatingUiInteractiveSelector)) return
+      if (event.button === 2 && target.closest('.block-editor')) return
       dismissFloatingUi()
     }
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
@@ -55,7 +68,7 @@ export const useFloatingUiDismiss = (
       }
       event.preventDefault()
       event.stopPropagation()
-      dismissFloatingUi()
+      dismissFloatingUi({ restoreFocus: true })
     }
     document.addEventListener('pointerdown', closeOnPointerDown, true)
     document.addEventListener('keydown', closeOnEscape)
@@ -63,7 +76,7 @@ export const useFloatingUiDismiss = (
       document.removeEventListener('pointerdown', closeOnPointerDown, true)
       document.removeEventListener('keydown', closeOnEscape)
     }
-  }, [dismissFloatingUi, model, textSelection])
+  }, [dismissFloatingUi, model, contextMenu])
 
   return dismissFloatingUi
 }

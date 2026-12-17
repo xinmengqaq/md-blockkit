@@ -1,11 +1,14 @@
 import {
+  type FocusEvent as ReactFocusEvent,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type MutableRefObject,
   memo,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react'
 import { Plus } from 'lucide-react'
 
@@ -17,10 +20,17 @@ import {
   setTableCellsAlignment,
 } from '@/model/commands'
 import { isTypingInputType, type HistoryCommitOptions } from '@/model/history'
-import type { TableBlock as TableBlockType, TextAlign } from '@/model/types'
-import { TableToolbar } from './TableToolbar'
+import type {
+  TableBlock as TableBlockType,
+  TableCell,
+  TextAlign,
+} from '@/model/types'
+import { isPointInsideTextSelection } from '@/editor/selection/contextMenuHit'
+import { getEditorSelection } from '@/editor/selection/selectionRange'
 import { useCompositionTracking } from '@/editor/selection/useCompositionTracking'
 import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
+import { text } from '@/text'
+import { TableToolbar } from './TableToolbar'
 import { useTableColumnResize } from './useTableColumnResize'
 import { useTableMenu } from './useTableMenu'
 import { useTableSelection } from './useTableSelection'
@@ -32,6 +42,7 @@ type TableBlockProps = {
   onChange: (block: TableBlockType, options?: HistoryCommitOptions) => void
   onDelete: () => void
   onRevertHistoryGroup?: (key: string) => void
+  onDismissContextMenu?: () => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
 }
 
@@ -108,6 +119,15 @@ const TableCellEditable = ({
   )
 }
 
+type EdgePositions = {
+  cellId: string
+  row: { left: number; top: number }
+  column: { left: number; top: number }
+}
+
+const clampPosition = (value: number, min: number, max: number) =>
+  max > min ? Math.min(Math.max(value, min), max) : value
+
 const TableBlockComponent = ({
   block,
   disabled,
@@ -115,10 +135,16 @@ const TableBlockComponent = ({
   onChange,
   onDelete,
   onRevertHistoryGroup,
+  onDismissContextMenu,
   onKeyDown,
 }: TableBlockProps) => {
   const wrapRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
   const composingCellRef = useRef<string | null>(null)
+  const columnWidthsRef = useRef<number[]>([])
+  const [columnEdges, setColumnEdges] = useState<
+    Array<{ left: number; visible: boolean }>
+  >([])
   const locked = readOnly || disabled
   const selection = useTableSelection(block)
   const { beginColumnDrag } = useTableColumnResize(
@@ -144,14 +170,258 @@ const TableBlockComponent = ({
     onChange,
     onDelete,
   })
-  const { clearSelection } = selection
+  const { clearRange, clearSelection, setActiveId } = selection
   const { closeMenu } = menu
+  const [currentCellId, setCurrentCellId] = useState<string | null>(null)
+  const [edgePositions, setEdgePositions] = useState<EdgePositions | null>(
+    null,
+  )
+  const currentArea = currentCellId
+    ? areas.find((area) => area.cell.id === currentCellId)
+    : undefined
 
   useEffect(() => {
     if (!locked) return
     clearSelection()
     closeMenu()
+    setCurrentCellId(null)
+    setEdgePositions(null)
   }, [clearSelection, closeMenu, locked])
+
+  useEffect(() => {
+    if (currentCellId && !currentArea) {
+      setCurrentCellId(null)
+      setEdgePositions(null)
+    }
+  }, [currentArea, currentCellId])
+
+  // 表格外点击或表格内文字选区出现时，清理残留的单元格范围选区。
+  useEffect(() => {
+    if (locked || !selection.selectedIds.length) return
+    const handleOutsidePointerDown = (event: Event) => {
+      const wrap = wrapRef.current
+      if (wrap && event.target instanceof Node && wrap.contains(event.target))
+        return
+      clearRange()
+    }
+    document.addEventListener('pointerdown', handleOutsidePointerDown, true)
+    document.addEventListener('mousedown', handleOutsidePointerDown, true)
+    document.addEventListener('click', handleOutsidePointerDown, true)
+    return () => {
+      document.removeEventListener(
+        'pointerdown',
+        handleOutsidePointerDown,
+        true,
+      )
+      document.removeEventListener('mousedown', handleOutsidePointerDown, true)
+      document.removeEventListener('click', handleOutsidePointerDown, true)
+    }
+  }, [clearRange, locked, selection.selectedIds.length])
+
+  useEffect(() => {
+    if (locked) return
+    const handleSelectionChange = () => {
+      const wrap = wrapRef.current
+      if (!wrap) return
+      const editor = wrap.closest<HTMLElement>('.block-editor')
+      const textSelection = getEditorSelection(editor ?? null)
+      if (
+        !textSelection ||
+        textSelection.range.collapsed ||
+        !wrap.contains(textSelection.editable)
+      ) {
+        return
+      }
+      const cellElement = textSelection.editable.closest<HTMLElement>(
+        '[data-table-cell-id]',
+      )
+      const cellId = cellElement?.dataset.tableCellId
+      if (!cellId) return
+      // 文字选区和单元格范围选区互斥：出现非折叠文字选区即清除单元格高亮。
+      clearRange()
+      setActiveId(cellId)
+    }
+    document.addEventListener('selectionchange', handleSelectionChange)
+    return () =>
+      document.removeEventListener('selectionchange', handleSelectionChange)
+  }, [clearRange, locked, setActiveId])
+
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current
+    if (!scroll) return
+    const measureColumns = () => {
+      const scrollRect = scroll.getBoundingClientRect()
+      const viewportWidth = scrollRect.width
+      const table = scroll.querySelector<HTMLTableElement>('table')
+      const boundaries = new Map<number, { total: number; count: number }>()
+      const addBoundary = (index: number, value: number) => {
+        if (!Number.isFinite(value)) return
+        const current = boundaries.get(index)
+        if (current) {
+          current.total += value
+          current.count += 1
+        } else {
+          boundaries.set(index, { total: value, count: 1 })
+        }
+      }
+      if (table) {
+        const rows = Array.from(table.rows)
+        const occupied: Array<Set<number>> = rows.map(() => new Set<number>())
+        rows.forEach((row, rowIndex) => {
+          let column = 0
+          Array.from(row.cells).forEach((cell) => {
+            while (occupied[rowIndex]?.has(column)) column += 1
+            const colSpan = Math.max(1, cell.colSpan || 1)
+            const rowSpan =
+              cell.rowSpan === 0
+                ? Math.max(1, rows.length - rowIndex)
+                : Math.max(1, cell.rowSpan || 1)
+            const rect = cell.getBoundingClientRect()
+            const left = rect.left - scrollRect.left
+            const right = rect.right - scrollRect.left
+            addBoundary(column, left)
+            addBoundary(column + colSpan, right)
+            for (
+              let occupiedRow = rowIndex;
+              occupiedRow < Math.min(rows.length, rowIndex + rowSpan);
+              occupiedRow += 1
+            ) {
+              for (
+                let occupiedColumn = column;
+                occupiedColumn < column + colSpan;
+                occupiedColumn += 1
+              ) {
+                occupied[occupiedRow]?.add(occupiedColumn)
+              }
+            }
+            column += colSpan
+          })
+        })
+      }
+      const totalColumns = dimensions.columns
+      const values: Array<number | null> = Array.from(
+        { length: totalColumns + 1 },
+        (_, index) => {
+          const entry = boundaries.get(index)
+          return entry ? entry.total / entry.count : null
+        },
+      )
+      if (values[0] == null) values[0] = 0
+      if (values[totalColumns] == null) {
+        const tableRect = table?.getBoundingClientRect()
+        values[totalColumns] = tableRect
+          ? tableRect.right - scrollRect.left
+          : viewportWidth || (values[0] ?? 0)
+      }
+      for (let index = 0; index < values.length; index += 1) {
+        if (values[index] != null) continue
+        let next = index + 1
+        while (next < values.length && values[next] == null) next += 1
+        let previous = index - 1
+        while (previous >= 0 && values[previous] == null) previous -= 1
+        const startValue = previous >= 0 ? (values[previous] ?? 0) : 0
+        const endValue =
+          next < values.length ? (values[next] ?? startValue) : startValue
+        const ratio = next > previous ? (index - previous) / (next - previous) : 0
+        values[index] = startValue + (endValue - startValue) * ratio
+      }
+      const edges = Array.from({ length: totalColumns }, (_, index) => {
+        const left = values[index + 1] ?? values[0] ?? 0
+        return {
+          left,
+          visible:
+            viewportWidth <= 0 || (left >= -4 && left <= viewportWidth + 4),
+        }
+      })
+      columnWidthsRef.current = Array.from(
+        { length: totalColumns },
+        (_, index) => {
+          const start = values[index] ?? 0
+          const end = values[index + 1] ?? start
+          return Math.max(0, end - start)
+        },
+      )
+      setColumnEdges((previous) => {
+        if (
+          previous.length === edges.length &&
+          previous.every(
+            (edge, index) =>
+              edge.left === edges[index].left &&
+              edge.visible === edges[index].visible,
+          )
+        ) {
+          return previous
+        }
+        return edges
+      })
+    }
+    measureColumns()
+    scroll.addEventListener('scroll', measureColumns, { passive: true })
+    window.addEventListener('resize', measureColumns)
+    let observer: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(measureColumns)
+      observer.observe(scroll)
+      const table = scroll.querySelector('table')
+      if (table) observer.observe(table)
+    }
+    return () => {
+      scroll.removeEventListener('scroll', measureColumns)
+      window.removeEventListener('resize', measureColumns)
+      observer?.disconnect()
+    }
+  }, [block, dimensions.columns])
+
+  useLayoutEffect(() => {
+    if (locked || !currentArea || !currentCellId) {
+      setEdgePositions(null)
+      return
+    }
+    const wrap = wrapRef.current
+    const scroll = scrollRef.current
+    if (!wrap || !scroll) {
+      setEdgePositions(null)
+      return
+    }
+    const measure = () => {
+      const cellElement = Array.from(
+        scroll.querySelectorAll<HTMLElement>('[data-table-cell-id]'),
+      ).find((element) => element.dataset.tableCellId === currentCellId)
+      if (!cellElement) {
+        setEdgePositions(null)
+        return
+      }
+      const wrapRect = wrap.getBoundingClientRect()
+      const scrollRect = scroll.getBoundingClientRect()
+      const cellRect = cellElement.getBoundingClientRect()
+      const scrollLeft = scrollRect.left - wrapRect.left
+      const scrollTop = scrollRect.top - wrapRect.top
+      const scrollRight = scrollRect.right - wrapRect.left
+      const scrollBottom = scrollRect.bottom - wrapRect.top
+      const columnLeft = clampPosition(
+        cellRect.right - wrapRect.left,
+        scrollLeft + 8,
+        scrollRight - 8,
+      )
+      const rowTop = clampPosition(
+        cellRect.bottom - wrapRect.top,
+        scrollTop + 8,
+        scrollBottom - 8,
+      )
+      setEdgePositions({
+        cellId: currentCellId,
+        row: { left: scrollLeft, top: rowTop },
+        column: { left: columnLeft, top: scrollTop },
+      })
+    }
+    measure()
+    scroll.addEventListener('scroll', measure, { passive: true })
+    window.addEventListener('resize', measure)
+    return () => {
+      scroll.removeEventListener('scroll', measure)
+      window.removeEventListener('resize', measure)
+    }
+  }, [block, currentArea, currentCellId, locked])
 
   const commitCell = (
     cellId: string,
@@ -163,7 +433,7 @@ const TableBlockComponent = ({
       {
         ...block,
         rows: block.rows.map((currentRow) =>
-          currentRow.map((currentCell) =>
+          currentRow.map((currentCell: TableCell) =>
             currentCell.id === cellId
               ? { ...currentCell, html: editable.innerHTML }
               : currentCell,
@@ -211,20 +481,66 @@ const TableBlockComponent = ({
     onKeyDown(event)
   }
 
-  const handleContextMenu = (event: ReactMouseEvent, cellId: string) => {
-    event.preventDefault()
-    if (selection.selectedIds.includes(cellId)) {
-      selection.setActiveId(cellId)
-      menu.setMenuOpen(true)
+  const handleCellContextMenu = (
+    event: ReactMouseEvent<HTMLTableCellElement>,
+    cellId: string,
+  ) => {
+    if (locked) return
+    const editable = event.currentTarget.querySelector<HTMLElement>(
+      '[data-table-cell-input]',
+    )
+    const editor =
+      wrapRef.current?.closest<HTMLElement>('.block-editor') ?? null
+    const textSelection = getEditorSelection(editor)
+    if (
+      editable &&
+      textSelection &&
+      textSelection.editable === editable &&
+      isPointInsideTextSelection(
+        textSelection,
+        event.clientX,
+        event.clientY,
+        event.target as Element,
+      )
+    ) {
+      // 交给全局右键菜单按文字选区打开文字菜单，不能同时打开表格菜单。
+      closeMenu()
       return
     }
-    selection.selectCell(cellId, event.shiftKey, true)
+    event.preventDefault()
+    event.stopPropagation()
+    // 清掉旧文字选区和全局菜单，避免两个菜单同时存在。
+    onDismissContextMenu?.()
+    selection.prepareContextMenu(cellId)
     menu.setMenuOpen(true)
   }
 
+  const handleWrapBlur = (event: ReactFocusEvent<HTMLDivElement>) => {
+    const wrap = wrapRef.current
+    const next = event.relatedTarget
+    if (wrap && next instanceof Node && wrap.contains(next)) return
+    setCurrentCellId(null)
+    setEdgePositions(null)
+    if (selection.selectedIds.length) clearRange()
+  }
+
+  const actionCellIds = selection.selectedIds.length
+    ? selection.selectedIds
+    : activeCell
+      ? [activeCell.id]
+      : []
+
   return (
-    <div ref={wrapRef} className="block-editor__table-wrap">
-      <div className="block-editor__table-scroll">
+    <div
+      ref={wrapRef}
+      className="block-editor__table-wrap"
+      onBlur={handleWrapBlur}
+      onMouseLeave={() => {
+        setCurrentCellId(null)
+        setEdgePositions(null)
+      }}
+    >
+      <div ref={scrollRef} className="block-editor__table-scroll">
         <table className="block-editor__table">
           {block.columnWidths.some(Boolean) ? (
             <colgroup>
@@ -248,14 +564,40 @@ const TableBlockComponent = ({
                           : undefined
                       }
                       colSpan={cell.colspan}
+                      data-table-cell-id={cell.id}
                       rowSpan={cell.rowspan}
                       style={{ textAlign: cell.align }}
-                      onClick={(event) =>
-                        !locked && selection.selectCell(cell.id, event.shiftKey)
-                      }
+                      onClick={(event) => {
+                        if (locked) return
+                        if (event.shiftKey) {
+                          event.preventDefault()
+                          window.getSelection()?.removeAllRanges()
+                          selection.selectCellRange(cell.id)
+                          return
+                        }
+                        selection.focusCell(cell.id)
+                      }}
                       onContextMenu={(event) =>
-                        !locked && handleContextMenu(event, cell.id)
+                        handleCellContextMenu(event, cell.id)
                       }
+                      onFocus={() => {
+                        if (locked) return
+                        setCurrentCellId(cell.id)
+                        setActiveId(cell.id)
+                      }}
+                      onMouseDown={(event) => {
+                        if (locked || event.button !== 0 || !event.shiftKey)
+                          return
+                        event.preventDefault()
+                        window.getSelection()?.removeAllRanges()
+                        selection.selectCellRange(cell.id)
+                      }}
+                      onMouseEnter={() => {
+                        if (!locked) setCurrentCellId(cell.id)
+                      }}
+                      onMouseOver={() => {
+                        if (!locked) setCurrentCellId(cell.id)
+                      }}
                     >
                       <TableCellEditable
                         cellId={cell.id}
@@ -278,79 +620,106 @@ const TableBlockComponent = ({
 
       {!readOnly ? (
         <>
-          <div className="block-editor__table-row-controls" aria-hidden="false">
-            {Array.from({ length: dimensions.rows + 1 }, (_, index) => (
+          {!locked &&
+          currentArea &&
+          currentCellId &&
+          edgePositions?.cellId === currentCellId ? (
+            <div className="block-editor__table-edge-controls">
               <button
-                key={index}
-                aria-label={
-                  index === 0 ? '在第 1 行上方插入' : `在第 ${index} 行下方插入`
-                }
-                className="block-editor__table-edge-button"
+                aria-label={text.table.insertRowAfter(
+                  currentArea.row + currentArea.cell.rowspan,
+                )}
+                className="block-editor__table-edge-button block-editor__table-edge-button--row"
+                data-table-edge="row"
                 disabled={disabled}
-                style={{ top: `${(index / dimensions.rows) * 100}%` }}
-                title="插入行"
+                style={{
+                  left: edgePositions.row.left,
+                  top: edgePositions.row.top,
+                }}
+                title={text.table.insertRowTitle}
                 type="button"
                 onClick={() => {
                   if (locked) return
                   onChange(
                     insertTableRow(
                       block,
-                      Math.max(0, index - 1),
-                      index === 0 ? 'before' : 'after',
+                      currentArea.row + currentArea.cell.rowspan - 1,
+                      'after',
                     ),
                   )
                 }}
               >
                 <Plus aria-hidden="true" />
               </button>
-            ))}
-          </div>
-          <div className="block-editor__table-column-controls">
-            {Array.from({ length: dimensions.columns }, (_, index) => (
               <button
-                key={index}
-                aria-label={`在第 ${index + 1} 列右侧插入`}
-                className="block-editor__table-edge-button"
+                aria-label={text.table.insertColumnAfter(
+                  currentArea.column + currentArea.cell.colspan,
+                )}
+                className="block-editor__table-edge-button block-editor__table-edge-button--column"
+                data-table-edge="column"
                 disabled={disabled}
-                style={{ left: `${((index + 1) / dimensions.columns) * 100}%` }}
-                title="插入列"
+                style={{
+                  left: edgePositions.column.left,
+                  top: edgePositions.column.top,
+                }}
+                title={text.table.insertColumnTitle}
                 type="button"
                 onClick={() => {
                   if (locked) return
-                  onChange(insertTableColumn(block, index, 'after'))
+                  onChange(
+                    insertTableColumn(
+                      block,
+                      currentArea.column + currentArea.cell.colspan - 1,
+                      'after',
+                    ),
+                  )
                 }}
               >
                 <Plus aria-hidden="true" />
               </button>
-            ))}
-          </div>
+            </div>
+          ) : null}
           <div className="block-editor__table-resize-controls">
-            {Array.from({ length: dimensions.columns }, (_, index) => (
-              <div
-                key={index}
-                aria-disabled={disabled || undefined}
-                aria-label={`调整第 ${index + 1} 列宽度`}
-                aria-orientation="vertical"
-                className="block-editor__table-resize-handle"
-                role="separator"
-                style={{ left: `${((index + 1) / dimensions.columns) * 100}%` }}
-                tabIndex={disabled ? -1 : 0}
-                onMouseDown={(event) => {
-                  if (locked) return
-                  event.preventDefault()
-                  beginColumnDrag(
-                    index,
-                    event.clientX,
-                    Number.parseInt(block.columnWidths[index] ?? '', 10) || 160,
-                  )
-                }}
-              />
-            ))}
+            {Array.from({ length: dimensions.columns }, (_, index) => {
+              const edge = columnEdges[index]
+              const measuredWidth = columnWidthsRef.current[index] ?? 0
+              return (
+                <div
+                  key={index}
+                  aria-disabled={disabled || undefined}
+                  aria-label={`调整第 ${index + 1} 列宽度`}
+                  aria-orientation="vertical"
+                  className="block-editor__table-resize-handle"
+                  role="separator"
+                  style={{
+                    left:
+                      edge && Number.isFinite(edge.left)
+                        ? `${edge.left}px`
+                        : `${((index + 1) / dimensions.columns) * 100}%`,
+                    visibility: edge && !edge.visible ? 'hidden' : undefined,
+                    pointerEvents: edge && !edge.visible ? 'none' : undefined,
+                  }}
+                  tabIndex={disabled ? -1 : 0}
+                  onMouseDown={(event) => {
+                    if (locked) return
+                    event.preventDefault()
+                    beginColumnDrag(
+                      index,
+                      event.clientX,
+                      measuredWidth > 0
+                        ? Math.round(measuredWidth)
+                        : Number.parseInt(block.columnWidths[index] ?? '', 10) ||
+                            160,
+                    )
+                  }}
+                />
+              )
+            })}
           </div>
           {menu.menuOpen && activeCell ? (
             <TableToolbar
               alignment={activeCell.align}
-              canMerge={selection.selectedIds.length > 1}
+              canMerge={actionCellIds.length > 1}
               canSplit={activeCell.rowspan > 1 || activeCell.colspan > 1}
               disabled={disabled}
               hasHeader={block.hasHeader}
@@ -358,11 +727,7 @@ const TableBlockComponent = ({
               onAlignment={(alignment: TextAlign) => {
                 if (locked) return
                 onChange(
-                  setTableCellsAlignment(
-                    block,
-                    selection.selectedIds,
-                    alignment,
-                  ),
+                  setTableCellsAlignment(block, actionCellIds, alignment),
                 )
                 menu.closeMenu()
               }}

@@ -22,11 +22,17 @@ export type ValidateFile = (
   request: FileValidateRequest,
 ) => FileValidateDecision | Promise<FileValidateDecision>
 
+export type EditorMode = 'edit' | 'read'
+
 export type DocumentEditorProps = {
   value: string
   onChange: (value: string) => void
   readOnly?: boolean
   disabled?: boolean
+  mode?: EditorMode
+  defaultMode?: EditorMode
+  onModeChange?: (mode: EditorMode) => void
+  showModeToggle?: boolean
   legacyPaste?: boolean
   legacyImageFlow?: boolean
   placeholder?: string

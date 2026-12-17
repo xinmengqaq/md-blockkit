@@ -31,6 +31,9 @@ export const inlineHtmlNodeToMarkdown = (node: Node): string => {
       return '  \n'
     case 'span':
       return sanitizeAuthorHtml(node.outerHTML)
+    case 'div':
+      // 提示框等安全容器按受限 HTML 原样往返，避免序列化时丢掉边框与背景。
+      return sanitizeAuthorHtml(node.outerHTML)
     default:
       return content
   }

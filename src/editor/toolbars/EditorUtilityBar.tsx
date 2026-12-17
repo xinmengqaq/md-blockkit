@@ -1,26 +1,30 @@
-import { ImageUp, Keyboard } from 'lucide-react'
+import { BookOpen, ImageUp, Keyboard, Pencil } from 'lucide-react'
 
 import { parseMarkdownToBlocks } from '@/markdown/parseMarkdown'
 import { serializeBlocksToMarkdown } from '@/markdown/serializeMarkdown'
+import { text } from '@/text'
 import { MarkdownImportControl } from './MarkdownImportControl'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
 import type { BlockEditorModel } from '../useBlockEditorModel'
-import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
 import type { ValidateFile } from '../types'
 
 type EditorUtilityBarProps = {
   disabled: boolean
-  imageUpload: EditorImageUpload
   interactions: BlockEditorInteractions
   model: BlockEditorModel
+  readingMode?: boolean
+  showModeToggle?: boolean
+  onToggleMode?: () => void
   validateFile?: ValidateFile
 }
 
 export const EditorUtilityBar = ({
   disabled,
-  imageUpload,
   interactions,
   model,
+  readingMode = false,
+  showModeToggle = false,
+  onToggleMode,
   validateFile,
 }: EditorUtilityBarProps) => {
   const openImageAtCaret = () => {
@@ -29,18 +33,53 @@ export const EditorUtilityBar = ({
       active instanceof HTMLElement
         ? active.closest<HTMLElement>('[data-block-id]')
         : null
-    const blockId =
+    const candidateId =
       block?.dataset.blockId ?? model.lastFocusedBlockIdRef.current
-    imageUpload.openInsert(
-      blockId ? { blockId, position: 'after' } : undefined,
-    )
+    const blockId =
+      candidateId &&
+      model.blocksRef.current.some((item) => item.id === candidateId)
+        ? candidateId
+        : null
+    void interactions.dispatchAction('insert:image', {
+      scope: 'block',
+      blockId,
+      insertionTarget: blockId
+        ? { blockId, position: 'after' }
+        : undefined,
+    })
   }
 
   const openShortcutDrawer = () => {
     model.setToolbarBlockId(null)
     model.closeInsertMenu(false)
-    interactions.dismissTextToolbar()
+    interactions.dismissContextMenu()
     model.setShortcutDrawerOpen((current) => !current)
+  }
+
+  const modeLabel = readingMode
+    ? text.mode.exitReading
+    : text.mode.enterReading
+  const modeButton =
+    showModeToggle && onToggleMode ? (
+      <button
+        aria-label={modeLabel}
+        className="block-editor__mode-toggle"
+        title={modeLabel}
+        type="button"
+        onClick={onToggleMode}
+      >
+        {readingMode ? (
+          <Pencil aria-hidden="true" />
+        ) : (
+          <BookOpen aria-hidden="true" />
+        )}
+      </button>
+    ) : null
+
+  if (readingMode) {
+    return modeButton ? (
+      <div className="block-editor__utility-bar">{modeButton}</div>
+    ) : null
   }
 
   return (
@@ -70,6 +109,7 @@ export const EditorUtilityBar = ({
       >
         <Keyboard aria-hidden="true" />
       </button>
+      {modeButton}
     </div>
   )
 }

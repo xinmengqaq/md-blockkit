@@ -1,4 +1,7 @@
-import { sanitizeAuthorHtml } from '@/html/authorHtml'
+import {
+  sanitizeAuthorHtml,
+  sanitizeInlineAuthorHtml,
+} from '@/html/authorHtml'
 import { inlineHtmlToMarkdown } from '@/html/inlineMarkdown'
 import { assertNever } from '@/model/assertNever'
 import { getTableDimensions } from '@/model/commands'
@@ -116,6 +119,11 @@ const serializeBlock = (block: EditorBlock): string => {
       return isSimpleTable(block)
         ? serializeGfmTable(block)
         : serializeHtmlTable(block)
+    case 'details': {
+      const summary = sanitizeInlineAuthorHtml(block.summaryHtml)
+      const body = serializeBlocksToMarkdown(block.blocks)
+      return `<details${block.open ? ' open' : ''}>\n<summary>${summary}</summary>${body ? `\n\n${body}` : ''}\n</details>`
+    }
     case 'divider':
       return '---'
     default:
@@ -170,6 +178,8 @@ const serializeBlockToHtml = (block: EditorBlock): string => {
       })
     case 'table':
       return serializeHtmlTable(block)
+    case 'details':
+      return `<details${block.open ? ' open' : ''}><summary>${sanitizeInlineAuthorHtml(block.summaryHtml)}</summary>${serializeBlocksToHtml(block.blocks)}</details>`
     case 'divider':
       return '<hr>'
     default:

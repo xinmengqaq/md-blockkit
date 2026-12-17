@@ -1,69 +1,34 @@
 import { toHtml } from 'hast-util-to-html'
-import { refractor } from 'refractor/core'
-import bash from 'refractor/bash'
-import clike from 'refractor/clike'
-import css from 'refractor/css'
-import java from 'refractor/java'
-import javascript from 'refractor/javascript'
-import json from 'refractor/json'
+import { refractor } from 'refractor'
 import jsx from 'refractor/jsx'
-import markdown from 'refractor/markdown'
-import markup from 'refractor/markup'
 import powershell from 'refractor/powershell'
-import python from 'refractor/python'
-import sql from 'refractor/sql'
 import tsx from 'refractor/tsx'
-import typescript from 'refractor/typescript'
-import yaml from 'refractor/yaml'
 
-// 语法相互继承，注册顺序不能乱：clike 先于 javascript，markup 先于 jsx / markdown
-const LANGUAGES = [
-  clike,
-  markup,
-  css,
-  javascript,
-  typescript,
-  jsx,
-  tsx,
-  json,
-  yaml,
-  markdown,
-  java,
-  python,
-  sql,
-  bash,
-  powershell,
-]
+// common 预设已包含约 36 种常见语言，并注册了它们的依赖顺序。
+// 这里只补 common 未包含、但编辑器历史上支持的语言。
+refractor.register(jsx)
+refractor.register(tsx)
+refractor.register(powershell)
 
-LANGUAGES.forEach((syntax) => refractor.register(syntax))
-
-const LANGUAGE_ALIASES: Record<string, string> = {
-  bash: 'bash',
-  css: 'css',
+const MISSING_HISTORICAL_ALIASES: Record<string, string> = {
+  golang: 'go',
   htm: 'markup',
-  html: 'markup',
-  java: 'java',
-  javascript: 'javascript',
-  js: 'javascript',
-  json: 'json',
-  jsx: 'jsx',
-  markdown: 'markdown',
-  md: 'markdown',
-  markup: 'markup',
-  powershell: 'powershell',
   ps1: 'powershell',
-  py: 'python',
-  python: 'python',
-  shell: 'bash',
-  sh: 'bash',
-  sql: 'sql',
-  ts: 'typescript',
-  tsx: 'tsx',
-  typescript: 'typescript',
-  xml: 'markup',
-  yaml: 'yaml',
-  yml: 'yaml',
   zsh: 'bash',
+}
+
+// 兼容此前 normalizeCodeLanguage 返回完整语言名的外部预期；
+// 是否支持仍以 refractor.registered 为准，不维护注册白名单。
+const CANONICAL_LANGUAGE_NAMES: Record<string, string> = {
+  html: 'markup',
+  js: 'javascript',
+  md: 'markdown',
+  py: 'python',
+  sh: 'bash',
+  shell: 'bash',
+  ts: 'typescript',
+  xml: 'markup',
+  yml: 'yaml',
 }
 
 const escapeHtml = (value: string) =>
@@ -73,8 +38,13 @@ const escapeHtml = (value: string) =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[character] ?? character,
   )
 
-export const normalizeCodeLanguage = (language?: string | null) =>
-  LANGUAGE_ALIASES[language?.trim().toLowerCase() ?? '']
+export const normalizeCodeLanguage = (language?: string | null) => {
+  const normalized = language?.trim().toLowerCase()
+  if (!normalized) return undefined
+  const alias = MISSING_HISTORICAL_ALIASES[normalized] ?? normalized
+  if (!refractor.registered(alias)) return undefined
+  return CANONICAL_LANGUAGE_NAMES[alias] ?? alias
+}
 
 export const highlightCode = (code: string, language?: string | null) => {
   const normalizedLanguage = normalizeCodeLanguage(language)

@@ -68,6 +68,7 @@ export type LegacyCropSession = {
   blockId?: string
   expectedUrl?: string
   origin?: BlockFocusSnapshot | null
+  onResult?: (success: boolean) => void
   state: ImageCropState
   initial: ImageCropState | null
   naturalSize: { width: number; height: number } | null
@@ -84,6 +85,7 @@ export type LegacyGifSession = {
   blockId?: string
   expectedUrl?: string
   origin?: BlockFocusSnapshot | null
+  onResult?: (success: boolean) => void
 }
 
 type PickerAction =
@@ -91,11 +93,13 @@ type PickerAction =
       kind: 'insert'
       placementTarget: ImagePlacementTarget
       origin: BlockFocusSnapshot | null
+      onResult?: (success: boolean) => void
     }
   | {
       kind: 'replace'
       blockId: string
       expectedUrl: string
+      onResult?: (success: boolean) => void
     }
 
 type IncomingOperation =
@@ -105,6 +109,7 @@ type IncomingOperation =
       origin?: BlockFocusSnapshot | null
       action: 'insert'
       anchor?: ImageOperationAnchor
+      onResult?: (success: boolean) => void
     }
   | {
       kind: 'replace'
@@ -112,6 +117,7 @@ type IncomingOperation =
       expectedUrl: string
       action: 'replace'
       anchor?: ImageOperationAnchor
+      onResult?: (success: boolean) => void
     }
 
 type RememberedCrop = {
@@ -390,6 +396,16 @@ export const useEditorImageUpload = ({
     }
   }
 
+  const settleSessionResult = (
+    session: { onResult?: (success: boolean) => void },
+    success: boolean,
+  ) => {
+    const callback = session.onResult
+    if (!callback) return
+    session.onResult = undefined
+    callback(success)
+  }
+
   const getDraft = (url: string): ImageDraft | undefined =>
     imageDraftsRef.current.get(url) ?? knownDraftsRef.current.get(url)
 
@@ -513,25 +529,40 @@ export const useEditorImageUpload = ({
   const openInsert = (
     target?: InsertionTarget,
     origin?: BlockFocusSnapshot | null,
+    onResult?: (success: boolean) => void,
   ) => {
-    if (disabledRef.current || readOnlyRef.current) return
+    if (disabledRef.current || readOnlyRef.current) {
+      onResult?.(false)
+      return
+    }
     const resolvedOrigin =
       origin === undefined ? model.captureFocusPosition() : origin
     openPicker({
       kind: 'insert',
       placementTarget: resolveUploadPlacement(target),
       origin: resolvedOrigin,
+      onResult,
     })
   }
 
-  const openReplace = (blockId: string) => {
-    if (disabledRef.current || readOnlyRef.current) return
+  const openReplace = (
+    blockId: string,
+    onResult?: (success: boolean) => void,
+  ) => {
+    if (disabledRef.current || readOnlyRef.current) {
+      onResult?.(false)
+      return
+    }
     const block = findImageBlock(blockId)
-    if (!block) return
+    if (!block) {
+      onResult?.(false)
+      return
+    }
     openPicker({
       kind: 'replace',
       blockId: block.id,
       expectedUrl: block.url,
+      onResult,
     })
   }
 
@@ -540,6 +571,7 @@ export const useEditorImageUpload = ({
     const action = pickerActionRef.current
     pickerActionRef.current = null
     if (action?.kind === 'insert') restoreOrigin(action.origin)
+    action?.onResult?.(false)
   }
 
   const openLegacyCrop = (
@@ -557,6 +589,7 @@ export const useEditorImageUpload = ({
       blockId: action.kind === 'replace' ? action.blockId : undefined,
       expectedUrl: action.kind === 'replace' ? action.expectedUrl : undefined,
       origin: action.kind === 'insert' ? action.origin : undefined,
+      onResult: action.onResult,
       state: createFullCropState(),
       initial: null,
       naturalSize: null,
@@ -578,6 +611,7 @@ export const useEditorImageUpload = ({
       blockId: action.kind === 'replace' ? action.blockId : undefined,
       expectedUrl: action.kind === 'replace' ? action.expectedUrl : undefined,
       origin: action.kind === 'insert' ? action.origin : undefined,
+      onResult: action.onResult,
     }
     commitLegacyGif(session)
   }
@@ -592,13 +626,20 @@ export const useEditorImageUpload = ({
     if (technical) {
       setErrorState(technical)
       if (action.kind === 'insert') restoreOrigin(action.origin)
+      action.onResult?.(false)
       return
     }
     const openLegacySession = () => {
-      if (!isCurrent(token, revision)) return
+      if (!isCurrent(token, revision)) {
+        action.onResult?.(false)
+        return
+      }
       if (action.kind === 'replace') {
         const block = findImageBlock(action.blockId)
-        if (!block || block.url !== action.expectedUrl) return
+        if (!block || block.url !== action.expectedUrl) {
+          action.onResult?.(false)
+          return
+        }
       }
       if (isGifFile(file)) {
         openLegacyGif(file, action)
@@ -622,10 +663,14 @@ export const useEditorImageUpload = ({
         failureReason: text.image.validationFailed,
       },
     )
-    if (!isCurrent(token, revision)) return
+    if (!isCurrent(token, revision)) {
+      action.onResult?.(false)
+      return
+    }
     if (!validation.allowed) {
       setErrorState(validation.reason)
       if (action.kind === 'insert') restoreOrigin(action.origin)
+      action.onResult?.(false)
       return
     }
     openLegacySession()
@@ -649,10 +694,22 @@ export const useEditorImageUpload = ({
     operation: IncomingOperation,
     files: File[],
   ) => {
-    if (disabledRef.current || readOnlyRef.current || !files.length) return
+    let settled = false
+    const settle = (success: boolean) => {
+      if (settled) return
+      settled = true
+      operation.onResult?.(success)
+    }
+    if (disabledRef.current || readOnlyRef.current || !files.length) {
+      settle(false)
+      return
+    }
     const token = beginOperation()
     const revision = model.getDocumentRevision()
-    if (!isOperationTargetAlive(operation)) return
+    if (!isOperationTargetAlive(operation)) {
+      settle(false)
+      return
+    }
     const incoming = operation.kind === 'replace' ? files.slice(0, 1) : files
     const anchor =
       operation.anchor ??
@@ -667,9 +724,13 @@ export const useEditorImageUpload = ({
     const failures: string[] = []
     const successfulFiles: File[] = []
     for (const file of incoming) {
-      if (!isCurrent(token, revision)) return
+      if (!isCurrent(token, revision)) {
+        settle(false)
+        return
+      }
       if (!isOperationTargetAlive(operation)) {
         clearFeedback()
+        settle(false)
         return
       }
       const technical = getImageFileTechnicalError(file)
@@ -685,9 +746,13 @@ export const useEditorImageUpload = ({
           failureReason: text.image.validationFailed,
         },
       )
-      if (!isCurrent(token, revision)) return
+      if (!isCurrent(token, revision)) {
+        settle(false)
+        return
+      }
       if (!isOperationTargetAlive(operation)) {
         clearFeedback()
+        settle(false)
         return
       }
       if (!validation.allowed) {
@@ -697,24 +762,36 @@ export const useEditorImageUpload = ({
       try {
         await decodeImageFile(file)
       } catch {
-        if (!isCurrent(token, revision)) return
+        if (!isCurrent(token, revision)) {
+          settle(false)
+          return
+        }
         if (!isOperationTargetAlive(operation)) {
           clearFeedback()
+          settle(false)
           return
         }
         failures.push(text.image.decodeFailed)
         continue
       }
-      if (!isCurrent(token, revision)) return
+      if (!isCurrent(token, revision)) {
+        settle(false)
+        return
+      }
       if (!isOperationTargetAlive(operation)) {
         clearFeedback()
+        settle(false)
         return
       }
       successfulFiles.push(file)
     }
-    if (!isCurrent(token, revision)) return
+    if (!isCurrent(token, revision)) {
+      settle(false)
+      return
+    }
     if (!isOperationTargetAlive(operation)) {
       clearFeedback()
+      settle(false)
       return
     }
 
@@ -728,6 +805,7 @@ export const useEditorImageUpload = ({
       } else {
         clearFeedback()
       }
+      settle(false)
       return
     }
 
@@ -742,6 +820,7 @@ export const useEditorImageUpload = ({
       if (!result) {
         releaseInternalDrafts(drafts)
         if (isCurrent(token, revision)) clearFeedback()
+        settle(false)
         return
       }
       model.commit(result.blocks)
@@ -760,6 +839,7 @@ export const useEditorImageUpload = ({
       } else {
         clearFeedback()
       }
+      settle(true)
       return
     }
 
@@ -768,6 +848,7 @@ export const useEditorImageUpload = ({
     if (!block || block.url !== operation.expectedUrl) {
       releaseInternalDrafts(drafts)
       if (isCurrent(token, revision)) clearFeedback()
+      settle(false)
       return
     }
     model.replaceBlock({ ...block, url: draft.previewUrl })
@@ -785,6 +866,7 @@ export const useEditorImageUpload = ({
     } else {
       clearFeedback()
     }
+    settle(true)
   }
 
   const selectFile = (event: ChangeEvent<HTMLInputElement>) => {
@@ -794,9 +876,13 @@ export const useEditorImageUpload = ({
     pickerResolvedRef.current = true
     const action = pickerActionRef.current
     pickerActionRef.current = null
-    if (!action || disabledRef.current || readOnlyRef.current) return
+    if (!action || disabledRef.current || readOnlyRef.current) {
+      action?.onResult?.(false)
+      return
+    }
     if (!files.length) {
       if (action.kind === 'insert') restoreOrigin(action.origin)
+      action.onResult?.(false)
       return
     }
     if (legacyFlowRef.current) {
@@ -810,6 +896,7 @@ export const useEditorImageUpload = ({
           placementTarget: action.placementTarget,
           origin: action.origin,
           action: 'insert',
+          onResult: action.onResult,
         },
         files,
       )
@@ -821,6 +908,7 @@ export const useEditorImageUpload = ({
         blockId: action.blockId,
         expectedUrl: action.expectedUrl,
         action: 'replace',
+        onResult: action.onResult,
       },
       files,
     )
@@ -1162,11 +1250,13 @@ export const useEditorImageUpload = ({
   ) => {
     if (!isCurrent(token, revision)) {
       releaseImageDraft(draft)
+      settleSessionResult(session, false)
       return
     }
     if (session.mode === 'insert') {
       if (!session.placementTarget) {
         releaseImageDraft(draft)
+        settleSessionResult(session, false)
         return
       }
       const result = applyImagePlacement(
@@ -1177,6 +1267,7 @@ export const useEditorImageUpload = ({
       if (!result) {
         releaseImageDraft(draft)
         closeLegacyCropSession(session)
+        settleSessionResult(session, false)
         return
       }
       model.commit(result.blocks)
@@ -1184,12 +1275,14 @@ export const useEditorImageUpload = ({
       notifyDraft(draft)
       closeLegacyCropSession(session)
       model.focusBlock(result.firstImageId)
+      settleSessionResult(session, true)
       return
     }
     const block = findImageBlock(session.blockId ?? '')
     if (!block || block.url !== session.expectedUrl) {
       releaseImageDraft(draft)
       closeLegacyCropSession(session)
+      settleSessionResult(session, false)
       return
     }
     model.replaceBlock({ ...block, url: draft.previewUrl })
@@ -1202,6 +1295,7 @@ export const useEditorImageUpload = ({
     }
     closeLegacyCropSession(session)
     model.focusBlock(block.id)
+    settleSessionResult(session, true)
   }
 
   const applyLegacyCrop = async () => {
@@ -1214,6 +1308,7 @@ export const useEditorImageUpload = ({
         ...current,
         error: text.image.cropErrorPrepare,
       }))
+      settleSessionResult(session, false)
       return
     }
     if (
@@ -1222,6 +1317,7 @@ export const useEditorImageUpload = ({
       cropStatesEqual(session.state, session.initial)
     ) {
       closeLegacyCropSession(session)
+      settleSessionResult(session, false)
       return
     }
     const token = beginOperation()
@@ -1248,19 +1344,32 @@ export const useEditorImageUpload = ({
         rotation,
         getImageOutputType(session.file),
       )
-      if (!isCurrent(token, revision)) return
+      if (!isCurrent(token, revision)) {
+        settleSessionResult(session, false)
+        return
+      }
       const active = legacyCropRef.current
-      if (!active || active.id !== session.id) return
+      if (!active || active.id !== session.id) {
+        settleSessionResult(session, false)
+        return
+      }
       const draft = createImageDraft(session.file, blob)
       applyLegacyDraft(active, draft, token, revision)
     } catch {
-      if (!isCurrent(token, revision)) return
-      if (legacyCropRef.current?.id !== session.id) return
+      if (!isCurrent(token, revision)) {
+        settleSessionResult(session, false)
+        return
+      }
+      if (legacyCropRef.current?.id !== session.id) {
+        settleSessionResult(session, false)
+        return
+      }
       updateLegacyCrop((current) => ({
         ...current,
         applying: false,
         error: text.image.cropErrorGenerate,
       }))
+      settleSessionResult(session, false)
     }
   }
 
@@ -1269,6 +1378,7 @@ export const useEditorImageUpload = ({
     if (!session) return
     beginOperation()
     closeLegacyCropSession(session, true)
+    settleSessionResult(session, false)
   }
 
   const confirmLegacyGif = () => {
@@ -1282,6 +1392,7 @@ export const useEditorImageUpload = ({
       if (!block || block.url !== session.expectedUrl) {
         revokeSource(session.previewUrl)
         commitLegacyGif(null)
+        settleSessionResult(session, false)
         return
       }
       const draft = createImageDraft(session.file)
@@ -1290,11 +1401,13 @@ export const useEditorImageUpload = ({
       revokeSource(session.previewUrl)
       commitLegacyGif(null)
       model.focusBlock(block.id)
+      settleSessionResult(session, true)
       return
     }
     if (!session.placementTarget) {
       revokeSource(session.previewUrl)
       commitLegacyGif(null)
+      settleSessionResult(session, false)
       return
     }
     const draft = createImageDraft(session.file)
@@ -1307,10 +1420,12 @@ export const useEditorImageUpload = ({
       releaseImageDraft(draft)
       revokeSource(session.previewUrl)
       commitLegacyGif(null)
+      settleSessionResult(session, false)
       return
     }
     if (!isCurrent(token, revision)) {
       releaseImageDraft(draft)
+      settleSessionResult(session, false)
       return
     }
     model.commit(result.blocks)
@@ -1319,6 +1434,7 @@ export const useEditorImageUpload = ({
     revokeSource(session.previewUrl)
     commitLegacyGif(null)
     model.focusBlock(result.firstImageId)
+    settleSessionResult(session, true)
   }
 
   const cancelLegacyGif = () => {
@@ -1328,6 +1444,7 @@ export const useEditorImageUpload = ({
     revokeSource(session.previewUrl)
     commitLegacyGif(null)
     if (session.mode === 'insert') restoreOrigin(session.origin)
+    settleSessionResult(session, false)
   }
 
   const confirmRemove = () => {

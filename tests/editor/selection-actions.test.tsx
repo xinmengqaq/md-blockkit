@@ -610,7 +610,7 @@ describe('多选成组操作', () => {
     ).toHaveLength(1)
   })
 
-  it('多选时只显示一组公共工具并隐藏文字和图片工具条', () => {
+  it('多选时只显示一组公共工具并隐藏文字菜单和图片工具条', () => {
     const { container } = render(
       <DocumentEditor value="甲乙丙" onChange={vi.fn()} />,
     )
@@ -624,14 +624,14 @@ describe('多选成组操作', () => {
     window.getSelection()?.addRange(range)
     act(() => document.dispatchEvent(new Event('selectionchange')))
     expect(
-      screen.getByRole('toolbar', { name: '文字工具' }),
-    ).toBeInTheDocument()
+      screen.queryByRole('toolbar', { name: '文字工具' }),
+    ).not.toBeInTheDocument()
+    fireEvent.contextMenu(paragraph, { clientX: 20, clientY: 20 })
+    expect(screen.getByRole('menu', { name: '文字操作' })).toBeInTheDocument()
 
     selectByHandles(0)
 
-    expect(
-      screen.queryByRole('toolbar', { name: '文字工具' }),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('menu', { name: '文字操作' })).toBeNull()
     expect(
       container.querySelectorAll('[role="toolbar"]'),
     ).toHaveLength(1)

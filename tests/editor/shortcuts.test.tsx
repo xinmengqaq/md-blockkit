@@ -63,13 +63,14 @@ describe('DocumentEditor', () => {
     ['下划线', '<u>正文</u>'],
     ['删除线', '~~正文~~'],
     ['行内代码', '`正文`'],
-  ])('文字工具执行%s后应输出安全格式', (name, markdown) => {
+  ])('文字右键菜单执行%s后应输出安全格式', (name, markdown) => {
     const onChange = vi.fn()
     render(<DocumentEditor value="正文" onChange={onChange} />)
-    selectText(screen.getByText('正文'))
+    const paragraph = screen.getByText('正文')
+    selectText(paragraph)
+    fireEvent.contextMenu(paragraph, { clientX: 20, clientY: 20 })
 
-    fireEvent.mouseDown(screen.getByRole('button', { name }))
-    fireEvent.click(screen.getByRole('button', { name }))
+    fireEvent.click(screen.getByRole('menuitem', { name }))
 
     expect(onChange).toHaveBeenLastCalledWith(markdown)
   })

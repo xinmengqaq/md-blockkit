@@ -1,3 +1,5 @@
+import { useCallback, useState } from 'react'
+
 import { BlockEditorSurface } from './layout/BlockEditorSurface'
 import { EditorImageDialogs } from './interactions/EditorImageDialogs'
 import { ColorSwatchesContext, resolveColorSwatches } from './colorSwatches'
@@ -7,7 +9,7 @@ import { useImageDraftReferences } from './interactions/useImageDraftReferences'
 import { useBlockEditorModel } from './useBlockEditorModel'
 import { text } from '@/text'
 import type { ImageDraft } from '@/images/types'
-import type { DocumentEditorProps } from './types'
+import type { DocumentEditorProps, EditorMode } from './types'
 import './styles/index.css'
 
 const EMPTY_IMAGE_DRAFTS: ReadonlyMap<string, ImageDraft> = new Map()
@@ -17,6 +19,10 @@ export const DocumentEditor = ({
   onChange,
   readOnly = false,
   disabled = false,
+  mode,
+  defaultMode = 'edit',
+  onModeChange,
+  showModeToggle = false,
   legacyPaste = false,
   legacyImageFlow = false,
   placeholder = '输入正文',
@@ -28,6 +34,20 @@ export const DocumentEditor = ({
   onImageDraftRelease,
   validateFile,
 }: DocumentEditorProps) => {
+  const [internalMode, setInternalMode] = useState<EditorMode>(defaultMode)
+  const activeMode = mode ?? internalMode
+  const readingMode = activeMode === 'read'
+  const effectiveReadOnly = readOnly || readingMode
+  const requestMode = useCallback(
+    (nextMode: EditorMode) => {
+      if (mode === undefined) setInternalMode(nextMode)
+      onModeChange?.(nextMode)
+    },
+    [mode, onModeChange],
+  )
+  const toggleMode = useCallback(() => {
+    requestMode(readingMode ? 'edit' : 'read')
+  }, [readingMode, requestMode])
   const model = useBlockEditorModel(value, onChange, disabled)
   const imageDraftReferences = useImageDraftReferences({
     blocks: model.blocks,
@@ -41,7 +61,7 @@ export const DocumentEditor = ({
   const imageUpload = useEditorImageUpload({
     model,
     imageDrafts,
-    readOnly,
+    readOnly: effectiveReadOnly,
     disabled,
     legacyImageFlow,
     validateFile,
@@ -50,7 +70,7 @@ export const DocumentEditor = ({
   })
   const interactions = useBlockEditorInteractions(
     model,
-    readOnly,
+    effectiveReadOnly,
     disabled,
     legacyPaste,
     legacyImageFlow,
@@ -59,6 +79,7 @@ export const DocumentEditor = ({
       pasteImages: imageUpload.pasteImageFiles,
       onImagePasteRejected: () =>
         imageUpload.setError(text.image.legacyPasteRejected),
+      imageUpload,
     },
   )
 
@@ -69,12 +90,16 @@ export const DocumentEditor = ({
       <BlockEditorSurface
         className={className}
         disabled={disabled}
+        hostReadOnly={readOnly}
         imageUpload={imageUpload}
         interactions={interactions}
         model={model}
+        onToggleMode={toggleMode}
         placeholder={placeholder}
-        readOnly={readOnly}
+        readOnly={effectiveReadOnly}
+        readingMode={readingMode}
         retainImageUrl={imageDraftReferences.retainUrl}
+        showModeToggle={showModeToggle && !readOnly}
         validateFile={validateFile}
       />
       <EditorImageDialogs

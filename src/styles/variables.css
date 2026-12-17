@@ -29,4 +29,26 @@
   --mbk-radius-lg: 4px;
   --mbk-space-md: 16px;
   --mbk-shadow-lg: 0 22px 64px rgb(43 42 40 / 16%);
+
+  /* 代码块外壳与控件；默认保持现有深色外观，宿主可在 :root 或外层容器覆盖 */
+  --mbk-code-bg: #292826;
+  --mbk-code-header-bg: #373532;
+  --mbk-code-border: #292826;
+  --mbk-code-divider: #4a4844;
+  --mbk-code-text: #f5f5f2;
+  --mbk-code-muted: #c9c7c1;
+  --mbk-code-control-hover-bg: #45423e;
+  --mbk-code-control-hover-text: #ffffff;
+  --mbk-code-caret: #ffffff;
+
+  /* 代码 token 颜色 */
+  --mbk-code-token-comment: #8d9a91;
+  --mbk-code-token-punctuation: #d7d4ce;
+  --mbk-code-token-constant: #ff8c8c;
+  --mbk-code-token-number: #e7b276;
+  --mbk-code-token-string: #9bd49b;
+  --mbk-code-token-operator: #8cc9dc;
+  --mbk-code-token-keyword: #d6a6e8;
+  --mbk-code-token-function: #f0cf78;
+  --mbk-code-token-variable: #efaa83;
 }

@@ -4,6 +4,7 @@ import { useRef } from 'react'
 import { useEnterMotion } from '@/motion'
 import type { EditorBlock, InsertionTarget } from '@/model/types'
 import { text } from '../text'
+import { convertActionId, insertActionId } from '../actions/ids'
 import { BlockInsertMenu } from '../toolbars/BlockInsertMenu'
 import { BlockToolbar } from '../toolbars/BlockToolbar'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
@@ -26,6 +27,7 @@ type EditorBlockRowProps = {
   model: BlockEditorModel
   placeholder?: string
   readOnly: boolean
+  readingMode?: boolean
   selectedImageBlockId?: string
   onClearSelectedImage: () => void
   onSelectImage: (blockId: string, anchor: HTMLElement) => void
@@ -60,6 +62,7 @@ export const EditorBlockRow = ({
   model,
   placeholder,
   readOnly,
+  readingMode = false,
   selectedImageBlockId,
   onClearSelectedImage,
   onSelectImage,
@@ -104,7 +107,7 @@ export const EditorBlockRow = ({
       pendingInsertOriginRef.current ?? model.captureFocusPosition()
     pendingInsertOriginRef.current = null
     model.setToolbarBlockId(null)
-    interactions.dismissTextToolbar()
+    interactions.dismissContextMenu()
     model.setShortcutDrawerOpen(false)
     model.openInsertMenu({ blockId: block.id, position }, origin)
   }
@@ -172,27 +175,37 @@ export const EditorBlockRow = ({
             selected={model.selectedBlockIds.includes(block.id)}
             onClose={() => model.setToolbarBlockId(null)}
             onConvert={(choice) => {
-              if (choice.type === 'image') {
-                model.setToolbarBlockId(null)
-                imageUpload.openInsert({ blockId: block.id, position: 'after' })
-                return
-              }
-              model.convertBlock(
-                block.id,
-                block.type === choice.type ? { type: 'paragraph' } : choice,
+              const sameChoice =
+                block.type === choice.type &&
+                (block.type !== 'heading' || block.level === choice.level)
+              const targetChoice = sameChoice
+                ? ({ type: 'paragraph' } as const)
+                : choice
+              void interactions.dispatchAction(
+                convertActionId(targetChoice),
+                { scope: 'block', blockId: block.id },
               )
             }}
             onDelete={deleteBlock}
-            onDuplicate={() => model.duplicateBlocks([block.id])}
-            onInsert={(type) => {
-              if (type === 'image') {
-                model.setToolbarBlockId(null)
-                imageUpload.openInsert({ blockId: block.id, position: 'after' })
-                return
-              }
-              model.insertToolbarBlock(block.id, type)
+            onDuplicate={() => {
+              void interactions.dispatchAction('block:duplicate', {
+                scope: 'block',
+                blockId: block.id,
+              })
             }}
-            onMove={(direction) => model.moveToolbarBlock(block.id, direction)}
+            onInsert={(type) => {
+              void interactions.dispatchAction(insertActionId({ type }), {
+                scope: 'block',
+                blockId: block.id,
+                insertionTarget: { blockId: block.id, position: 'after' },
+              })
+            }}
+            onMove={(direction) => {
+              void interactions.dispatchAction(
+                direction === 'up' ? 'block:move-up' : 'block:move-down',
+                { scope: 'block', blockId: block.id },
+              )
+            }}
             onToggle={(modifiers) => {
               if (
                 modifiers.ctrlKey ||
@@ -202,7 +215,7 @@ export const EditorBlockRow = ({
                 model.setToolbarBlockId(null)
                 model.closeInsertMenu(false)
                 onClearSelectedImage()
-                interactions.dismissTextToolbar()
+                interactions.dismissContextMenu()
                 model.setShortcutDrawerOpen(false)
                 model.selectBlock(
                   block.id,
@@ -213,7 +226,7 @@ export const EditorBlockRow = ({
               model.clearBlockSelection()
               onClearSelectedImage()
               model.closeInsertMenu(false)
-              interactions.dismissTextToolbar()
+              interactions.dismissContextMenu()
               model.setShortcutDrawerOpen(false)
               model.setToolbarBlockId((current) =>
                 current === block.id ? null : block.id,
@@ -259,12 +272,13 @@ export const EditorBlockRow = ({
           model={model}
           placeholder={placeholder}
           readOnly={readOnly}
+          readingMode={readingMode}
           selectedImageBlockId={selectedImageBlockId}
           onSelectImage={(blockId, anchor) => {
             model.clearBlockSelection()
             model.closeInsertMenu(false)
             model.setToolbarBlockId(null)
-            interactions.dismissTextToolbar()
+            interactions.dismissContextMenu()
             onSelectImage(blockId, anchor)
           }}
           onViewImage={onViewImage}
@@ -280,13 +294,12 @@ export const EditorBlockRow = ({
           placement={insertMenu.position}
           onClose={closeInsertMenuFromMenu}
           onSelect={(choice) => {
-            if (choice.type === 'image') {
-              const origin = model.takeInsertOrigin()
-              model.closeInsertMenu(false)
-              imageUpload.openInsert(insertMenu, origin)
-              return
-            }
-            model.insertBlock(choice)
+            void interactions.dispatchAction(insertActionId(choice), {
+              scope: 'block',
+              blockId: block.id,
+              insertionTarget: insertMenu,
+              fromInsertMenu: true,
+            })
           }}
         />
       ) : null}

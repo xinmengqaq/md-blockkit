@@ -4,7 +4,7 @@ import { DocumentEditor, releaseImageDraft, type ImageDraft } from '../src'
 
 const SAMPLE = `# 文档标题
 
-在这里写正文。选中文字会出现工具条。
+在这里写正文。选中文字后右键可设置格式，右键块可打开块操作。
 
 - 列表项
 - 再一项
@@ -52,6 +52,7 @@ export const Playground = () => {
           onImageDraftCreate={registerDraft}
           onImageDraftRelease={releaseDraft}
           placeholder="输入正文"
+          showModeToggle
           value={value}
         />
       </section>

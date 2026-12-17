@@ -2,16 +2,24 @@ import { sanitizeAuthorHtml } from '@/html/authorHtml'
 import {
   closestWithin,
   elementFromNode,
+  pointAtOffset,
   type EditorSelection,
 } from './selectionRange'
 
 const inlineFormatSelector = 'strong,b,em,i,u,s,del,code,a,span'
 
-const wrapRange = (range: Range, wrapper: HTMLElement) => {
-  const fragment = range.extractContents()
-  wrapper.append(fragment)
-  range.insertNode(wrapper)
-  range.selectNodeContents(wrapper)
+export type InlineFormatTag = 'strong' | 'em' | 'u' | 'del' | 'code'
+
+export type InlineFormatState = Record<InlineFormatTag, boolean> & {
+  link: boolean
+}
+
+const inlineFormatAliases: Record<InlineFormatTag, string> = {
+  strong: 'strong,b',
+  em: 'em,i',
+  u: 'u',
+  del: 'del,s',
+  code: 'code',
 }
 
 const unwrap = (element: HTMLElement) => {
@@ -21,27 +29,237 @@ const unwrap = (element: HTMLElement) => {
   element.remove()
 }
 
+const unwrapAll = (root: ParentNode, selector: string) => {
+  Array.from(root.querySelectorAll<HTMLElement>(selector))
+    .reverse()
+    .forEach(unwrap)
+}
+
+const pruneEmptyInlineElements = (editable: HTMLElement) => {
+  editable
+    .querySelectorAll<HTMLElement>(inlineFormatSelector)
+    .forEach((element) => {
+      if (!element.textContent) element.remove()
+    })
+}
+
+type TextSegment = {
+  node: Text
+}
+
+const getSelectedTextNodes = (selection: EditorSelection): TextSegment[] => {
+  const { editable, start, end } = selection
+  const walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT)
+  const nodes: TextSegment[] = []
+  let offset = 0
+  let current = walker.nextNode()
+  while (current) {
+    const textNode = current as Text
+    const length = textNode.data.length
+    if (length > 0) {
+      const nodeStart = offset
+      const nodeEnd = offset + length
+      if (nodeEnd > start && nodeStart < end) {
+        nodes.push({ node: textNode })
+      }
+      offset = nodeEnd
+    }
+    current = walker.nextNode()
+  }
+  return nodes
+}
+
+const hasFormatInSelection = (
+  selection: EditorSelection,
+  selector: string,
+) =>
+  getSelectedTextNodes(selection).some(({ node }) =>
+    Boolean(closestWithin(node, selector, selection.editable)),
+  )
+
+const isFormatActive = (selection: EditorSelection, selector: string) => {
+  const textNodes = getSelectedTextNodes(selection)
+  if (!textNodes.length) return false
+  return textNodes.every(({ node }) =>
+    Boolean(closestWithin(node, selector, selection.editable)),
+  )
+}
+
+const childIndex = (node: Node) =>
+  Array.prototype.indexOf.call(node.parentNode?.childNodes ?? [], node)
+
+type Boundary = {
+  parent: Node
+  index: number
+}
+
+const boundaryFromPoint = (
+  editable: HTMLElement,
+  point: {
+    node: Node
+    offset: number
+  },
+): Boundary => {
+  const { node, offset } = point
+  if (node.nodeType === Node.TEXT_NODE) {
+    const textNode = node as Text
+    const length = textNode.data.length
+    const parent = textNode.parentNode
+    if (!parent) return { parent: node, index: 0 }
+    if (offset > 0 && offset < length) {
+      const right = textNode.splitText(offset)
+      return { parent, index: childIndex(right) }
+    }
+    return {
+      parent,
+      index: childIndex(textNode) + (offset >= length ? 1 : 0),
+    }
+  }
+  const element = node as Element
+  if (element === editable) return { parent: editable, index: offset }
+  if (offset <= 0) return { parent: element, index: 0 }
+  if (offset >= element.childNodes.length) {
+    return {
+      parent: element.parentNode ?? editable,
+      index: childIndex(element) + 1,
+    }
+  }
+  return { parent: element, index: offset }
+}
+
+const liftBoundaryToEditable = (
+  editable: HTMLElement,
+  boundary: Boundary,
+): number => {
+  let { parent, index } = boundary
+  let guard = 0
+  while (parent !== editable && guard < 1000) {
+    guard += 1
+    const container = parent as Element
+    const grand = container.parentNode
+    if (!grand) return index
+    if (index <= 0) {
+      parent = grand
+      index = childIndex(container)
+      continue
+    }
+    if (index >= container.childNodes.length) {
+      parent = grand
+      index = childIndex(container) + 1
+      continue
+    }
+    const clone = container.cloneNode(false) as Element
+    while (container.childNodes.length > index) {
+      clone.appendChild(container.childNodes[index])
+    }
+    grand.insertBefore(clone, container.nextSibling)
+    parent = grand
+    index = childIndex(container) + 1
+  }
+  return Math.max(0, Math.min(index, editable.childNodes.length))
+}
+
+const isolateSelectionRange = (
+  editable: HTMLElement,
+  start: number,
+  end: number,
+) => {
+  const startPoint = pointAtOffset(editable, start, 'start')
+  const startIndex = liftBoundaryToEditable(
+    editable,
+    boundaryFromPoint(editable, startPoint),
+  )
+  const endPoint = pointAtOffset(editable, end, 'end')
+  const endIndex = liftBoundaryToEditable(
+    editable,
+    boundaryFromPoint(editable, endPoint),
+  )
+  const range = document.createRange()
+  if (endIndex <= startIndex) {
+    range.setStart(editable, startIndex)
+    range.collapse(true)
+    return range
+  }
+  range.setStart(editable, startIndex)
+  range.setEnd(editable, endIndex)
+  return range
+}
+
+const updateSelectionRange = (selection: EditorSelection) => {
+  const { editable, start, end } = selection
+  const startPoint = pointAtOffset(editable, start, 'start')
+  const range = document.createRange()
+  if (start >= end) {
+    range.setStart(startPoint.node, startPoint.offset)
+    range.collapse(true)
+  } else {
+    const endPoint = pointAtOffset(editable, end, 'end')
+    range.setStart(startPoint.node, startPoint.offset)
+    range.setEnd(endPoint.node, endPoint.offset)
+  }
+  selection.range = range
+  return range
+}
+
+const wrapSelection = (
+  selection: EditorSelection,
+  wrapper: HTMLElement,
+) => {
+  const range = isolateSelectionRange(
+    selection.editable,
+    selection.start,
+    selection.end,
+  )
+  const fragment = range.extractContents()
+  wrapper.appendChild(fragment)
+  range.insertNode(wrapper)
+  pruneEmptyInlineElements(selection.editable)
+  updateSelectionRange(selection)
+}
+
+const removeFormatFromSelection = (
+  selection: EditorSelection,
+  selector: string,
+) => {
+  if (!hasFormatInSelection(selection, selector)) return false
+  const range = isolateSelectionRange(
+    selection.editable,
+    selection.start,
+    selection.end,
+  )
+  const fragment = range.extractContents()
+  unwrapAll(fragment, selector)
+  if (fragment.childNodes.length > 0) range.insertNode(fragment)
+  pruneEmptyInlineElements(selection.editable)
+  updateSelectionRange(selection)
+  return true
+}
+
+export const getInlineFormatState = (
+  selection: EditorSelection,
+): InlineFormatState => ({
+  strong: isFormatActive(selection, inlineFormatAliases.strong),
+  em: isFormatActive(selection, inlineFormatAliases.em),
+  u: isFormatActive(selection, inlineFormatAliases.u),
+  del: isFormatActive(selection, inlineFormatAliases.del),
+  code: isFormatActive(selection, inlineFormatAliases.code),
+  link: isFormatActive(selection, 'a'),
+})
+
 export const toggleInlineTag = (
   selection: EditorSelection,
-  tagName: 'strong' | 'em' | 'u' | 'del' | 'code',
+  tagName: InlineFormatTag,
 ) => {
-  const aliases: Record<typeof tagName, string> = {
-    strong: 'strong,b',
-    em: 'em,i',
-    u: 'u',
-    del: 'del,s',
-    code: 'code',
+  const selector = inlineFormatAliases[tagName]
+  if (isFormatActive(selection, selector)) {
+    removeFormatFromSelection(selection, selector)
+    return
   }
-  const existing = closestWithin(
-    selection.range.startContainer,
-    aliases[tagName],
-    selection.editable,
-  )
-  if (existing && existing.contains(selection.range.endContainer)) {
-    unwrap(existing)
-  } else {
-    wrapRange(selection.range, document.createElement(tagName))
+  // 部分选区已含同名标签时先拆掉旧标签，避免生成嵌套标签和空节点。
+  if (hasFormatInSelection(selection, selector)) {
+    removeFormatFromSelection(selection, selector)
   }
+  wrapSelection(selection, document.createElement(tagName))
 }
 
 export const normalizeEditorLink = (value: string) => {
@@ -59,19 +277,32 @@ export const normalizeEditorLink = (value: string) => {
   }
 }
 
+const removeLinksCoveringSelection = (selection: EditorSelection) => {
+  const links = new Set<HTMLElement>()
+  getSelectedTextNodes(selection).forEach(({ node }) => {
+    let current = elementFromNode(node)
+    while (current && current !== selection.editable) {
+      if (current.matches('a')) links.add(current)
+      current = current.parentElement
+    }
+  })
+  if (!links.size) return false
+  links.forEach(unwrap)
+  pruneEmptyInlineElements(selection.editable)
+  updateSelectionRange(selection)
+  return true
+}
+
 export const setSelectionLink = (selection: EditorSelection, href: string) => {
   const link = document.createElement('a')
   link.setAttribute('href', href)
-  wrapRange(selection.range, link)
+  // 重复设置链接时先移除选区覆盖的旧链接，避免嵌套或重复 <a>。
+  removeLinksCoveringSelection(selection)
+  wrapSelection(selection, link)
 }
 
 export const removeSelectionLink = (selection: EditorSelection) => {
-  const link = closestWithin(
-    selection.range.startContainer,
-    'a',
-    selection.editable,
-  )
-  if (link && link.contains(selection.range.endContainer)) unwrap(link)
+  removeLinksCoveringSelection(selection)
 }
 
 const createSanitizedSpan = (
@@ -89,36 +320,18 @@ export const setSelectionStyle = (
   value: string,
 ) => {
   const span = createSanitizedSpan(property, value)
-  if (span) wrapRange(selection.range, span)
+  if (span) wrapSelection(selection, span)
 }
 
 export const clearSelectionFormatting = (selection: EditorSelection) => {
-  const ancestors: HTMLElement[] = []
-  let current = elementFromNode(selection.range.startContainer)
-  while (current && current !== selection.editable) {
-    if (
-      current.matches(inlineFormatSelector) &&
-      current.contains(selection.range.endContainer)
-    ) {
-      ancestors.push(current)
-    }
-    current = current.parentElement
-  }
-  ancestors.forEach(unwrap)
-
-  const fragment = selection.range.extractContents()
-  Array.from(fragment.querySelectorAll<HTMLElement>(inlineFormatSelector))
-    .reverse()
-    .forEach(unwrap)
-  const nodes = Array.from(fragment.childNodes)
-  selection.range.insertNode(fragment)
-  if (nodes.length > 0) {
-    selection.range.setStartBefore(nodes[0])
-    selection.range.setEndAfter(nodes[nodes.length - 1])
-  }
-  selection.editable
-    .querySelectorAll<HTMLElement>(inlineFormatSelector)
-    .forEach((element) => {
-      if (!element.textContent) element.remove()
-    })
+  const range = isolateSelectionRange(
+    selection.editable,
+    selection.start,
+    selection.end,
+  )
+  const fragment = range.extractContents()
+  unwrapAll(fragment, inlineFormatSelector)
+  if (fragment.childNodes.length > 0) range.insertNode(fragment)
+  pruneEmptyInlineElements(selection.editable)
+  updateSelectionRange(selection)
 }
