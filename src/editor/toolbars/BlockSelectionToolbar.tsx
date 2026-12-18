@@ -65,11 +65,11 @@ type BlockSelectionToolbarProps = {
 }
 
 const formats = [
-  { tag: 'strong', label: '批量加粗', icon: Bold },
-  { tag: 'em', label: '批量斜体', icon: Italic },
-  { tag: 'u', label: '批量下划线', icon: Underline },
-  { tag: 'del', label: '批量删除线', icon: Strikethrough },
-  { tag: 'code', label: '批量行内代码', icon: Code2 },
+  { tag: 'strong', label: text.bulkLabels.strong, icon: Bold },
+  { tag: 'em', label: text.bulkLabels.em, icon: Italic },
+  { tag: 'u', label: text.bulkLabels.u, icon: Underline },
+  { tag: 'del', label: text.bulkLabels.del_, icon: Strikethrough },
+  { tag: 'code', label: text.bulkLabels.code, icon: Code2 },
 ] satisfies Array<{
   tag: BulkInlineFormat
   label: string

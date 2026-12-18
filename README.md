@@ -37,16 +37,17 @@ export function App() {
 }
 ```
 
-包采用 ESM。使用 Next.js App Router 时，编辑器入口已带 `'use client'`；上例中管理 `useState` 的组件也应是客户端组件。
+包采用 ESM。使用 Next.js App Router 时，编辑器入口已带 `'use client'`；上例中管理 `useState` 的组件也应是客户端组件。库可以在无 DOM 环境导入。含 HTML 样式的正文在服务端渲染时可能显示为转义文本，建议在客户端挂载编辑器。
 
 > **保存文档时请注意图片。** 新插入的本地图片默认使用临时 `blob:` 地址，刷新后会失效。要长期保存，请由宿主[上传图片并写回持久地址](#图片与上传)。
 
 ## 核心能力
 
-- **写作**：段落、标题、引用、有序列表、无序列表、任务列表、代码块、图片、GFM 表格、折叠详情（`<details>`）和分割线。支持行内格式、链接、文字色和背景色。安全提示框 `div` 可导入、渲染并往返保存。
+- **写作**：段落、标题、引用、有序列表、无序列表、任务列表、代码块、图片、表格、折叠详情（`<details>`）和分割线。支持行内格式、链接、文字色和背景色。安全提示框 `div` 可导入、渲染并往返保存。
 - **代码高亮**：支持 Go、Rust、C/C++、C#、Java、Kotlin、Swift、PHP、Ruby、Python、SQL、Bash、JavaScript/TypeScript、JSX/TSX、Markdown、YAML、JSON、HTML/CSS 和 PowerShell 等常见语言；代码块配色可通过 `--mbk-code-*` CSS 变量自定义。
+- **表格保存**：有表头、同列对齐一致且无合并、指定列宽或格内换行的表格保存为 GFM。其余表格使用 HTML `<table>` 保留结构和样式。宿主自行渲染 Markdown 时，需允许相应的表格标签和属性。
 - **块操作**：在块旁插入内容、拖动排序，批量复制、剪切、移动、转换或删除；无法保留内容的转换会说明原因。
-- **右键菜单**：选中文字后在选区内右键打开文字菜单（格式、链接、颜色、剪切/复制/粘贴）；右键块会先选中该块并打开块菜单，常用动作按使用频率排在顶部。表格单元格使用各自的表格菜单，代码块保留浏览器原生右键菜单。
+- **右键菜单**：选中文字后在选区内或附近安全边距内右键打开文字菜单（格式、链接、颜色、剪切/复制/粘贴）；单元格可通过单击空白区域或双击选中，右键单元格会保留或建立单元格选中态并打开跟随鼠标位置的表格菜单（单元格选中态与文字选区同时存在时优先表格菜单）；右键块会先选中该块并打开块菜单，常用动作按使用频率排在顶部。代码块保留浏览器原生右键菜单。
 - **阅读与图片**：可切换阅读模式隐藏编辑控件；阅读时仍可复制文字和代码、点击链接、展开详情、横向滚动表格和查看大图。图片和表格支持原地调整。
 - **文件与图片**：[导入 Markdown](#导入-markdown) 前预览将发生的转换；粘贴或拖入图片后，可调整宽度、对齐、替代文本和裁剪范围。
 - **宽屏嵌入**：宽表格在自身区域内横向滚动，长代码行自动换行，不撑宽宿主页面；多个编辑器可在同一页面独立使用。
@@ -61,7 +62,8 @@ export function App() {
 | --- | --- | --- |
 | `value` | `string` | **必填**。当前文档的 Markdown 全文 |
 | `onChange` | `(value: string) => void` | **必填**。接收修改后的 Markdown 全文 |
-| `onSaveShortcut` | `() => void` | 按下 `Ctrl+S` / `Cmd+S` 时通知宿主，由宿主执行保存 |
+| `onSaveShortcut` | `() => void` | 在可编辑的正文、代码、单元格或详情摘要中按 `Ctrl+S` / `Cmd+S` 时通知宿主。未传入时不拦截保存键 |
+| `onRequestLink` | `() => string \| null \| Promise<string \| null>` | 由宿主提供链接选择器，返回 `null` 取消。省略时使用浏览器提示框。支持 HTTP(S)、`mailto:`、锚点和以 `/`、`./`、`../` 开头的路径，裸域名自动补 HTTPS |
 | `readOnly` | `boolean` | 默认 `false`。宿主强制只读，隐藏编辑工具且不显示模式切换按钮 |
 | `disabled` | `boolean` | 默认 `false`。保留工具条，禁用编辑和图片操作 |
 | `mode` | `'edit' \| 'read'` | 可选受控模式；传入后由宿主控制，切换按钮只调用 `onModeChange` |
@@ -89,7 +91,7 @@ export function App() {
 
 ### 详情块与提示框
 
-- **详情块**：支持 Markdown `<details>`/`<summary>`；未指定 `open` 时默认收起，点击摘要切换展开与收起，不改变保存的默认状态。展开后可编辑内部文字、列表、代码和表格；内部暂不提供块级菜单和拖拽，图片仅展示。
+- **详情块**：支持 Markdown `<details>`/`<summary>`；未指定 `open` 时默认收起，编辑时点击箭头切换展开与收起，点击摘要文字可定位输入，不改变保存的默认状态。展开后可编辑内部文字、列表、代码和表格；内部暂不提供块级菜单和拖拽，图片仅展示。
 - **提示框**：导入 Markdown 时保留受支持的 `div` 提示框样式（边框、背景、内边距、圆角、字重等），过滤脚本和不安全样式；导出时保留支持的样式。
 
 ### 文件与图片
@@ -107,6 +109,8 @@ export function App() {
 | --- | --- |
 | [`className`](#工具条位置) | 给编辑器根节点添加类名，单独设置布局或工具条位置 |
 | [`colorSwatches`](#文字与背景色板) | 分别设置文字色和背景色选项；省略时各用 10 个内置颜色 |
+| `portalContainer` | 弹窗、确认框、Toast、图片查看器及裁剪弹窗挂载到指定的 `HTMLElement`，默认 `document.body`。传入主题容器可继承局部变量 |
+| `lockPageScroll` | 默认 `true`。设为 `false` 时由宿主自行管理弹窗滚动锁 |
 | `legacyPaste` | 默认 `false`。设为 `true` 恢复旧版文本粘贴规则 |
 | `legacyImageFlow` | 默认 `false`。设为 `true` 恢复插入前裁剪或确认的旧图片流程 |
 
@@ -115,7 +119,7 @@ export function App() {
 
 | 操作 | 默认行为 | 开启相应回退开关后 |
 | --- | --- | --- |
-| 文本粘贴 | 按光标、选区、表格单元格或代码块处理 | `legacyPaste`：有文字选区时交给浏览器，否则解析后整块插到当前块后 |
+| 文本粘贴 | 按光标、选区、表格单元格或代码块处理 | `legacyPaste`：普通正文有文字选区时交给浏览器，否则整块插到当前块后。代码区保留原生粘贴，表格按单元格粘贴，摘要只接收单行纯文本 |
 | 选择或更换图片 | 直接插入或原位替换，之后可就地裁剪 | `legacyImageFlow`：一次选一张，先裁剪再插入；GIF 先确认 |
 | 粘贴或拖入图片 | 按落点插入，支持多张 | `legacyImageFlow`：拒绝粘贴图片并提示，不接管拖入 |
 
@@ -277,7 +281,8 @@ export function App() {
 | --- | --- |
 | 段中文字光标 | 拆开段落，将图片插在前后文字之间 |
 | 文字选区或多块选区 | 仅替换选中内容 |
-| 代码块、表格单元格、图片或分割线 | 保留当前块，在其后插入图片 |
+| 表格单元格、图片或分割线 | 保留当前块，在其后插入图片 |
+| 代码输入区、详情摘要 | 粘贴不会创建图片块 |
 | 空段落或文末临时空段 | 用图片替换空段落 |
 | 空文档 | 图片成为第一块 |
 | 无有效目标 | 不插入，也不自动追加到文末 |
@@ -324,7 +329,7 @@ export function App() {
 ```
 
 ```css
-.article-editor > .block-editor__utility-bar {
+.article-editor .block-editor__utility-bar {
   position: static;
   justify-content: flex-end; /* 靠右，改为 flex-start 则靠左 */
   margin-bottom: 12px;
@@ -352,7 +357,7 @@ export function App() {
 
 ### 主题
 
-引入 `md-blockkit/style.css` 后，覆盖 `--mbk-*` 变量即可调整编辑器界面。完整 `--mbk-*` 列表见 [variables.css](./src/styles/variables.css)；代码块配色使用 `--mbk-code-*`，浅色主题请同时覆盖背景、正文和语法高亮颜色，避免对比度不足。
+引入 `md-blockkit/style.css` 后，覆盖 `--mbk-*` 变量即可调整编辑器界面。主题默认值见 [variables.css](./src/styles/variables.css)；代码块配色使用 `--mbk-code-*`，浅色主题请同时覆盖背景、正文和语法高亮颜色，避免对比度不足。
 
 ```css
 :root {
@@ -366,6 +371,10 @@ export function App() {
   --mbk-radius-md: 4px;
 }
 ```
+
+排版可覆盖 `--mbk-paragraph-font-size`、`--mbk-paragraph-line-height`、`--mbk-h1-font-size` 至 `--mbk-h4-font-size` 及对应 `line-height`、`--mbk-heading-margin`、`--mbk-block-padding`、`--mbk-quote-border`、`--mbk-table-cell-padding`。选中效果使用 `--mbk-selection-bg` 和 `--mbk-selection-outline`；块柄、工具条和浮层分别使用 `--mbk-handle-*`、`--mbk-utility-*`、`--mbk-toolbar-*`、`--mbk-modal-*`、`--mbk-toast-*`、`--mbk-viewer-*`、`--mbk-crop-*`。
+
+稳定样式钩子：`.block-editor`、`.block-editor--reading`、`.block-editor--readonly`、`.block-editor__utility-bar`、`.block-editor__block[data-selected="true"]`、`.block-editor__block-handle[aria-expanded]` 和 `.block-editor__code-expand[aria-expanded]`。其他内部结构及父子层级可能调整。
 
 浅色代码块示例：
 
@@ -440,6 +449,7 @@ gsap.to('.hero', {
 | `Delete` | 删除选中的块 |
 | `Enter` / `Shift+Enter` | 拆分文本块 / 块内换行 |
 | `Tab` / `Shift+Tab` | 调整列表缩进或切换表格单元格 |
+| 列宽手柄聚焦时 `←` / `→` | 每次调整 10 px |
 | `Esc` | 关闭浮层或取消当前操作 |
 
 ## 开发

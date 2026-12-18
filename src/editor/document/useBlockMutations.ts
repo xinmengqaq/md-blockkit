@@ -2,7 +2,6 @@ import { useCallback, type MutableRefObject } from 'react'
 
 import { createParagraphBlock } from '@/model/blockModel'
 import {
-  canConvertBlock,
   convertBlockChoice,
   createBlockByType,
   exitListItem,
@@ -143,16 +142,8 @@ export const useBlockMutations = ({
       options?: BlockMutationOptions,
     ) => {
       const current = blocksRef.current
-      const source = current.find((block) => block.id === blockId)
-      if (!source || !canConvertBlock(source, choice).allowed) return
-      let next = convertBlockChoice(current, blockId, choice)
-      if (options?.resetContent) {
-        if (choice.type === 'heading') {
-          next = updateBlock(next, blockId, { html: '' })
-        } else if (choice.type !== 'divider') {
-          next = updateBlock(next, blockId, { html: '', code: '' })
-        }
-      }
+      const next = convertBlockChoice(current, blockId, choice, options)
+      if (next === current) return
       if (next.every((block, index) => block === current[index])) {
         focusBlock(blockId)
         return

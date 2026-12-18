@@ -35,7 +35,7 @@ const listItemsFromNode = (node: MarkdownNode, indent = 0): ListItem[] => {
 }
 
 const tableFromHtml = (html: string): TableBlock | null => {
-  const clean = sanitizeAuthorHtml(html)
+  const clean = sanitizeAuthorHtml(html, true)
   const document = new DOMParser().parseFromString(clean, 'text/html')
   const table = document.querySelector('table')
   if (!table) {

@@ -134,7 +134,10 @@ export const text = {
     collapse: '收起代码块',
     copy: '复制代码',
   },
+  editorLabel: '块状 Markdown 编辑器',
+  bulkLabels: {strong: '批量加粗',em: '批量斜体',u: '批量下划线',del_: '批量删除线',code: '批量行内代码'},
   table: {
+    resizeColumn: (column: number) => `调整第 ${column} 列宽度`,
     insertRowTitle: '插入行',
     insertColumnTitle: '插入列',
     insertRowAfter: (row: number) => `在第 ${row} 行下方插入`,

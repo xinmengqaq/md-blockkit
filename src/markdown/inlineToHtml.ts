@@ -1,3 +1,4 @@
+import { safeLink } from '@/html/link'
 import { sanitizeAuthorHtml } from '@/html/authorHtml'
 import type { MarkdownNode } from './ast'
 
@@ -20,8 +21,11 @@ const renderInlineNode = (node: MarkdownNode): string => {
       return `<s>${inlineNodesToHtml(node.children)}</s>`
     case 'inlineCode':
       return `<code>${escapeHtml(node.value ?? '')}</code>`
-    case 'link':
-      return `<a href="${escapeHtml(node.url ?? '')}">${inlineNodesToHtml(node.children)}</a>`
+    case 'link': {
+      const href = safeLink(node.url)
+      const label = inlineNodesToHtml(node.children)
+      return href ? `<a href="${escapeHtml(href)}">${label}</a>` : label
+    }
     case 'break':
       return '<br>'
     case 'html':

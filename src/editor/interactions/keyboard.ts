@@ -13,4 +13,4 @@ const markdownBlockShortcuts: Record<string, BlockTypeChoice> = {
 }
 
 export const getMarkdownBlockShortcut = (text: string) =>
-  markdownBlockShortcuts[text]
+  markdownBlockShortcuts[text.replaceAll('\u00a0', ' ')]

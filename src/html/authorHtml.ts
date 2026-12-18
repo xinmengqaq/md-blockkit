@@ -1,3 +1,4 @@
+import { safeLink } from './link'
 import DOMPurify from 'dompurify'
 
 export const allowedTextColors = [
@@ -154,10 +155,11 @@ const sanitizeWithTags = (
   html: string,
   tags: readonly string[],
   attrs: readonly string[],
+  links = false,
 ) => {
   const clean = DOMPurify.sanitize(html, {
-    ALLOWED_TAGS: [...tags],
-    ALLOWED_ATTR: [...attrs],
+    ALLOWED_TAGS: links ? [...tags, 'a'] : [...tags],
+    ALLOWED_ATTR: links ? [...attrs, 'href'] : [...attrs],
     FORBID_TAGS: [
       'script',
       'style',
@@ -187,17 +189,23 @@ const sanitizeWithTags = (
       }
     })
 
+  if (links) {
+    document.body.querySelectorAll('a, [href]').forEach((node) => {
+      if (!node.matches('a')) node.removeAttribute('href')
+      else if (!safeLink(node.getAttribute('href'))) node.replaceWith(...node.childNodes)
+    })
+  }
   return document.body.innerHTML
 }
 
-export const sanitizeAuthorHtml = (html: string) =>
+export const sanitizeAuthorHtml = (html: string, links = false) =>
   sanitizeWithTags(html, allowedHtmlTags, [
     'style',
     'rowspan',
     'colspan',
     'src',
     'alt',
-  ])
+  ], links)
 
 export const sanitizeInlineAuthorHtml = (html: string) =>
   sanitizeWithTags(html, inlineHtmlTags, ['style'])

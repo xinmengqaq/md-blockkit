@@ -1,7 +1,6 @@
 import type { KeyboardEvent, MutableRefObject } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
-import { text } from '@/text'
 import { getPlainTextFromHtml, isBlockEmpty } from '@/model/blockModel'
 import { mergeParagraphBlocks, removeBlock } from '@/model/commands'
 import { isCaretNavigationKey } from '@/model/history'
@@ -35,12 +34,12 @@ export const createEditorKeyboardHandlers = (
   disabled: boolean,
   textSelectionRef: MutableRefObject<EditorSelection | null>,
   runTextCommand: (command: (selection: EditorSelection) => void) => void,
-  setTextLink: (value: string) => boolean,
+  setTextLink: () => void,
   onSaveShortcut?: () => void,
   dispatchAction?: ActionDispatch,
 ) => {
   const blockKeyDown =
-    (block: EditorBlock, targetModel: BlockEditorModel = model) =>
+    (block: EditorBlock, targetModel: Pick<BlockEditorModel, 'splitTextBlock'> = model) =>
     (event: KeyboardEvent<HTMLElement>) => {
       if (readOnly || disabled) return
       if (isComposingKeyboardEvent(event.nativeEvent)) return
@@ -64,10 +63,7 @@ export const createEditorKeyboardHandlers = (
         }
         if (key === 'k') {
           event.preventDefault()
-          const value = window.prompt(text.textMenu.linkPrompt)
-          if (value !== null && !setTextLink(value)) {
-            window.alert(text.textMenu.linkInvalid)
-          }
+          setTextLink()
           return
         }
       }
@@ -108,6 +104,8 @@ export const createEditorKeyboardHandlers = (
       return
     }
     const target = event.target as HTMLElement
+    if (target.closest('.block-editor') !== model.editorRef.current) return
+    const summary = target.closest('[data-details-summary-input]')
     const editorInput = target.closest<HTMLElement>('[data-editor-input]')
     if (
       model.selectedBlockIds.length &&
@@ -125,7 +123,7 @@ export const createEditorKeyboardHandlers = (
     const modifier = event.ctrlKey || event.metaKey
     const key = event.key.toLowerCase()
     if (
-      editorInput &&
+      (editorInput || summary || target.closest('.block-editor__code-textarea')) &&
       modifier &&
       key === 's' &&
       !event.altKey &&
@@ -136,13 +134,13 @@ export const createEditorKeyboardHandlers = (
       onSaveShortcut?.()
       return
     }
-    if (editorInput && modifier && !event.altKey && key === 'z') {
+    if ((editorInput || summary) && modifier && !event.altKey && key === 'z') {
       event.preventDefault()
       model.applyHistory(event.shiftKey ? 'redo' : 'undo')
       return
     }
     if (
-      editorInput &&
+      (editorInput || summary) &&
       modifier &&
       !event.altKey &&
       key === 'y' &&

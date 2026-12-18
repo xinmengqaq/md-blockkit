@@ -1,12 +1,8 @@
-import { useRef } from 'react'
-
 import { createParagraphBlock } from '@/model/blockModel'
 import {
-  canConvertBlock,
   convertBlockChoice,
   exitListItem,
   removeBlock,
-  updateBlock,
 } from '@/model/commands'
 import type { HistoryCommitOptions } from '@/model/history'
 import type { DetailsBlock as DetailsBlockType, EditorBlock } from '@/model/types'
@@ -23,13 +19,18 @@ import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 
+type ContentModel = Pick<BlockEditorModel,
+  'editorRef' | 'replaceBlock' | 'deleteToolbarBlock' | 'splitTextBlock' |
+  'convertBlock' | 'exitListBlockItem' | 'focusBlock' | 'appendTailDraft' |
+  'revertHistoryGroup'> & { blocksRef: { readonly current: EditorBlock[] } }
+
 type EditorBlockContentProps = {
   block: EditorBlock
   disabled: boolean
   embedded?: boolean
   imageUpload: EditorImageUpload
   interactions: BlockEditorInteractions
-  model: BlockEditorModel
+  model: ContentModel
   placeholder?: string
   readOnly: boolean
   readingMode?: boolean
@@ -39,7 +40,7 @@ type EditorBlockContentProps = {
 }
 
 const focusInnerBlock = (
-  model: BlockEditorModel,
+  model: ContentModel,
   blockId: string,
 ): void => {
   requestAnimationFrame(() => {
@@ -71,29 +72,24 @@ export const EditorBlockContent = ({
   onViewImage,
 }: EditorBlockContentProps) => {
   const onKeyDown = interactions.blockKeyDown(block, model)
-  const blockRef = useRef(block)
-  blockRef.current = block
-
-  const createNestedModel = (
-    detailsBlock: DetailsBlockType,
-  ): BlockEditorModel => {
-    const getParent = () => {
-      const current = blockRef.current
-      return current.type === 'details' ? current : detailsBlock
-    }
+  const createNestedModel = (detailsBlock: DetailsBlockType): ContentModel => {
+    const getParent = () => model.blocksRef.current.find(
+      (item): item is DetailsBlockType => item.id === detailsBlock.id && item.type === 'details',
+    )
     const updateBlocks = (
       nextBlocks: EditorBlock[],
       options?: HistoryCommitOptions,
     ) => {
       const parent = getParent()
-      model.replaceBlock({ ...parent, blocks: nextBlocks }, options)
+      if (parent) model.replaceBlock({ ...parent, blocks: nextBlocks }, options)
     }
-    const nested: BlockEditorModel = {
-      ...model,
-      blocks: getParent().blocks,
-      blocksRef: { current: getParent().blocks },
+    const nested: ContentModel = {
+      editorRef: model.editorRef,
+      revertHistoryGroup: model.revertHistoryGroup,
+      blocksRef: { get current() { return getParent()?.blocks ?? [] } },
       replaceBlock: (innerBlock, options) => {
         const parent = getParent()
+        if (!parent) return
         const nextBlocks = parent.blocks.map((item) =>
           item.id === innerBlock.id ? innerBlock : item,
         )
@@ -101,15 +97,14 @@ export const EditorBlockContent = ({
       },
       deleteToolbarBlock: (innerId) => {
         const parent = getParent()
-        const removed = removeBlock(parent.blocks, innerId)
-        const nextBlocks = removed.length
-          ? removed
-          : [createParagraphBlock()]
+        if (!parent) return
+        const nextBlocks = removeBlock(parent.blocks, innerId)
         updateBlocks(nextBlocks)
-        if (!removed.length) focusInnerBlock(model, nextBlocks[0].id)
+        if (parent.blocks.length === 1) focusInnerBlock(model, nextBlocks[0].id)
       },
       splitTextBlock: (innerId, beforeHtml, afterHtml) => {
         const parent = getParent()
+        if (!parent) return
         const index = parent.blocks.findIndex((item) => item.id === innerId)
         const current = parent.blocks[index]
         if (
@@ -135,16 +130,9 @@ export const EditorBlockContent = ({
       },
       convertBlock: (innerId, choice, options) => {
         const parent = getParent()
-        const source = parent.blocks.find((item) => item.id === innerId)
-        if (!source || !canConvertBlock(source, choice).allowed) return
-        let nextBlocks = convertBlockChoice(parent.blocks, innerId, choice)
-        if (options?.resetContent) {
-          if (choice.type === 'heading') {
-            nextBlocks = updateBlock(nextBlocks, innerId, { html: '' })
-          } else if (choice.type !== 'divider') {
-            nextBlocks = updateBlock(nextBlocks, innerId, { html: '', code: '' })
-          }
-        }
+        if (!parent) return
+        const nextBlocks = convertBlockChoice(parent.blocks, innerId, choice, options)
+        if (nextBlocks === parent.blocks) return
         if (nextBlocks.every((item, index) => item === parent.blocks[index])) {
           focusInnerBlock(model, innerId)
           return
@@ -154,6 +142,7 @@ export const EditorBlockContent = ({
       },
       exitListBlockItem: (innerId, itemId) => {
         const parent = getParent()
+        if (!parent) return
         const paragraph = createParagraphBlock()
         const nextBlocks = exitListItem(
           parent.blocks,
@@ -268,6 +257,7 @@ export const EditorBlockContent = ({
           onChange={model.replaceBlock}
           onDelete={() => model.deleteToolbarBlock(block.id)}
           onDismissContextMenu={interactions.dismissContextMenu}
+          isContextMenuOpen={interactions.isContextMenuOpen}
           onRevertHistoryGroup={model.revertHistoryGroup}
           onKeyDown={onKeyDown}
         />

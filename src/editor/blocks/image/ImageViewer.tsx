@@ -1,3 +1,4 @@
+import { useOverlay } from '@/ui/overlay'
 import { Maximize2, Minus, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -20,6 +21,7 @@ const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max)
 
 export const ImageViewer = ({ url, alt = '', onClose }: ImageViewerProps) => {
+  const { portalContainer } = useOverlay()
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
   const [open, setOpen] = useState(true)
@@ -300,6 +302,6 @@ export const ImageViewer = ({ url, alt = '', onClose }: ImageViewerProps) => {
         </div>
       </div>
     </div>,
-    document.body,
+    portalContainer ?? document.body,
   )
 }

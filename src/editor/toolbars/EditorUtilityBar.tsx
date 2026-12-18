@@ -1,7 +1,7 @@
 import { BookOpen, ImageUp, Keyboard, Pencil } from 'lucide-react'
 
 import { parseMarkdownToBlocks } from '@/markdown/parseMarkdown'
-import { serializeBlocksToMarkdown } from '@/markdown/serializeMarkdown'
+import { serializeSnapshot } from '@/markdown/serializeMarkdown'
 import { text } from '@/text'
 import { MarkdownImportControl } from './MarkdownImportControl'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
@@ -85,7 +85,7 @@ export const EditorUtilityBar = ({
   return (
     <div className="block-editor__utility-bar">
       <MarkdownImportControl
-        currentContent={serializeBlocksToMarkdown(model.blocks)}
+        currentContent={() => serializeSnapshot(model.blocksRef.current)}
         disabled={disabled}
         documentRevision={model.documentRevision}
         validateFile={validateFile}

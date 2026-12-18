@@ -1,13 +1,13 @@
 .block-editor__selection-toolbar {
   align-items: center;
-  background: var(--mbk-color-surface);
-  border: 1px solid var(--mbk-color-border-strong);
-  border-radius: var(--mbk-radius-md);
-  box-shadow: 0 8px 24px rgb(43 42 40 / 12%);
+  background: var(--mbk-toolbar-background, var(--mbk-color-surface));
+  border: var(--mbk-toolbar-border, 1px solid var(--mbk-color-border-strong));
+  border-radius: var(--mbk-toolbar-border-radius, var(--mbk-radius-md));
+  box-shadow: var(--mbk-toolbar-box-shadow);
   display: flex;
   gap: 4px;
   max-width: calc(100vw - 16px);
-  padding: 4px 6px;
+  padding: var(--mbk-toolbar-padding);
   width: fit-content;
   z-index: 42;
 }

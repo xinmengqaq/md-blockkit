@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { parseMarkdownToBlocks } from '@/markdown/parseMarkdown'
 import { createParagraphBlock } from '@/model/blockModel'
-import { serializeBlocksToMarkdown } from '@/markdown/serializeMarkdown'
+import { serializeSnapshot } from '@/markdown/serializeMarkdown'
 import {
   coalesceHistory,
   createHistory,
@@ -58,7 +58,7 @@ export const useDocumentSession = (
   const emit = useCallback((next: EditorBlock[]) => {
     blocksRef.current = next
     setBlocks(next)
-    onChangeRef.current(serializeBlocksToMarkdown(next))
+    onChangeRef.current(serializeSnapshot(next))
     afterEmitRef.current(next)
   }, [])
 
@@ -252,7 +252,7 @@ export const useExternalDocumentValue = (session: DocumentSession) => {
   } = session
 
   useEffect(() => {
-    if (value === serializeBlocksToMarkdown(blocksRef.current)) {
+    if (value === serializeSnapshot(blocksRef.current)) {
       pendingExternalValueRef.current = null
       return
     }

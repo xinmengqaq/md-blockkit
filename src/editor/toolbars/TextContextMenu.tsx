@@ -46,7 +46,7 @@ type TextContextMenuProps = {
   onClose: () => void
   onToggleFormat: (format: InlineFormatTag) => void
   onClearFormat: () => void
-  onSetLink: (value: string) => boolean
+  onSetLink: () => void
   onRemoveLink: () => void
   onSetStyle: (
     property: 'color' | 'background-color',
@@ -186,14 +186,6 @@ export const TextContextMenu = ({
       ? text.textMenu.textColor
       : text.textMenu.backgroundColor
 
-  const handleSetLink = () => {
-    const value = window.prompt(text.textMenu.linkPrompt)
-    if (value === null) return
-    if (!onSetLink(value)) {
-      window.alert(text.textMenu.linkInvalid)
-    }
-  }
-
   return (
     <div
       ref={(element) => {
@@ -258,7 +250,7 @@ export const TextContextMenu = ({
           role="menuitem"
           title={text.textMenu.setLink}
           type="button"
-          onClick={handleSetLink}
+          onClick={onSetLink}
         >
           <Link aria-hidden="true" />
           <span className="block-editor__menu-label">

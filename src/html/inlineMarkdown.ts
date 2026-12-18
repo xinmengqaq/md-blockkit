@@ -1,3 +1,4 @@
+import { safeLink } from './link'
 import { sanitizeAuthorHtml } from '@/html/authorHtml'
 
 export const inlineHtmlNodeToMarkdown = (node: Node): string => {
@@ -25,12 +26,22 @@ export const inlineHtmlNodeToMarkdown = (node: Node): string => {
       return `~~${content}~~`
     case 'code':
       return `\`${content}\``
-    case 'a':
-      return `[${content}](${node.getAttribute('href') ?? ''})`
+    case 'a': {
+      const href = safeLink(node.getAttribute('href'))
+      if (!href) return content
+      const destination = href.replace(/[\\()<> &]/g, (char) =>
+        char === ' ' ? '%20' : '\\' + char,
+      )
+      return `[${content}](${destination})`
+    }
     case 'br':
       return '  \n'
-    case 'span':
-      return sanitizeAuthorHtml(node.outerHTML)
+    case 'span': {
+      const wrapper = sanitizeAuthorHtml(
+        (node.cloneNode(false) as HTMLElement).outerHTML,
+      )
+      return wrapper.replace('</span>', () => `${content}</span>`)
+    }
     case 'div':
       // 提示框等安全容器按受限 HTML 原样往返，避免序列化时丢掉边框与背景。
       return sanitizeAuthorHtml(node.outerHTML)

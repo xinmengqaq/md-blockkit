@@ -95,6 +95,7 @@ export const DetailsBlock = ({
         className="block-editor__details-summary"
         onClick={(event) => {
           event.preventDefault()
+          if (!locked && summaryRef.current?.contains(event.target as Node)) return
           setExpanded((current) => !current)
         }}
       >

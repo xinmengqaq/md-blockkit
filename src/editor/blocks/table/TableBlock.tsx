@@ -25,7 +25,11 @@ import type {
   TableCell,
   TextAlign,
 } from '@/model/types'
-import { isPointInsideTextSelection } from '@/editor/selection/contextMenuHit'
+import { isComposingKeyboardEvent } from '@/composition'
+import {
+  isPointInsideCellSelection,
+  isPointInsideTextSelection,
+} from '@/editor/selection/contextMenuHit'
 import { getEditorSelection } from '@/editor/selection/selectionRange'
 import { useCompositionTracking } from '@/editor/selection/useCompositionTracking'
 import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
@@ -43,7 +47,21 @@ type TableBlockProps = {
   onDelete: () => void
   onRevertHistoryGroup?: (key: string) => void
   onDismissContextMenu?: () => void
+  isContextMenuOpen?: () => boolean
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
+}
+
+const tableMenuInteractiveSelector =
+  '.block-editor__table-menu, .block-editor__context-menu'
+
+const isCellTextTarget = (target: EventTarget | null) => {
+  const element =
+    target instanceof Element
+      ? target
+      : target instanceof Node
+        ? target.parentElement
+        : null
+  return Boolean(element?.closest('[data-table-cell-input]'))
 }
 
 type TableCellEditableProps = {
@@ -136,18 +154,20 @@ const TableBlockComponent = ({
   onDelete,
   onRevertHistoryGroup,
   onDismissContextMenu,
+  isContextMenuOpen,
   onKeyDown,
 }: TableBlockProps) => {
   const wrapRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const composingCellRef = useRef<string | null>(null)
   const columnWidthsRef = useRef<number[]>([])
+  const pointerDownInsideRef = useRef(false)
   const [columnEdges, setColumnEdges] = useState<
     Array<{ left: number; visible: boolean }>
   >([])
   const locked = readOnly || disabled
   const selection = useTableSelection(block)
-  const { beginColumnDrag } = useTableColumnResize(
+  const { beginColumnDrag, adjustColumn } = useTableColumnResize(
     block,
     onChange,
     locked,
@@ -195,13 +215,31 @@ const TableBlockComponent = ({
     }
   }, [currentArea, currentCellId])
 
-  // 表格外点击或表格内文字选区出现时，清理残留的单元格范围选区。
+  useEffect(() => {
+    const resetPointerDown = () => {
+      pointerDownInsideRef.current = false
+    }
+    document.addEventListener('pointerup', resetPointerDown, true)
+    document.addEventListener('pointercancel', resetPointerDown, true)
+    return () => {
+      document.removeEventListener('pointerup', resetPointerDown, true)
+      document.removeEventListener('pointercancel', resetPointerDown, true)
+    }
+  }, [])
+
+  // 点击表格及其菜单之外时，清理残留的单元格范围选区。
   useEffect(() => {
     if (locked || !selection.selectedIds.length) return
     const handleOutsidePointerDown = (event: Event) => {
       const wrap = wrapRef.current
       if (wrap && event.target instanceof Node && wrap.contains(event.target))
         return
+      if (
+        event.target instanceof Element &&
+        event.target.closest(tableMenuInteractiveSelector)
+      ) {
+        return
+      }
       clearRange()
     }
     document.addEventListener('pointerdown', handleOutsidePointerDown, true)
@@ -217,6 +255,29 @@ const TableBlockComponent = ({
       document.removeEventListener('click', handleOutsidePointerDown, true)
     }
   }, [clearRange, locked, selection.selectedIds.length])
+
+  useEffect(() => {
+    if (locked || !selection.selectedIds.length) return
+    const handleEscape = (event: globalThis.KeyboardEvent) => {
+      if (
+        event.key !== 'Escape' ||
+        isComposingKeyboardEvent(event) ||
+        menu.menuOpen ||
+        isContextMenuOpen?.()
+      ) {
+        return
+      }
+      clearRange()
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [
+    clearRange,
+    isContextMenuOpen,
+    locked,
+    menu.menuOpen,
+    selection.selectedIds.length,
+  ])
 
   useEffect(() => {
     if (locked) return
@@ -237,14 +298,13 @@ const TableBlockComponent = ({
       )
       const cellId = cellElement?.dataset.tableCellId
       if (!cellId) return
-      // 文字选区和单元格范围选区互斥：出现非折叠文字选区即清除单元格高亮。
-      clearRange()
+      // 文字选区与单元格范围选区可以同时存在，只更新当前单元格。
       setActiveId(cellId)
     }
     document.addEventListener('selectionchange', handleSelectionChange)
     return () =>
       document.removeEventListener('selectionchange', handleSelectionChange)
-  }, [clearRange, locked, setActiveId])
+  }, [locked, setActiveId])
 
   useLayoutEffect(() => {
     const scroll = scrollRef.current
@@ -475,27 +535,32 @@ const TableBlockComponent = ({
       const nextIndex = event.shiftKey ? index - 1 : index + 1
       if (inputs[nextIndex]) {
         event.preventDefault()
+        if (selection.selectedIds.length) clearRange()
         inputs[nextIndex].focus()
       }
     }
     onKeyDown(event)
   }
 
+  const findCellElement = (targetCellId: string) =>
+    Array.from(
+      wrapRef.current?.querySelectorAll<HTMLElement>('[data-table-cell-id]') ??
+        [],
+    ).find((element) => element.dataset.tableCellId === targetCellId) ?? null
+
   const handleCellContextMenu = (
     event: ReactMouseEvent<HTMLTableCellElement>,
     cellId: string,
   ) => {
     if (locked) return
-    const editable = event.currentTarget.querySelector<HTMLElement>(
-      '[data-table-cell-input]',
-    )
-    const editor =
-      wrapRef.current?.closest<HTMLElement>('.block-editor') ?? null
+    const wrap = wrapRef.current
+    const editor = wrap?.closest<HTMLElement>('.block-editor') ?? null
     const textSelection = getEditorSelection(editor)
     if (
-      editable &&
+      !selection.selectedIds.length &&
+      wrap &&
       textSelection &&
-      textSelection.editable === editable &&
+      wrap.contains(textSelection.editable) &&
       isPointInsideTextSelection(
         textSelection,
         event.clientX,
@@ -503,7 +568,9 @@ const TableBlockComponent = ({
         event.target as Element,
       )
     ) {
-      // 交给全局右键菜单按文字选区打开文字菜单，不能同时打开表格菜单。
+      // 只有文字选区（没有单元格选中态）时，命中文字选区（含安全边距）
+      // 才交给全局右键菜单打开文字菜单，并把当前单元格设为选中态。
+      selection.prepareContextMenu(cellId)
       closeMenu()
       return
     }
@@ -511,16 +578,34 @@ const TableBlockComponent = ({
     event.stopPropagation()
     // 清掉旧文字选区和全局菜单，避免两个菜单同时存在。
     onDismissContextMenu?.()
-    selection.prepareContextMenu(cellId)
-    menu.setMenuOpen(true)
+    const targetInSelected = selection.selectedIds.includes(cellId)
+    const hitsCellSelection =
+      targetInSelected ||
+      isPointInsideCellSelection(
+        selection.selectedIds,
+        findCellElement,
+        event.clientX,
+        event.clientY,
+      )
+    if (hitsCellSelection) {
+      if (targetInSelected) selection.prepareContextMenu(cellId)
+    } else {
+      selection.prepareContextMenu(cellId)
+    }
+    menu.openMenu(event.clientX, event.clientY)
   }
 
   const handleWrapBlur = (event: ReactFocusEvent<HTMLDivElement>) => {
+    if (pointerDownInsideRef.current) return
     const wrap = wrapRef.current
     const next = event.relatedTarget
     if (wrap && next instanceof Node && wrap.contains(next)) return
+    if (next instanceof Element && next.closest(tableMenuInteractiveSelector)) {
+      return
+    }
     setCurrentCellId(null)
     setEdgePositions(null)
+    if (menu.menuOpen || isContextMenuOpen?.()) return
     if (selection.selectedIds.length) clearRange()
   }
 
@@ -535,6 +620,9 @@ const TableBlockComponent = ({
       ref={wrapRef}
       className="block-editor__table-wrap"
       onBlur={handleWrapBlur}
+      onPointerDownCapture={() => {
+        pointerDownInsideRef.current = true
+      }}
       onMouseLeave={() => {
         setCurrentCellId(null)
         setEdgePositions(null)
@@ -569,13 +657,31 @@ const TableBlockComponent = ({
                       style={{ textAlign: cell.align }}
                       onClick={(event) => {
                         if (locked) return
+                        if (event.detail >= 2) {
+                          event.preventDefault()
+                          window.getSelection()?.removeAllRanges()
+                          selection.selectCell(cell.id)
+                          return
+                        }
                         if (event.shiftKey) {
                           event.preventDefault()
                           window.getSelection()?.removeAllRanges()
                           selection.selectCellRange(cell.id)
                           return
                         }
+                        if (!isCellTextTarget(event.target)) {
+                          event.preventDefault()
+                          window.getSelection()?.removeAllRanges()
+                          selection.selectCell(cell.id)
+                          return
+                        }
                         selection.focusCell(cell.id)
+                      }}
+                      onDoubleClick={(event) => {
+                        if (locked) return
+                        event.preventDefault()
+                        window.getSelection()?.removeAllRanges()
+                        selection.selectCell(cell.id)
                       }}
                       onContextMenu={(event) =>
                         handleCellContextMenu(event, cell.id)
@@ -586,8 +692,13 @@ const TableBlockComponent = ({
                         setActiveId(cell.id)
                       }}
                       onMouseDown={(event) => {
-                        if (locked || event.button !== 0 || !event.shiftKey)
+                        if (locked || event.button !== 0) return
+                        if (event.detail >= 2) {
+                          event.preventDefault()
+                          window.getSelection()?.removeAllRanges()
                           return
+                        }
+                        if (!event.shiftKey) return
                         event.preventDefault()
                         window.getSelection()?.removeAllRanges()
                         selection.selectCellRange(cell.id)
@@ -683,11 +794,21 @@ const TableBlockComponent = ({
             {Array.from({ length: dimensions.columns }, (_, index) => {
               const edge = columnEdges[index]
               const measuredWidth = columnWidthsRef.current[index] ?? 0
+              const width = Math.round(measuredWidth) || Number.parseInt(block.columnWidths[index] ?? '', 10) || 160
               return (
                 <div
                   key={index}
                   aria-disabled={disabled || undefined}
-                  aria-label={`调整第 ${index + 1} 列宽度`}
+                  aria-label={text.table.resizeColumn(index + 1)}
+                  aria-valuenow={width}
+                  aria-valuemin={80}
+                  aria-valuemax={640}
+                  onKeyDown={(event) => {
+                    if (locked || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+                    event.preventDefault()
+                    event.stopPropagation()
+                    adjustColumn(index, width + (event.key === 'ArrowLeft' ? -10 : 10))
+                  }}
                   aria-orientation="vertical"
                   className="block-editor__table-resize-handle"
                   role="separator"
@@ -706,10 +827,7 @@ const TableBlockComponent = ({
                     beginColumnDrag(
                       index,
                       event.clientX,
-                      measuredWidth > 0
-                        ? Math.round(measuredWidth)
-                        : Number.parseInt(block.columnWidths[index] ?? '', 10) ||
-                            160,
+                      width,
                     )
                   }}
                 />
@@ -723,6 +841,7 @@ const TableBlockComponent = ({
               canSplit={activeCell.rowspan > 1 || activeCell.colspan > 1}
               disabled={disabled}
               hasHeader={block.hasHeader}
+              menuPoint={menu.menuPoint}
               onAction={menu.runAction}
               onAlignment={(alignment: TextAlign) => {
                 if (locked) return

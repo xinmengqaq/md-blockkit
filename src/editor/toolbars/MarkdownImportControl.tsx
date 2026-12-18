@@ -13,7 +13,7 @@ import { validateWithHost } from '../interactions/imageFilePolicy'
 import type { ValidateFile } from '../types'
 
 type MarkdownImportControlProps = {
-  currentContent: string
+  currentContent: string | (() => string)
   disabled?: boolean
   validateFile?: ValidateFile
   documentRevision?: number
@@ -118,20 +118,23 @@ export const MarkdownImportControl = ({
     })
   }
 
+  const getContent = () => typeof currentContentRef.current === 'function'
+    ? currentContentRef.current() : currentContentRef.current
+
   const isStillCurrent = (
     readVersion: number,
     startContent: string,
   ) =>
     !disabledRef.current &&
     readVersion === readVersionRef.current &&
-    currentContentRef.current === startContent &&
+    getContent() === startContent &&
     (documentRevision === undefined ||
       documentRevisionRef.current === documentRevision)
 
   const selectFile = async (file: File) => {
     if (disabledRef.current) return
     const readVersion = ++readVersionRef.current
-    const startContent = currentContentRef.current
+    const startContent = getContent()
     setFeedback(null)
     try {
       if (!file.name.toLowerCase().endsWith('.md')) {
@@ -155,7 +158,7 @@ export const MarkdownImportControl = ({
       const { content, report } = await readMarkdownFileWithReport(file)
       if (!isStillCurrent(readVersion, startContent)) return
       const nextImport = { content, fileName: file.name, report }
-      if (currentContent.trim()) {
+      if (startContent.trim()) {
         setPendingImport(nextImport)
       } else {
         applyImport(nextImport)

@@ -20,8 +20,9 @@
 .block-editor__table th,
 .block-editor__table td {
   border: 1px solid var(--mbk-color-border-strong);
+  height: 48px;
   min-width: 120px;
-  padding: 10px 12px;
+  padding: var(--mbk-table-cell-padding);
   position: relative;
   vertical-align: top;
 }
@@ -29,6 +30,20 @@
 .block-editor__table th {
   background: var(--mbk-color-surface-muted);
   font-weight: 620;
+}
+
+.block-editor__table .block-editor__editable {
+  display: inline-block;
+  line-height: 1.7;
+  max-width: calc(100% - 20px);
+  min-height: 1.7em;
+  min-width: 1.5em;
+  vertical-align: top;
+}
+
+.block-editor--reading .block-editor__table .block-editor__editable:empty {
+  min-height: 0;
+  min-width: 0;
 }
 
 .block-editor__table th.is-selected,
@@ -53,9 +68,7 @@
   max-height: min(420px, calc(100vh - 32px));
   overflow: auto;
   padding: 4px;
-  position: absolute;
-  right: 20px;
-  top: 20px;
+  position: fixed;
   width: 190px;
   z-index: 35;
 }

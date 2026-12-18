@@ -1,23 +1,10 @@
-import {
-  Code2,
-  Heading1,
-  Heading2,
-  Heading3,
-  Image,
-  List,
-  ListChecks,
-  ListOrdered,
-  Minus,
-  Pilcrow,
-  Quote,
-  Table,
-} from 'lucide-react'
+import { insertSpecs } from '../actions/definitions'
+import { insertActionId } from '../actions/ids'
 import { useEffect, useState } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
 import { useEnterMotion } from '@/motion'
-import type { BlockType, BlockTypeChoice, HeadingLevel } from '@/model/types'
-import { text } from '../text'
+import type { BlockTypeChoice } from '@/model/types'
 
 type BlockInsertMenuProps = {
   disabled: boolean
@@ -26,25 +13,9 @@ type BlockInsertMenuProps = {
   onClose: () => void
 }
 
-const menuItems = [
-  { label: text.insertMenu.paragraph, type: 'paragraph', icon: Pilcrow },
-  { label: text.insertMenu.heading1, type: 'heading', level: 1, icon: Heading1 },
-  { label: text.insertMenu.heading2, type: 'heading', level: 2, icon: Heading2 },
-  { label: text.insertMenu.heading3, type: 'heading', level: 3, icon: Heading3 },
-  { label: text.insertMenu.quote, type: 'quote', icon: Quote },
-  { label: text.insertMenu.unorderedList, type: 'unordered-list', icon: List },
-  { label: text.insertMenu.orderedList, type: 'ordered-list', icon: ListOrdered },
-  { label: text.insertMenu.taskList, type: 'task-list', icon: ListChecks },
-  { label: text.insertMenu.code, type: 'code', icon: Code2 },
-  { label: text.insertMenu.image, type: 'image', icon: Image },
-  { label: text.insertMenu.table, type: 'table', icon: Table },
-  { label: text.insertMenu.divider, type: 'divider', icon: Minus },
-] satisfies Array<{
-  label: string
-  type: BlockType
-  level?: HeadingLevel
-  icon: typeof Pilcrow
-}>
+const menuItems = insertSpecs.map(({ choice, icon, menuLabel }) => ({
+  ...choice, icon, id: insertActionId(choice), label: menuLabel,
+}))
 
 export const BlockInsertMenu = ({
   disabled,
@@ -87,7 +58,7 @@ export const BlockInsertMenu = ({
         const Icon = item.icon
         return (
           <button
-            key={`${item.type}-${item.level ?? ''}`}
+            key={item.id}
             className={index === activeIndex ? 'is-active' : undefined}
             disabled={disabled}
             onFocus={() => setActiveIndex(index)}

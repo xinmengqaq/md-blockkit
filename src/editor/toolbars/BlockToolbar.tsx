@@ -1,3 +1,4 @@
+import { insertSpecs, sameChoice as isCurrentType } from '../actions/definitions'
 import {
   autoUpdate,
   flip,
@@ -11,14 +12,10 @@ import {
   ArrowUpDown,
   Check,
   ChevronRight,
-  Code2,
   CopyPlus,
   GripVertical,
-  Image,
-  Minus,
   Plus,
   Repeat,
-  Table,
   Trash2,
 } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
@@ -59,20 +56,9 @@ type BlockToolbarProps = {
 
 type SubmenuKey = 'move' | 'convert' | 'insert'
 
-const insertActions = [
-  { label: text.blockMenu.insertCode, type: 'code', icon: Code2 },
-  { label: text.blockMenu.insertImage, type: 'image', icon: Image },
-  { label: text.blockMenu.insertTable, type: 'table', icon: Table },
-  { label: text.blockMenu.insertDivider, type: 'divider', icon: Minus },
-] satisfies Array<{
-  label: string
-  type: BlockType
-  icon: typeof Code2
-}>
-
-const isCurrentType = (block: EditorBlock, choice: BlockTypeChoice) =>
-  block.type === choice.type &&
-  (block.type !== 'heading' || block.level === choice.level)
+const insertActions = insertSpecs.filter(({ choice }) =>
+  ['code', 'image', 'table', 'divider'].includes(choice.type),
+).map(({ choice, label, icon }) => ({ type: choice.type, label, icon }))
 
 const getFocusableMenuItems = (root: HTMLElement | null) =>
   Array.from(

@@ -1,3 +1,4 @@
+import { text } from '@/text'
 import {
   type MouseEvent as ReactMouseEvent,
   useEffect,
@@ -133,9 +134,20 @@ export const BlockEditorSurface = ({
     if (fillKey === null || filledKeyRef.current === fillKey) return
     const editor = model.editorRef.current
     if (!editor) return
-    filledKeyRef.current = fillKey
-    const count = countMinHeightFillParagraphs(editor, minHeight)
-    if (count > 0) model.appendFillParagraphs(count)
+    const fill = () => {
+      if (filledKeyRef.current === fillKey) return true
+      const count = countMinHeightFillParagraphs(editor, minHeight)
+      if (count === null) return false
+      filledKeyRef.current = fillKey
+      if (count > 0) model.appendFillParagraphs(count)
+      return true
+    }
+    if (fill() || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      if (fill()) observer.disconnect()
+    })
+    observer.observe(editor.querySelector('.block-editor__document') ?? editor)
+    return () => observer.disconnect()
   }, [
     disabled,
     fillKey,
@@ -212,7 +224,7 @@ export const BlockEditorSurface = ({
   return (
     <div
       ref={model.editorRef}
-      aria-label="块状 Markdown 编辑器"
+      aria-label={text.editorLabel}
       className={cx(
         'block-editor',
         hostReadOnly && 'block-editor--readonly',

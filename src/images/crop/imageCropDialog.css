@@ -48,7 +48,7 @@
 }
 
 .image-crop-dialog__canvas {
-  background: #292826;
+  background: var(--mbk-crop-dialog-bg);
   height: clamp(420px, 58dvh, 560px);
   min-height: 0;
   position: relative;

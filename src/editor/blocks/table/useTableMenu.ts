@@ -51,6 +51,9 @@ export const useTableMenu = ({
   onDelete,
 }: TableMenuOptions) => {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(
+    null,
+  )
 
   useEffect(() => {
     if (disabled) setMenuOpen(false)
@@ -87,6 +90,10 @@ export const useTableMenu = ({
     }
   }, [menuOpen])
 
+  const openMenu = useCallback((x: number, y: number) => {
+    setMenuPoint({ x, y })
+    setMenuOpen(true)
+  }, [])
   const closeMenu = useCallback(() => setMenuOpen(false), [])
   const updateAndClose = (next: TableBlock) => {
     if (disabled) return
@@ -139,5 +146,5 @@ export const useTableMenu = ({
     }
   }
 
-  return { menuOpen, setMenuOpen, closeMenu, runAction }
+  return { menuOpen, menuPoint, openMenu, closeMenu, runAction }
 }

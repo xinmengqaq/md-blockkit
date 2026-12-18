@@ -262,21 +262,6 @@ export const toggleInlineTag = (
   wrapSelection(selection, document.createElement(tagName))
 }
 
-export const normalizeEditorLink = (value: string) => {
-  const trimmed = value.trim()
-  if (!trimmed) return null
-  if (trimmed.startsWith('/') || trimmed.startsWith('#')) return trimmed
-  const candidate = /^[a-z][a-z\d+.-]*:/i.test(trimmed)
-    ? trimmed
-    : `https://${trimmed}`
-  try {
-    const protocol = new URL(candidate, window.location.origin).protocol
-    return ['http:', 'https:', 'mailto:'].includes(protocol) ? candidate : null
-  } catch {
-    return null
-  }
-}
-
 const removeLinksCoveringSelection = (selection: EditorSelection) => {
   const links = new Set<HTMLElement>()
   getSelectedTextNodes(selection).forEach(({ node }) => {

@@ -48,7 +48,7 @@
 .ui-button--primary {
   background: var(--mbk-color-primary);
   border-color: var(--mbk-color-primary);
-  color: #ffffff;
+  color: var(--mbk-button-contrast);
 }
 
 .ui-button--primary:hover:not(:disabled) {
@@ -78,12 +78,12 @@
 .ui-button--danger {
   background: var(--mbk-color-danger);
   border-color: var(--mbk-color-danger);
-  color: #ffffff;
+  color: var(--mbk-button-contrast);
 }
 
 .ui-button--danger:hover:not(:disabled) {
-  background: #963030;
-  border-color: #963030;
+  background: var(--mbk-danger-hover);
+  border-color: var(--mbk-danger-hover);
 }
 
 .ui-button--link {
@@ -121,8 +121,8 @@
   align-items: center;
   border: 1px solid;
   border-radius: 6px;
-  box-shadow: 0 16px 42px rgb(43 42 40 / 22%);
-  color: #fff;
+  box-shadow: 0 16px 42px var(--mbk-toast-shadow);
+  color: var(--mbk-toast-text);
   display: grid;
   font-size: 15px;
   font-weight: 580;
@@ -142,13 +142,13 @@
 }
 
 .ui-toast--success {
-  background: #28704c;
-  border-color: #3f8966;
+  background: var(--mbk-toast-success);
+  border-color: var(--mbk-toast-success-border);
 }
 
 .ui-toast--error {
-  background: #b63b3b;
-  border-color: #cf5a5a;
+  background: var(--mbk-toast-error);
+  border-color: var(--mbk-toast-error-border);
 }
 
 .ui-toast__status-icon {
@@ -178,12 +178,12 @@
 
 .ui-toast__close:hover,
 .ui-toast__close:focus-visible {
-  background: rgb(255 255 255 / 16%);
+  background: var(--mbk-toast-hover);
   opacity: 1;
 }
 
 .ui-toast__close:focus-visible {
-  outline: 2px solid rgb(255 255 255 / 84%);
+  outline: 2px solid var(--mbk-toast-focus);
   outline-offset: 1px;
 }
 
@@ -205,7 +205,7 @@
 }
 
 .ui-modal__backdrop {
-  background: rgb(43 42 40 / 38%);
+  background: var(--mbk-modal-backdrop);
   cursor: default;
   inset: 0;
   pointer-events: auto;

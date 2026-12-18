@@ -1,3 +1,5 @@
+import { text } from '@/text'
+import { normalizeEditorLink } from '@/html/link'
 import {
   type MouseEvent as ReactMouseEvent,
   useCallback,
@@ -16,7 +18,6 @@ import { isPointInsideTextSelection } from '../selection/contextMenuHit'
 import {
   clearSelectionFormatting,
   getInlineFormatState,
-  normalizeEditorLink,
   removeSelectionLink,
   setSelectionLink,
   setSelectionStyle,
@@ -69,6 +70,7 @@ export type DismissContextMenuOptions = {
 type EditorContextMenusOptions = {
   model: BlockEditorModel
   readOnly: boolean
+  onRequestLink?: import('../types').DocumentEditorProps['onRequestLink']
   disabled: boolean
   copySelectedBlocks: () => void | Promise<void>
   cutSelectedBlocks: () => void | Promise<void>
@@ -123,6 +125,7 @@ const resolveBlockReturnFocus = (
 }
 
 export const useEditorContextMenus = ({
+  onRequestLink,
   model,
   readOnly,
   disabled,
@@ -409,14 +412,36 @@ export const useEditorContextMenus = ({
     [closeAfterFormat],
   )
 
+  const linkRequest = useRef(0)
+  useEffect(() => () => { linkRequest.current++ }, [disabled, readOnly, model.documentRevision])
+
   const setTextLink = useCallback(
-    (value: string) => {
-      if (readOnly || disabled) return false
-      const href = normalizeEditorLink(value)
-      if (!href) return false
+    async () => {
+      if (readOnly || disabled) return
+      const source = getLiveTextSelection()
+      if (!source) return
+      const selection = { ...source, range: source.range.cloneRange() }
+      const { editable } = selection
+      const html = editable.innerHTML
+      const request = ++linkRequest.current
+      const revision = model.getDocumentRevision()
       const current = contextMenuRef.current
-      const selection = getLiveTextSelection()
-      if (!selection) return false
+      const valid = () => request === linkRequest.current && revision === model.getDocumentRevision() &&
+        model.editorRef.current?.contains(editable) && editable.contentEditable !== 'false' && editable.innerHTML === html
+      let value: string | null
+      try {
+        const result = onRequestLink ? onRequestLink() : window.prompt(text.textMenu.linkPrompt)
+        value = typeof result === 'string' || result === null ? result : await result
+      } catch {
+        if (valid()) window.alert(text.textMenu.linkInvalid)
+        return
+      }
+      if (!valid() || value === null) return
+      const href = typeof value === 'string' && normalizeEditorLink(value)
+      if (!href) {
+        window.alert(text.textMenu.linkInvalid)
+        return
+      }
       applyTextCommand(
         selection,
         (resolved) => setSelectionLink(resolved, href),
@@ -425,10 +450,9 @@ export const useEditorContextMenus = ({
       if (current?.kind === 'text') {
         dismissContextMenu({ keepSelection: true })
       }
-      return true
     },
     [
-      applyTextCommand,
+      model, onRequestLink, applyTextCommand,
       disabled,
       dismissContextMenu,
       getLiveTextSelection,

@@ -24,31 +24,21 @@ const parseMarkdownContent = (markdown: string): EditorBlock[] => {
   return (root.children ?? []).flatMap((node) => nodeToBlocks(node))
 }
 
-const maskFencedCode = (markdown: string) => {
-  let fenceChar: string | null = null
-  let fenceLength = 0
-  return markdown
-    .split('\n')
-    .map((line) => {
-      const content = line.endsWith('\r') ? line.slice(0, -1) : line
-      if (fenceChar) {
-        const closePattern = new RegExp(
-          `^ {0,3}${fenceChar === '`' ? '`' : '~'}{${fenceLength},}\\s*$`,
-        )
-        const masked = line.replace(/[^\r]/g, ' ')
-        if (closePattern.test(content)) {
-          fenceChar = null
-          fenceLength = 0
-        }
-        return masked
-      }
-      const opening = /^ {0,3}(`{3,}|~{3,})/.exec(content)
-      if (!opening) return line
-      fenceChar = opening[1][0]
-      fenceLength = opening[1].length
-      return line.replace(/[^\r]/g, ' ')
-    })
-    .join('\n')
+const maskCode = (markdown: string) => {
+  const tree = unified().use(remarkParse).use(remarkGfm).parse(markdown)
+  const pieces: string[] = []
+  let cursor = 0
+  function visit(node: import('mdast').Nodes) {
+    if (node.type === 'code' || node.type === 'inlineCode') {
+      const start = node.position?.start.offset
+      const end = node.position?.end.offset
+      if (start === undefined || end === undefined) return
+      pieces.push(markdown.slice(cursor, start), ' '.repeat(end - start))
+      cursor = end
+    } else if ('children' in node) node.children.forEach(visit)
+  }
+  visit(tree)
+  return pieces.join('') + markdown.slice(cursor)
 }
 
 type DetailsFragment = {
@@ -59,7 +49,8 @@ type DetailsFragment = {
 }
 
 const findDetailsFragments = (markdown: string): DetailsFragment[] => {
-  const masked = maskFencedCode(markdown)
+  if (!/<details\b/i.test(markdown)) return []
+  const masked = maskCode(markdown)
   const fragments: DetailsFragment[] = []
   const stack: Array<{
     start: number

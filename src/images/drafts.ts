@@ -1,5 +1,6 @@
 import type { ImageDraft } from './types'
 
+let fallbackId = 0
 const activeObjectUrls = new Set<string>()
 
 export function createImageDraft(
@@ -7,11 +8,12 @@ export function createImageDraft(
   uploadBlob: Blob = originalFile,
   alt?: string,
 ): ImageDraft {
+  const id = globalThis.crypto?.randomUUID?.() ?? `draft-${++fallbackId}`
   const previewUrl = URL.createObjectURL(uploadBlob)
   activeObjectUrls.add(previewUrl)
 
   return {
-    id: crypto.randomUUID(),
+    id,
     originalFile,
     uploadBlob,
     previewUrl,

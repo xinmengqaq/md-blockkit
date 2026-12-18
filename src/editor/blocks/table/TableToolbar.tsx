@@ -23,6 +23,7 @@ type TableToolbarProps = {
   canMerge: boolean
   canSplit: boolean
   alignment: TextAlign
+  menuPoint: { x: number; y: number } | null
   onAction: (
     action:
       | 'insert-row-before'
@@ -73,6 +74,7 @@ const TableMenu = ({
   canMerge,
   canSplit,
   alignment,
+  menuPoint,
   onAction,
   onAlignment,
   onToggleHeader,
@@ -83,6 +85,7 @@ const TableMenu = ({
     aria-label="表格工具"
     className="block-editor__table-menu"
     role="menu"
+    style={menuPoint ? { left: menuPoint.x, top: menuPoint.y } : undefined}
   >
     <div className="block-editor__table-menu-section">
       <ActionButton

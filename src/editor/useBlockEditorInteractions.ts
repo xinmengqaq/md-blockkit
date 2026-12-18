@@ -26,6 +26,7 @@ import type { EditorImageUpload } from './interactions/useEditorImageUpload'
 import type { BlockEditorModel } from './useBlockEditorModel'
 
 type BlockEditorInteractionOptions = ImagePasteHandlers & {
+  onRequestLink?: import('./types').DocumentEditorProps['onRequestLink']
   imageUpload?: EditorImageUpload
 }
 
@@ -104,6 +105,7 @@ export const useBlockEditorInteractions = (
 
   const selectionClipboard = useSelectionClipboard(model, readOnly, disabled)
   const contextMenus = useEditorContextMenus({
+    onRequestLink: options.onRequestLink,
     model,
     readOnly,
     disabled,
@@ -131,7 +133,7 @@ export const useBlockEditorInteractions = (
   const applyMarkdownShortcut = (
     blockId: string,
     text: string,
-    targetModel: BlockEditorModel = model,
+    targetModel: Pick<BlockEditorModel, 'convertBlock'> = model,
   ) => {
     if (readOnly || disabled) return false
     const choice = getMarkdownBlockShortcut(text)

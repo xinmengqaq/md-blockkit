@@ -38,7 +38,7 @@ export const countMinHeightFillParagraphs = (
     '.block-editor__document',
   )
   if (!documentSurface) return 0
-  if (documentSurface.getBoundingClientRect().height <= 0) return 0
+  if (documentSurface.getBoundingClientRect().height <= 0) return null
 
   const view = documentSurface.ownerDocument.defaultView
   if (!view) return 0
@@ -64,6 +64,6 @@ export const countMinHeightFillParagraphs = (
   if (blankHeight <= 0) return 0
 
   const rowHeight = measureEmptyParagraphHeight(documentSurface)
-  if (rowHeight <= 0) return 0
+  if (rowHeight <= 0) return null
   return Math.floor(blankHeight / rowHeight)
 }

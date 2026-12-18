@@ -1,3 +1,4 @@
+import { useOverlay } from '@/ui/overlay'
 import { CircleAlert, CircleCheck, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -20,6 +21,7 @@ const DEFAULT_DURATION: Record<ToastType, number> = {
 }
 
 export const Toast = ({ message, type, duration, signal }: ToastProps) => {
+  const { portalContainer } = useOverlay()
   const [content, setContent] = useState(message ?? '')
   const [visible, setVisible] = useState(Boolean(message))
   const { ref: rootRef, rendered } = usePresenceMotion<HTMLDivElement>({
@@ -64,6 +66,6 @@ export const Toast = ({ message, type, duration, signal }: ToastProps) => {
         <X aria-hidden="true" />
       </button>
     </div>,
-    document.body,
+    portalContainer ?? document.body,
   )
 }

@@ -38,7 +38,14 @@ export const useTableSelection = (block: TableBlock) => {
     setActiveId(null)
   }, [])
 
-  // 普通点击、放置光标或文字编辑：只更新当前目标，不显示单元格选中框。
+  // 单击单元格空白区域或双击单元格：明确选中该单元格。
+  const selectCell = useCallback((cellId: string) => {
+    setSelectedIds([cellId])
+    setAnchorId(cellId)
+    setActiveId(cellId)
+  }, [])
+
+  // 普通点击文字区域、放置光标或文字编辑：只更新当前目标，不显示单元格选中框。
   const focusCell = useCallback((cellId: string) => {
     setSelectedIds([])
     setAnchorId(cellId)
@@ -56,11 +63,12 @@ export const useTableSelection = (block: TableBlock) => {
     [block],
   )
 
-  // 右键目标单元格设为操作目标；已有且包含目标的范围选区保持不变。
+  // 右键目标单元格设为操作目标；已在选中范围内则保留整个范围。
+  // 目标不在范围内时改为单选该单元格，保证右键任何单元格都有明确选中态。
   const prepareContextMenu = useCallback((cellId: string) => {
     setActiveId(cellId)
     if (!selectedIdsRef.current.includes(cellId)) {
-      setSelectedIds([])
+      setSelectedIds([cellId])
       setAnchorId(cellId)
     }
   }, [])
@@ -71,6 +79,7 @@ export const useTableSelection = (block: TableBlock) => {
     anchorId,
     activeId,
     setActiveId,
+    selectCell,
     focusCell,
     selectCellRange,
     prepareContextMenu,

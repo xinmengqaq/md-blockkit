@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react'
+import { sameChoice } from '../actions/definitions'
 import { useRef } from 'react'
 
 import { useEnterMotion } from '@/motion'
@@ -167,7 +168,7 @@ export const EditorBlockRow = ({
             block={block}
             disabled={disabled}
             disableDelete={
-              model.blocks.length === 1 && isEmptyEditorBlock(block)
+              model.toolbarBlockId === block.id && model.blocks.length === 1 && isEmptyEditorBlock(block)
             }
             disableMoveDown={index === model.blocks.length - 1}
             disableMoveUp={index === 0}
@@ -175,10 +176,7 @@ export const EditorBlockRow = ({
             selected={model.selectedBlockIds.includes(block.id)}
             onClose={() => model.setToolbarBlockId(null)}
             onConvert={(choice) => {
-              const sameChoice =
-                block.type === choice.type &&
-                (block.type !== 'heading' || block.level === choice.level)
-              const targetChoice = sameChoice
+              const targetChoice = sameChoice(block, choice)
                 ? ({ type: 'paragraph' } as const)
                 : choice
               void interactions.dispatchAction(

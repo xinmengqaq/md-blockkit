@@ -205,6 +205,14 @@ export const convertBlockType = (
       return block
     }
 
+    if ('items' in block && (nextType === 'ordered-list' || nextType === 'unordered-list' || nextType === 'task-list')) {
+      return {
+        ...block,
+        type: nextType,
+        items: block.items.map(({ checked, ...item }) =>
+          nextType === 'task-list' ? { ...item, checked: checked ?? false } : item),
+      }
+    }
     const html = blockText(block)
     const converted = createBlockByType(nextType)
     if (converted.type === 'paragraph' || converted.type === 'quote') {
@@ -240,9 +248,17 @@ export const convertBlockChoice = (
   blocks: EditorBlock[],
   blockId: string,
   choice: BlockTypeChoice,
+  options?: { resetContent?: boolean },
 ) => {
   const source = blocks.find((block) => block.id === blockId)
-  if (!source || !canConvertBlock(source, choice).allowed) return blocks
+  if (!source) return blocks
+  if (options?.resetContent && source.type === 'paragraph') {
+    const empty = choice.type === 'heading'
+      ? createHeadingBlock(choice.level ?? 1)
+      : createBlockByType(choice.type)
+    return blocks.map((block) => block === source ? { ...empty, id: blockId } : block)
+  }
+  if (!canConvertBlock(source, choice).allowed) return blocks
   let next = convertBlockType(blocks, blockId, choice.type)
   if (choice.type === 'heading' && choice.level) {
     next = updateBlock(next, blockId, { level: choice.level })

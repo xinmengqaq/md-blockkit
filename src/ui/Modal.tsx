@@ -1,3 +1,4 @@
+import { useOverlay, lockScroll } from '@/ui/overlay'
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useEffect, useId, useRef } from 'react'
@@ -40,6 +41,7 @@ export const Modal = ({
   locked = false,
   panelClassName,
 }: ModalProps) => {
+  const { portalContainer, lockPageScroll = true } = useOverlay()
   const titleId = useId()
   const backdropRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
@@ -48,15 +50,14 @@ export const Modal = ({
   const { rendered } = useDialogMotion({ open, backdropRef, panelRef })
 
   useEffect(() => {
+    return rendered && lockPageScroll ? lockScroll() : undefined
+  }, [rendered, lockPageScroll])
+
+  useEffect(() => {
     if (!rendered) {
       return
     }
 
-    const previousBodyOverflow = document.body.style.overflow
-    const previousHtmlOverflow = document.documentElement.style.overflow
-    const previousModalHeight = document.documentElement.style.getPropertyValue(
-      '--ui-modal-document-height',
-    )
     const handleKeyDown = (event: KeyboardEvent) => {
       if (isComposingKeyboardEvent(event)) return
       if (event.key === 'Escape' && open) {
@@ -99,32 +100,8 @@ export const Modal = ({
       }
     }
 
-    const documentHeight = Math.max(
-      document.body.scrollHeight,
-      document.documentElement.scrollHeight,
-      window.innerHeight,
-    )
-
-    document.documentElement.style.setProperty(
-      '--ui-modal-document-height',
-      `${documentHeight}px`,
-    )
-    document.body.style.overflow = 'hidden'
-    document.documentElement.style.overflow = 'hidden'
     document.addEventListener('keydown', handleKeyDown)
     return () => {
-      if (previousModalHeight) {
-        document.documentElement.style.setProperty(
-          '--ui-modal-document-height',
-          previousModalHeight,
-        )
-      } else {
-        document.documentElement.style.removeProperty(
-          '--ui-modal-document-height',
-        )
-      }
-      document.body.style.overflow = previousBodyOverflow
-      document.documentElement.style.overflow = previousHtmlOverflow
       document.removeEventListener('keydown', handleKeyDown)
     }
   }, [locked, onClose, open, rendered])
@@ -196,6 +173,6 @@ export const Modal = ({
         {footer ? <footer className="ui-modal__footer">{footer}</footer> : null}
       </section>
     </div>,
-    document.body,
+    portalContainer ?? document.body,
   )
 }

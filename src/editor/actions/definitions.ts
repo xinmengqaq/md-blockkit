@@ -33,7 +33,7 @@ import type {
   ActionId,
 } from './types'
 
-const sameChoice = (block: EditorBlock, choice: BlockTypeChoice) =>
+export const sameChoice = (block: EditorBlock, choice: BlockTypeChoice) =>
   block.type === choice.type &&
   (block.type !== 'heading' || block.level === choice.level)
 
@@ -186,81 +186,94 @@ export const convertActionDefinitions: ActionDefinition[] = convertSpecs.map(
 )
 
 type InsertSpec = {
+  menuLabel: string
   choice: BlockTypeChoice
   label: string
   shortLabel: string
   icon: ActionDefinition['icon']
 }
 
-const insertSpecs: InsertSpec[] = [
+export const insertSpecs: InsertSpec[] = [
   {
     choice: { type: 'paragraph' },
+    menuLabel: text.insertMenu.paragraph,
     label: text.blockMenu.insertParagraph,
     shortLabel: text.actionShortLabels.insertParagraph,
     icon: Pilcrow,
   },
   {
     choice: { type: 'heading', level: 1 },
+    menuLabel: text.insertMenu.heading1,
     label: text.blockMenu.insertHeading1,
     shortLabel: text.actionShortLabels.insertHeading1,
     icon: Heading1,
   },
   {
     choice: { type: 'heading', level: 2 },
+    menuLabel: text.insertMenu.heading2,
     label: text.blockMenu.insertHeading2,
     shortLabel: text.actionShortLabels.insertHeading2,
     icon: Heading2,
   },
   {
     choice: { type: 'heading', level: 3 },
+    menuLabel: text.insertMenu.heading3,
     label: text.blockMenu.insertHeading3,
     shortLabel: text.actionShortLabels.insertHeading3,
     icon: Heading3,
   },
   {
     choice: { type: 'quote' },
+    menuLabel: text.insertMenu.quote,
     label: text.blockMenu.insertQuote,
     shortLabel: text.actionShortLabels.insertQuote,
     icon: Quote,
   },
   {
     choice: { type: 'unordered-list' },
+    menuLabel: text.insertMenu.unorderedList,
     label: text.blockMenu.insertUnorderedList,
     shortLabel: text.actionShortLabels.insertUnorderedList,
     icon: List,
   },
   {
     choice: { type: 'ordered-list' },
+    menuLabel: text.insertMenu.orderedList,
     label: text.blockMenu.insertOrderedList,
     shortLabel: text.actionShortLabels.insertOrderedList,
     icon: ListOrdered,
   },
   {
     choice: { type: 'task-list' },
+    menuLabel: text.insertMenu.taskList,
     label: text.blockMenu.insertTaskList,
     shortLabel: text.actionShortLabels.insertTaskList,
     icon: ListChecks,
   },
   {
     choice: { type: 'code' },
+    menuLabel: text.insertMenu.code,
     label: text.blockMenu.insertCode,
     shortLabel: text.actionShortLabels.insertCode,
     icon: Code2,
   },
   {
     choice: { type: 'image' },
+    menuLabel: text.insertMenu.image,
     label: text.blockMenu.insertImage,
     shortLabel: text.actionShortLabels.insertImage,
     icon: Image,
   },
   {
     choice: { type: 'table' },
+    menuLabel: text.insertMenu.table,
     label: text.blockMenu.insertTable,
     shortLabel: text.actionShortLabels.insertTable,
     icon: Table,
   },
   {
     choice: { type: 'divider' },
+    menuLabel: text.insertMenu.divider,
     label: text.blockMenu.insertDivider,
     shortLabel: text.actionShortLabels.insertDivider,
     icon: Minus,

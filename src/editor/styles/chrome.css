@@ -15,10 +15,10 @@
 .block-editor__utility-bar button,
 .block-editor__shortcut-drawer header button {
   align-items: center;
-  background: var(--mbk-color-surface);
-  border: 1px solid var(--mbk-color-border-strong);
-  border-radius: var(--mbk-radius-md);
-  color: var(--mbk-color-text-muted);
+  background: var(--mbk-utility-background, var(--mbk-color-surface));
+  border: var(--mbk-utility-border, 1px solid var(--mbk-color-border-strong));
+  border-radius: var(--mbk-utility-border-radius, var(--mbk-radius-md));
+  color: var(--mbk-utility-color, var(--mbk-color-text-muted));
   cursor: pointer;
   display: inline-flex;
   height: 32px;

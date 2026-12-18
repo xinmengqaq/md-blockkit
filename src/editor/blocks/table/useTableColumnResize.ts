@@ -42,6 +42,7 @@ export const useTableColumnResize = (
       dragMovedRef.current = true
       onChange(setTableColumnWidth(block, column, nextWidth), {
         historyKey: key,
+        mergeWindowMs: Infinity,
       })
     }
     const onMouseUp = () => setColumnDrag(null)
@@ -78,5 +79,8 @@ export const useTableColumnResize = (
     })
   }
 
-  return { beginColumnDrag }
+  const adjustColumn = (column: number, width: number) => {
+    if (!disabled) onChange(setTableColumnWidth(block, column, width))
+  }
+  return { beginColumnDrag, adjustColumn }
 }

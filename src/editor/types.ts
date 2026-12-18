@@ -39,6 +39,9 @@ export type DocumentEditorProps = {
   minHeight?: number
   className?: string
   colorSwatches?: ColorSwatches
+  lockPageScroll?: boolean
+  portalContainer?: HTMLElement | null
+  onRequestLink?: () => string | null | Promise<string | null>
   onSaveShortcut?: () => void
   imageDrafts?: ReadonlyMap<string, ImageDraft>
   onImageDraftCreate?: (draft: ImageDraft) => void

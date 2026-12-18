@@ -30,9 +30,43 @@ const openTextMenu = (element: HTMLElement) => {
   return screen.getByRole('menu', { name: '文字操作' })
 }
 
+const rect = (left: number, top: number, width: number, height: number) =>
+  ({
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    x: left,
+    y: top,
+    toJSON: () => ({}),
+  }) as DOMRect
+
 describe('右键菜单焦点、Esc 与定位配置', () => {
+  let restoreRangeRects: (() => void) | null = null
+  const mockRangeRects = (rects: DOMRect[]) => {
+    const original = Object.getOwnPropertyDescriptor(
+      Range.prototype,
+      'getClientRects',
+    )
+    Object.defineProperty(Range.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => rects as unknown as DOMRectList,
+    })
+    restoreRangeRects = () => {
+      if (original) {
+        Object.defineProperty(Range.prototype, 'getClientRects', original)
+      } else {
+        delete (Range.prototype as { getClientRects?: unknown }).getClientRects
+      }
+      restoreRangeRects = null
+    }
+  }
+
   afterEach(() => {
     vi.restoreAllMocks()
+    restoreRangeRects?.()
     window.localStorage.clear()
   })
 
@@ -63,6 +97,35 @@ describe('右键菜单焦点、Esc 与定位配置', () => {
     expect(screen.queryByRole('menu', { name: '文字操作' })).toBeNull()
     expect(paragraph).toHaveFocus()
     expect(window.getSelection()?.toString()).toBe('正文')
+  })
+
+  it('文字选区右键落在 6px 安全边距内仍打开文字菜单并保留选区', () => {
+    render(<DocumentEditor value="正文内容" onChange={vi.fn()} />)
+    const paragraph = screen.getByText('正文内容')
+    selectRange(paragraph, 0, 2)
+
+    mockRangeRects([rect(100, 100, 60, 20)])
+
+    // 距离选区右边缘 5px，仍在 6px 安全边距内。
+    fireEvent.contextMenu(paragraph, { clientX: 165, clientY: 110 })
+
+    expect(screen.getByRole('menu', { name: '文字操作' })).toBeInTheDocument()
+    expect(screen.queryByRole('menu', { name: '块操作' })).toBeNull()
+    expect(window.getSelection()?.toString()).toBe('正文')
+  })
+
+  it('文字选区右键超出安全边距时按目标块打开块菜单', () => {
+    render(<DocumentEditor value="正文内容" onChange={vi.fn()} />)
+    const paragraph = screen.getByText('正文内容')
+    selectRange(paragraph, 0, 2)
+
+    mockRangeRects([rect(100, 100, 60, 20)])
+
+    fireEvent.contextMenu(paragraph, { clientX: 167, clientY: 110 })
+
+    expect(screen.getByRole('menu', { name: '块操作' })).toBeInTheDocument()
+    expect(screen.queryByRole('menu', { name: '文字操作' })).toBeNull()
+    expect(window.getSelection()?.rangeCount ?? 0).toBe(0)
   })
 
   it('文字菜单按 Enter 执行当前菜单项而不是在正文新建段落', () => {

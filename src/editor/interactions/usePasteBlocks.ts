@@ -542,6 +542,14 @@ export const createPasteBlocksHandler = (
 ) => {
   return (event: ClipboardEvent<HTMLDivElement>) => {
     if (readOnly || disabled) return
+    const target = event.target as HTMLElement
+    if (target.closest('textarea, input, .block-editor__code')) return
+    if (target.closest('[data-details-summary-input]')) {
+      event.preventDefault()
+      const text = event.clipboardData.getData('text/plain').replace(/[\r\n]+/g, ' ')
+      if (text) document.execCommand('insertText', false, text)
+      return
+    }
     const imageFiles = getClipboardImageFiles(event.clipboardData)
     if (imageFiles.length) {
       event.preventDefault()
@@ -555,14 +563,8 @@ export const createPasteBlocksHandler = (
       return
     }
 
-    if (legacyPaste) {
+    if (legacyPaste && !target.closest('[data-table-cell-input]')) {
       createLegacyPasteHandler(model, readOnly, disabled)(event)
-      return
-    }
-
-    const target = event.target as HTMLElement
-    if (target.closest('.block-editor__code')) {
-      // 代码区保留 textarea 的原生粘贴，不把 Markdown 解析成正文块
       return
     }
 

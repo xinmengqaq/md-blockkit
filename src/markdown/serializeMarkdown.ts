@@ -18,9 +18,11 @@ const alignMarker = (align: TextAlign) => {
 }
 
 const isSimpleTable = (table: TableBlock) =>
-  table.rows.length > 0 &&
+  table.hasHeader && table.rows.length > 0 &&
   table.rows.every((row) =>
-    row.every((cell) => cell.rowspan === 1 && cell.colspan === 1),
+    row.every((cell, index) =>
+      cell.rowspan === 1 && cell.colspan === 1 &&
+      cell.align === table.rows[0][index]?.align && !/<br\b|[\r\n]/i.test(cell.html)),
   ) &&
   table.columnWidths.every((width) => !width)
 
@@ -31,8 +33,7 @@ const serializeGfmTable = (table: TableBlock) => {
       escapeMarkdownText(htmlToMarkdown(row[index]?.html ?? '')),
     ),
   )
-  const header = table.hasHeader ? rows[0] : Array(columns).fill('')
-  const body = table.hasHeader ? rows.slice(1) : rows
+  const [header, ...body] = rows
   const alignments = Array.from(
     { length: columns },
     (_, index) => table.rows[0]?.[index]?.align ?? 'left',
@@ -74,6 +75,7 @@ const serializeHtmlTable = (table: TableBlock) => {
     `<table>${colgroup}${header}<tbody>${bodyRows
       .map((row) => rowHtml(row, 'td'))
       .join('')}</tbody></table>`,
+    true,
   )
 }
 
@@ -90,21 +92,28 @@ const serializeBlock = (block: EditorBlock): string => {
         .join('\n')
     case 'unordered-list':
     case 'ordered-list':
-    case 'task-list':
+    case 'task-list': {
+      const numbers: number[] = []
+      const offsets = [0]
       return block.items
-        .map((item, index) => {
-          const indent = '  '.repeat(item.indent)
-          const marker =
-            block.type === 'ordered-list'
-              ? `${index + 1}.`
-              : block.type === 'task-list'
-                ? `- [${item.checked ? 'x' : ' '}]`
-                : '-'
-          return `${indent}${marker} ${htmlToMarkdown(item.html)}`
+        .map((item) => {
+          const depth = item.indent
+          numbers.length = depth + 1
+          numbers[depth] = (numbers[depth] ?? 0) + 1
+          const marker = block.type === 'ordered-list' ? `${numbers[depth]}.` : '-'
+          const offset = offsets[depth] ?? depth * 2
+          offsets[depth + 1] = offset + marker.length + 1
+          const task = block.type === 'task-list' ? `[${item.checked ? 'x' : ' '}] ` : ''
+          return `${' '.repeat(offset)}${marker} ${task}${htmlToMarkdown(item.html)}`
         })
         .join('\n')
-    case 'code':
-      return `\`\`\`${block.language ?? ''}\n${block.code}\n\`\`\``
+    }
+    case 'code': {
+      const longest = (block.code.match(/`+/g) ?? []).reduce(
+        (length, run) => Math.max(length, run.length), 2)
+      const fence = '`'.repeat(longest + 1)
+      return `${fence}${block.language ?? ''}\n${block.code}\n${fence}`
+    }
     case 'image':
       if (block.align === 'left' && (block.width ?? 100) === 100) {
         return `![${block.alt ?? ''}](${block.url})`
@@ -134,6 +143,15 @@ const serializeBlock = (block: EditorBlock): string => {
 export const serializeBlocksToMarkdown = (blocks: EditorBlock[]) =>
   blocks.map(serializeBlock).join('\n\n').trim()
 
+
+const snapshots = new WeakMap<EditorBlock[], string>()
+export const serializeSnapshot = (blocks: EditorBlock[]) => {
+  const cached = snapshots.get(blocks)
+  if (cached !== undefined) return cached
+  const markdown = serializeBlocksToMarkdown(blocks)
+  snapshots.set(blocks, markdown)
+  return markdown
+}
 
 const escapeHtml = (value: string) =>
   value

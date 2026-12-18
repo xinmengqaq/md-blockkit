@@ -124,6 +124,12 @@ const ListBlockComponent = ({
     options?: HistoryCommitOptions,
   ) => {
     if (locked) return
+    if (block.type === 'unordered-list' && block.items.length === 1 &&
+      /^\[ \] $/.test(editable.textContent?.replaceAll('\u00a0', ' ') ?? '')) {
+      onChange({ ...block, type: 'task-list', items: [{ ...block.items[0], html: '', checked: false }] })
+      focusItem(itemId)
+      return
+    }
     onChange(
       {
         ...block,

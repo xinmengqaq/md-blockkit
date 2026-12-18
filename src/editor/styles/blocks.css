@@ -11,40 +11,41 @@
 }
 
 .block-editor__paragraph {
-  line-height: 1.8;
+  font-size: var(--mbk-paragraph-font-size, inherit);
+  line-height: var(--mbk-paragraph-line-height);
   margin: 0;
 }
 
 .block-editor__heading {
   font-weight: 650;
   letter-spacing: 0;
-  margin: 14px 0 4px;
+  margin: var(--mbk-heading-margin);
 }
 
 .block-editor__heading--1 {
-  font-size: 32px;
-  line-height: 1.35;
+  font-size: var(--mbk-h1-font-size);
+  line-height: var(--mbk-h1-line-height);
 }
 
 .block-editor__heading--2 {
-  font-size: 26px;
-  line-height: 1.4;
+  font-size: var(--mbk-h2-font-size);
+  line-height: var(--mbk-h2-line-height);
 }
 
 .block-editor__heading--3 {
-  font-size: 21px;
-  line-height: 1.45;
+  font-size: var(--mbk-h3-font-size);
+  line-height: var(--mbk-h3-line-height);
 }
 
 .block-editor__heading--4 {
-  font-size: 18px;
-  line-height: 1.5;
+  font-size: var(--mbk-h4-font-size);
+  line-height: var(--mbk-h4-line-height);
 }
 
 .block-editor__quote {
-  border-left: 3px solid var(--mbk-color-border-strong);
+  border-left: var(--mbk-quote-border, 3px solid var(--mbk-color-border-strong));
   color: var(--mbk-color-text-muted);
-  line-height: 1.75;
+  line-height: var(--mbk-quote-line-height);
   margin: 6px 0;
   padding: 4px 0 4px 18px;
 }

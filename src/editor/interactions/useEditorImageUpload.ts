@@ -12,7 +12,6 @@ import {
 import { createCroppedImageBlob } from '@/images/crop/cropImage'
 import { createImageDraft, releaseImageDraft } from '@/images/drafts'
 import type { ImageDraft } from '@/images/types'
-import { isBlockEmpty } from '@/model/blockModel'
 import { createBlockByType } from '@/model/commands'
 import type { ImageBlock, InsertionTarget } from '@/model/types'
 import { text } from '@/text'
@@ -30,6 +29,7 @@ import {
 } from './imageFilePolicy'
 import {
   applyImagePlacement,
+  resolveImagePlacement,
   type ImagePlacementTarget,
 } from './imagePlacement'
 
@@ -307,50 +307,10 @@ export const useEditorImageUpload = ({
     !readOnlyRef.current &&
     model.getDocumentRevision() === revision
 
-  const isPlacementTargetAlive = (
-    blocks: BlockEditorModel['blocksRef']['current'],
-    target: ImagePlacementTarget,
-  ): boolean => {
-    if (target.kind === 'block') {
-      return blocks.some((block) => block.id === target.blockId)
-    }
-    if (target.kind === 'text-split') {
-      const block = blocks.find((item) => item.id === target.blockId)
-      return Boolean(
-        block &&
-          block.type === target.expectedType &&
-          block.html === target.expectedHtml,
-      )
-    }
-    if (target.kind === 'replace-blocks') {
-      return (
-        target.blockIds.length > 0 &&
-        target.blockIds.every((id) => blocks.some((block) => block.id === id))
-      )
-    }
-    if (target.replaceBlockId) {
-      const block = blocks.find((item) => item.id === target.replaceBlockId)
-      return Boolean(
-        block &&
-          block.type === 'paragraph' &&
-          isBlockEmpty(block) &&
-          (target.replaceExpectedHtml === undefined ||
-            block.html === target.replaceExpectedHtml),
-      )
-    }
-    if (target.prevId) {
-      return blocks.some((block) => block.id === target.prevId)
-    }
-    if (target.nextId) {
-      return blocks.some((block) => block.id === target.nextId)
-    }
-    return blocks.length === 0
-  }
-
   const isOperationTargetAlive = (operation: IncomingOperation): boolean => {
     const blocks = model.blocksRef.current
     if (operation.kind === 'insert') {
-      return isPlacementTargetAlive(blocks, operation.placementTarget)
+      return resolveImagePlacement(blocks, operation.placementTarget) !== null
     }
     const block = blocks.find((item) => item.id === operation.blockId)
     return Boolean(
@@ -453,8 +413,7 @@ export const useEditorImageUpload = ({
     }
   }, [])
 
-  useEffect(() => {
-    if (!disabled && !readOnly) return
+  const cancelPending = () => {
     beginOperation()
     pickerActionRef.current = null
     pickerResolvedRef.current = false
@@ -470,6 +429,11 @@ export const useEditorImageUpload = ({
     clearFeedback()
     setPreparingCrop(false)
     setRemoveBlockState(null)
+  }
+
+  useEffect(() => {
+    if (!disabled && !readOnly) return
+    cancelPending()
     setErrorState(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refs and state setters used here are stable
   }, [disabled, readOnly])
@@ -477,21 +441,7 @@ export const useEditorImageUpload = ({
   useEffect(() => {
     if (revisionRef.current === model.documentRevision) return
     revisionRef.current = model.documentRevision
-    beginOperation()
-    pickerActionRef.current = null
-    pickerResolvedRef.current = false
-    const inline = inlineCropRef.current
-    if (inline) revokeSource(inline.sourceUrl)
-    commitInlineCrop(null)
-    const legacy = legacyCropRef.current
-    if (legacy) revokeSource(legacy.sourceUrl)
-    commitLegacyCrop(null)
-    const gif = legacyGifRef.current
-    if (gif) revokeSource(gif.previewUrl)
-    commitLegacyGif(null)
-    clearFeedback()
-    setPreparingCrop(false)
-    setRemoveBlockState(null)
+    cancelPending()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- document switch tears down all in-flight operations
   }, [model.documentRevision])
 
@@ -710,6 +660,9 @@ export const useEditorImageUpload = ({
       settle(false)
       return
     }
+    const target = operation.kind === 'insert' ? operation.placementTarget : null
+    const originals = target?.kind === 'replace-blocks'
+      ? model.blocksRef.current.filter((block) => target.blockIds.includes(block.id)) : []
     const incoming = operation.kind === 'replace' ? files.slice(0, 1) : files
     const anchor =
       operation.anchor ??
@@ -789,7 +742,7 @@ export const useEditorImageUpload = ({
       settle(false)
       return
     }
-    if (!isOperationTargetAlive(operation)) {
+    if (!isOperationTargetAlive(operation) || originals.some((block) => !model.blocksRef.current.includes(block))) {
       clearFeedback()
       settle(false)
       return
@@ -809,7 +762,15 @@ export const useEditorImageUpload = ({
       return
     }
 
-    const drafts = successfulFiles.map((file) => createImageDraft(file, file))
+    const drafts: ImageDraft[] = []
+    try {
+      for (const file of successfulFiles) drafts.push(createImageDraft(file))
+    } catch {
+      releaseInternalDrafts(drafts)
+      showFeedback({ kind: 'error', message: text.image.cropErrorPrepare, anchor }, true)
+      settle(false)
+      return
+    }
     if (operation.kind === 'insert') {
       const imageBlocks = drafts.map((draft) => createDraftBlock(draft))
       const result = applyImagePlacement(

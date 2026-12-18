@@ -67,7 +67,7 @@ const htmlToMarkdown = (html: string) => {
   const document = new DOMParser().parseFromString(clean, 'text/html')
   const blockToMarkdown = (element: Element): string => {
     const tag = element.tagName.toLowerCase()
-    if (tag === 'table') return sanitizeAuthorHtml(element.outerHTML)
+    if (tag === 'table') return sanitizeAuthorHtml(element.outerHTML, true)
     if (tag === 'hr') return '---'
     if (/^h[1-4]$/.test(tag)) {
       return `${'#'.repeat(Number(tag[1]))} ${inlineHtmlNodeToMarkdown(element)}`

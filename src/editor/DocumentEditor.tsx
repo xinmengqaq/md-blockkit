@@ -1,3 +1,4 @@
+import { OverlayContext } from '@/ui/overlay'
 import { useCallback, useState } from 'react'
 
 import { BlockEditorSurface } from './layout/BlockEditorSurface'
@@ -30,6 +31,9 @@ export const DocumentEditor = ({
   className,
   colorSwatches,
   onSaveShortcut,
+  onRequestLink,
+  portalContainer,
+  lockPageScroll,
   imageDrafts = EMPTY_IMAGE_DRAFTS,
   onImageDraftCreate,
   onImageDraftRelease,
@@ -77,6 +81,7 @@ export const DocumentEditor = ({
     legacyImageFlow,
     onSaveShortcut,
     {
+      onRequestLink,
       pasteImages: imageUpload.pasteImageFiles,
       onImagePasteRejected: () =>
         imageUpload.setError(text.image.legacyPasteRejected),
@@ -85,6 +90,7 @@ export const DocumentEditor = ({
   )
 
   return (
+    <OverlayContext.Provider value={{ portalContainer, lockPageScroll }}>
     <ColorSwatchesContext.Provider
       value={resolveColorSwatches(colorSwatches)}
     >
@@ -110,5 +116,6 @@ export const DocumentEditor = ({
         retainImageUrl={imageDraftReferences.retainUrl}
       />
     </ColorSwatchesContext.Provider>
+    </OverlayContext.Provider>
   )
 }
