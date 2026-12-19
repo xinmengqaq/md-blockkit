@@ -1,5 +1,6 @@
 import type { ImageDraft } from '@/images/types'
 import type { ColorSwatches } from './colorSwatches'
+import type { EditorEvent } from './api/types'
 
 export type FileValidatePurpose = 'image' | 'markdown'
 
@@ -47,4 +48,5 @@ export type DocumentEditorProps = {
   onImageDraftCreate?: (draft: ImageDraft) => void
   onImageDraftRelease?: (previewUrl: string) => void
   validateFile?: ValidateFile
+  onEditorEvent?: (event: EditorEvent) => void
 }

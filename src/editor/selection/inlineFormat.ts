@@ -6,7 +6,7 @@ import {
   type EditorSelection,
 } from './selectionRange'
 
-const inlineFormatSelector = 'strong,b,em,i,u,s,del,code,a,span'
+export const inlineFormatSelector = 'strong,b,em,i,u,s,del,code,a,span'
 
 export type InlineFormatTag = 'strong' | 'em' | 'u' | 'del' | 'code'
 
@@ -35,11 +35,13 @@ const unwrapAll = (root: ParentNode, selector: string) => {
     .forEach(unwrap)
 }
 
-const pruneEmptyInlineElements = (editable: HTMLElement) => {
-  editable
-    .querySelectorAll<HTMLElement>(inlineFormatSelector)
+export const pruneEmptyInlineElements = (editable: HTMLElement) => {
+  Array.from(editable.querySelectorAll<HTMLElement>(inlineFormatSelector))
+    .reverse()
     .forEach((element) => {
-      if (!element.textContent) element.remove()
+      if (!element.textContent && element.childElementCount === 0) {
+        element.remove()
+      }
     })
 }
 
@@ -77,9 +79,33 @@ const hasFormatInSelection = (
     Boolean(closestWithin(node, selector, selection.editable)),
   )
 
-const isFormatActive = (selection: EditorSelection, selector: string) => {
+const getCaretAnchor = (selection: EditorSelection): Node | null => {
+  const { range, editable } = selection
+  if (!range.collapsed) return null
+  const { startContainer, startOffset } = range
+  if (startContainer.nodeType === Node.TEXT_NODE) return startContainer
+  if (!(startContainer instanceof Element)) return null
+  if (startContainer !== editable) return startContainer
+  const children = startContainer.childNodes
+  if (startOffset > 0 && startOffset < children.length) return null
+  const child = startOffset === 0 ? children[0] : children[children.length - 1]
+  if (!child) return null
+  return child.nodeType === Node.TEXT_NODE ? child : null
+}
+
+const isFormatActive = (
+  selection: EditorSelection,
+  selector: string,
+  includeCaret = false,
+) => {
   const textNodes = getSelectedTextNodes(selection)
-  if (!textNodes.length) return false
+  if (!textNodes.length) {
+    if (!includeCaret || !selection.range.collapsed) return false
+    const anchor = getCaretAnchor(selection)
+    return anchor
+      ? Boolean(closestWithin(anchor, selector, selection.editable))
+      : false
+  }
   return textNodes.every(({ node }) =>
     Boolean(closestWithin(node, selector, selection.editable)),
   )
@@ -238,12 +264,12 @@ const removeFormatFromSelection = (
 export const getInlineFormatState = (
   selection: EditorSelection,
 ): InlineFormatState => ({
-  strong: isFormatActive(selection, inlineFormatAliases.strong),
-  em: isFormatActive(selection, inlineFormatAliases.em),
-  u: isFormatActive(selection, inlineFormatAliases.u),
-  del: isFormatActive(selection, inlineFormatAliases.del),
-  code: isFormatActive(selection, inlineFormatAliases.code),
-  link: isFormatActive(selection, 'a'),
+  strong: isFormatActive(selection, inlineFormatAliases.strong, true),
+  em: isFormatActive(selection, inlineFormatAliases.em, true),
+  u: isFormatActive(selection, inlineFormatAliases.u, true),
+  del: isFormatActive(selection, inlineFormatAliases.del, true),
+  code: isFormatActive(selection, inlineFormatAliases.code, true),
+  link: isFormatActive(selection, 'a', true),
 })
 
 export const toggleInlineTag = (

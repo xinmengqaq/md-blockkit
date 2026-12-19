@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 import { parseMarkdownToBlocks } from '@/markdown/parseMarkdown'
+import { useIsomorphicLayoutEffect } from '../useIsomorphicLayoutEffect'
 import { createParagraphBlock } from '@/model/blockModel'
 import { serializeSnapshot } from '@/markdown/serializeMarkdown'
 import {
@@ -15,6 +16,13 @@ import {
 import type { BlockSelectionSnapshot, EditorBlock } from '@/model/types'
 
 const HISTORY_COALESCE_MS = 800
+
+export type ContentChangeSource = 'update' | 'external' | 'undo' | 'redo'
+
+export type ContentChange = {
+  revision: number
+  source: ContentChangeSource
+}
 
 export const useDocumentSession = (
   value: string,
@@ -37,30 +45,51 @@ export const useDocumentSession = (
   const tailDraftRef = useRef<string | null>(null)
   const [documentRevision, setDocumentRevision] = useState(0)
   const documentRevisionRef = useRef(0)
+  const contentRevisionRef = useRef(0)
+  const onContentChangeRef = useRef<((change: ContentChange) => void) | null>(
+    null,
+  )
 
   onChangeRef.current = onChange
   disabledRef.current = disabled
 
-  const applyExternalValue = useCallback((nextValue: string) => {
-    const parsed = parseMarkdownToBlocks(nextValue)
-    blocksRef.current = parsed
-    historyRef.current = createHistory(parsed)
-    historyGroupRef.current = null
-    tailDraftRef.current = null
-    setTailDraftId(null)
-    documentRevisionRef.current += 1
-    setDocumentRevision(documentRevisionRef.current)
-    setBlocks(parsed)
-    pendingExternalValueRef.current = null
-    return parsed
+  const notifyContentChange = useCallback((source: ContentChangeSource) => {
+    contentRevisionRef.current += 1
+    onContentChangeRef.current?.({
+      revision: contentRevisionRef.current,
+      source,
+    })
   }, [])
 
-  const emit = useCallback((next: EditorBlock[]) => {
-    blocksRef.current = next
-    setBlocks(next)
-    onChangeRef.current(serializeSnapshot(next))
-    afterEmitRef.current(next)
-  }, [])
+  const applyExternalValue = useCallback(
+    (nextValue: string) => {
+      const parsed = parseMarkdownToBlocks(nextValue)
+      blocksRef.current = parsed
+      historyRef.current = createHistory(parsed)
+      historyGroupRef.current = null
+      tailDraftRef.current = null
+      setTailDraftId(null)
+      notifyContentChange('external')
+      documentRevisionRef.current += 1
+      setDocumentRevision(documentRevisionRef.current)
+      setBlocks(parsed)
+      pendingExternalValueRef.current = null
+      return parsed
+    },
+    [notifyContentChange],
+  )
+
+  const emit = useCallback(
+    (next: EditorBlock[], source: ContentChangeSource = 'update') => {
+      const changed = next !== blocksRef.current
+      blocksRef.current = next
+      if (changed) notifyContentChange(source)
+      setBlocks(next)
+      onChangeRef.current(serializeSnapshot(next))
+      afterEmitRef.current(next)
+    },
+    [notifyContentChange],
+  )
 
   const appendTailDraft = useCallback((afterBlockId?: string) => {
     if (disabledRef.current) return null
@@ -80,11 +109,12 @@ export const useDocumentSession = (
       ...current.slice(insertIndex),
     ]
     blocksRef.current = next
+    notifyContentChange('update')
     setBlocks(next)
     tailDraftRef.current = paragraph.id
     setTailDraftId(paragraph.id)
     return paragraph.id
-  }, [])
+  }, [notifyContentChange])
 
   const appendFillParagraphs = useCallback((count: number) => {
     if (count <= 0) return
@@ -93,6 +123,7 @@ export const useDocumentSession = (
       ...Array.from({ length: count }, () => createParagraphBlock()),
     ]
     blocksRef.current = next
+    notifyContentChange('update')
     if (
       historyRef.current.past.length === 0 &&
       historyRef.current.future.length === 0
@@ -105,7 +136,7 @@ export const useDocumentSession = (
       historyRef.current = { ...historyRef.current, present: next }
     }
     setBlocks(next)
-  }, [])
+  }, [notifyContentChange])
 
   const discardTailDraft = useCallback((blockId?: string) => {
     const currentDraft = tailDraftRef.current
@@ -116,8 +147,9 @@ export const useDocumentSession = (
     const next = blocksRef.current.filter((block) => block.id !== currentDraft)
     if (!next.length) return
     blocksRef.current = next
+    notifyContentChange('update')
     setBlocks(next)
-  }, [])
+  }, [notifyContentChange])
 
   const breakHistoryGroup = useCallback(() => {
     historyGroupRef.current = null
@@ -170,6 +202,11 @@ export const useDocumentSession = (
     [],
   )
 
+  const getContentRevision = useCallback(
+    () => contentRevisionRef.current,
+    [],
+  )
+
   const commit = useCallback(
     (next: EditorBlock[], options?: HistoryCommitOptions) => {
       if (disabledRef.current) return
@@ -208,7 +245,7 @@ export const useDocumentSession = (
         tailDraftRef.current = null
         setTailDraftId(null)
       }
-      emit(next.present)
+      emit(next.present, direction)
       restoreSelectionRef.current?.(next.presentSelection)
     },
     [emit],
@@ -235,6 +272,8 @@ export const useDocumentSession = (
     documentRevision,
     getHistorySnapshots,
     getDocumentRevision,
+    getContentRevision,
+    onContentChangeRef,
     value,
     afterEmitRef,
   }
@@ -250,8 +289,11 @@ export const useExternalDocumentValue = (session: DocumentSession) => {
     pendingExternalValueRef,
     value,
   } = session
+  const lastHandledValueRef = useRef(value)
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
+    if (lastHandledValueRef.current === value) return
+    lastHandledValueRef.current = value
     if (value === serializeSnapshot(blocksRef.current)) {
       pendingExternalValueRef.current = null
       return

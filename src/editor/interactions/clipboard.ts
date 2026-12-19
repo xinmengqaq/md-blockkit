@@ -2,6 +2,7 @@ import DOMPurify from 'dompurify'
 
 import { sanitizeAuthorHtml } from '@/html/authorHtml'
 import { inlineHtmlNodeToMarkdown } from '@/html/inlineMarkdown'
+import { escapeHtml, plainTextToInlineHtml } from '@/html/plainText'
 import { parseMarkdownToBlocks } from '@/markdown/parseMarkdown'
 import {
   serializeBlocksToHtml,
@@ -11,13 +12,6 @@ import { createParagraphBlock } from '@/model/blockModel'
 import type { EditorBlock } from '@/model/types'
 
 type ClipboardSource = Pick<DataTransfer, 'getData' | 'types'>
-
-const escapeHtml = (value: string) =>
-  value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
 
 const htmlToMarkdown = (html: string) => {
   const clean = DOMPurify.sanitize(html, {
@@ -111,8 +105,7 @@ const looksLikeMarkdown = (text: string) =>
     text,
   )
 
-export const plainTextToInlineHtml = (text: string) =>
-  text.replace(/\r\n?/g, '\n').split('\n').map(escapeHtml).join('<br>')
+export { plainTextToInlineHtml }
 
 export type ClipboardPaste = {
   blocks: EditorBlock[]

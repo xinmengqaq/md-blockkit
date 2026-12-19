@@ -30,6 +30,14 @@ export {
   type BulkInlineFormat,
 } from './bulk'
 export {
+  findBlockPath,
+  getBlockAtPath,
+  readTextAtPath,
+  updateTextAtPath,
+  type BlockPath,
+  type BlockTextLocation,
+} from './textEdit'
+export {
   clearTableCells,
   deleteTableColumn,
   deleteTableRow,

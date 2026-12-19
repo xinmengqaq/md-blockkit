@@ -1,21 +1,23 @@
 import { OverlayContext } from '@/ui/overlay'
-import { useCallback, useState } from 'react'
+import { forwardRef, useCallback, useImperativeHandle, useState } from 'react'
 
 import { BlockEditorSurface } from './layout/BlockEditorSurface'
 import { EditorImageDialogs } from './interactions/EditorImageDialogs'
 import { ColorSwatchesContext, resolveColorSwatches } from './colorSwatches'
 import { useBlockEditorInteractions } from './useBlockEditorInteractions'
+import { useEditorApi } from './api/useEditorApi'
 import { useEditorImageUpload } from './interactions/useEditorImageUpload'
 import { useImageDraftReferences } from './interactions/useImageDraftReferences'
 import { useBlockEditorModel } from './useBlockEditorModel'
 import { text } from '@/text'
 import type { ImageDraft } from '@/images/types'
+import type { DocumentEditorHandle } from './api/types'
 import type { DocumentEditorProps, EditorMode } from './types'
 import './styles/index.css'
 
 const EMPTY_IMAGE_DRAFTS: ReadonlyMap<string, ImageDraft> = new Map()
 
-export const DocumentEditor = ({
+export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(({
   value,
   onChange,
   readOnly = false,
@@ -38,7 +40,8 @@ export const DocumentEditor = ({
   onImageDraftCreate,
   onImageDraftRelease,
   validateFile,
-}: DocumentEditorProps) => {
+  onEditorEvent,
+}: DocumentEditorProps, ref) => {
   const [internalMode, setInternalMode] = useState<EditorMode>(defaultMode)
   const activeMode = mode ?? internalMode
   const readingMode = activeMode === 'read'
@@ -54,6 +57,15 @@ export const DocumentEditor = ({
     requestMode(readingMode ? 'edit' : 'read')
   }, [readingMode, requestMode])
   const model = useBlockEditorModel(value, onChange, disabled)
+  const editorApi = useEditorApi({
+    model,
+    value,
+    mode: activeMode,
+    readOnly,
+    disabled,
+    onEditorEvent,
+  })
+  useImperativeHandle(ref, () => editorApi)
   const imageDraftReferences = useImageDraftReferences({
     blocks: model.blocks,
     getHistorySnapshots: model.getHistorySnapshots,
@@ -118,4 +130,6 @@ export const DocumentEditor = ({
     </ColorSwatchesContext.Provider>
     </OverlayContext.Provider>
   )
-}
+})
+
+DocumentEditor.displayName = 'DocumentEditor'

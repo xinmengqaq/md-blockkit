@@ -3,8 +3,18 @@ import './styles/syntax-highlight.css'
 
 export { DocumentEditor } from './editor'
 export type {
+  DocumentEditorHandle,
   DocumentEditorProps,
+  EditorBlockType,
+  EditorDocumentBlock,
+  EditorDocumentSnapshot,
+  EditorEvent,
   EditorMode,
+  EditorSelectionSnapshot,
+  EditorSelectionToken,
+  EditorShortcut,
+  EditorShortcutContext,
+  EditorShortcutInfo,
   FileValidateAction,
   FileValidateDecision,
   FileValidatePurpose,
