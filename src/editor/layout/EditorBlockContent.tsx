@@ -203,6 +203,7 @@ export const EditorBlockContent = ({
         <ListBlock
           block={block}
           disabled={disabled}
+          keymap={interactions.keymap}
           readOnly={readOnly}
           onChange={model.replaceBlock}
           onExitItem={(itemId) => model.exitListBlockItem(block.id, itemId)}
@@ -214,6 +215,7 @@ export const EditorBlockContent = ({
         <CodeBlock
           block={block}
           disabled={disabled}
+          keymap={interactions.keymap}
           readOnly={readOnly}
           readingMode={readingMode}
           onChange={model.replaceBlock}
@@ -253,6 +255,7 @@ export const EditorBlockContent = ({
         <TableBlock
           block={block}
           disabled={disabled}
+          keymap={interactions.keymap}
           readOnly={readOnly}
           onChange={model.replaceBlock}
           onDelete={() => model.deleteToolbarBlock(block.id)}

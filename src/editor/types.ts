@@ -1,6 +1,6 @@
 import type { ImageDraft } from '@/images/types'
 import type { ColorSwatches } from './colorSwatches'
-import type { EditorEvent } from './api/types'
+import type { EditorEvent, EditorShortcut } from './api/types'
 
 export type FileValidatePurpose = 'image' | 'markdown'
 
@@ -49,4 +49,7 @@ export type DocumentEditorProps = {
   onImageDraftRelease?: (previewUrl: string) => void
   validateFile?: ValidateFile
   onEditorEvent?: (event: EditorEvent) => void
+  onCaretDecorationEnd?: (reason: 'invalid' | 'no-space') => void
+  shortcuts?: EditorShortcut[]
+  showShortcutMenu?: boolean
 }

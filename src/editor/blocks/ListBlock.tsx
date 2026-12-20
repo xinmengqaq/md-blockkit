@@ -9,19 +9,64 @@ import { isTypingInputType, type HistoryCommitOptions } from '@/model/history'
 import type { ListBlock as ListBlockType } from '@/model/types'
 import { useCompositionTracking } from '@/editor/selection/useCompositionTracking'
 import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
-import { splitEditorAtCaret } from '@/editor/selection/selectionRange'
+import {
+  hasSelectedTextIn,
+  splitEditorAtCaret,
+} from '@/editor/selection/selectionRange'
+import type { EditorKeymap } from '@/editor/keymap/resolve'
+
+const FORMAT_SHORTCUT_IDS = [
+  'format:bold',
+  'format:italic',
+  'format:underline',
+  'format:strikethrough',
+  'format:link',
+] as const
 
 const getListKeyboardAction = (
-  key: string,
-  options: { shiftKey: boolean; isEmpty: boolean },
+  event: KeyboardEvent<HTMLElement>,
+  keymap: EditorKeymap,
+  options: { isEmpty: boolean },
 ) => {
-  if (key === 'Tab') {
-    return options.shiftKey ? 'decrease-indent' : 'increase-indent'
+  const hasSelection = hasSelectedTextIn(event.currentTarget)
+  const explicitExitEmpty =
+    options.isEmpty && keymap.matchesExplicit('list:exit-empty', event)
+  const explicitSplitItem =
+    !options.isEmpty && keymap.matchesExplicit('list:split-item', event)
+  const explicitIndent = keymap.matchesExplicit('list:indent', event)
+  const explicitLineBreak = keymap.matchesExplicit(
+    'block:line-break',
+    event,
+  )
+  const explicitFormat =
+    hasSelection &&
+    FORMAT_SHORTCUT_IDS.some((id) => keymap.matchesExplicit(id, event))
+  if (
+    explicitExitEmpty ||
+    explicitSplitItem ||
+    explicitIndent ||
+    explicitFormat ||
+    explicitLineBreak
+  ) {
+    if (explicitExitEmpty) return 'exit-list'
+    if (explicitSplitItem) return 'insert-item'
+    if (explicitIndent) {
+      return keymap.matchIndex('list:indent', event) === 0
+        ? 'increase-indent'
+        : 'decrease-indent'
+    }
+    return null
   }
-  if (key === 'Enter' && !options.shiftKey) {
-    return options.isEmpty ? 'exit-list' : 'insert-item'
+  if (options.isEmpty && keymap.matches('list:exit-empty', event)) {
+    return 'exit-list'
   }
-  if (key === 'Backspace' && options.isEmpty) return 'exit-list'
+  if (!options.isEmpty && keymap.matches('list:split-item', event)) {
+    return 'insert-item'
+  }
+  const indentIndex = keymap.matchIndex('list:indent', event)
+  if (indentIndex >= 0) {
+    return indentIndex === 0 ? 'increase-indent' : 'decrease-indent'
+  }
   return null
 }
 
@@ -29,6 +74,7 @@ type ListBlockProps = {
   block: ListBlockType
   disabled: boolean
   readOnly: boolean
+  keymap: EditorKeymap
   onChange: (block: ListBlockType, options?: HistoryCommitOptions) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
   onExitItem: (itemId: string) => void
@@ -110,6 +156,7 @@ const ListBlockComponent = ({
   block,
   disabled,
   readOnly,
+  keymap,
   onChange,
   onKeyDown,
   onExitItem,
@@ -194,12 +241,12 @@ const ListBlockComponent = ({
             onCommit={commitItem}
             onKeyDown={(event) => {
               if (locked) return
+              if (event.defaultPrevented) return
               if (event.nativeEvent.isComposing) {
                 onKeyDown(event)
                 return
               }
-              const action = getListKeyboardAction(event.key, {
-                shiftKey: event.shiftKey,
+              const action = getListKeyboardAction(event, keymap, {
                 isEmpty: (event.currentTarget.textContent ?? '').trim() === '',
               })
               if (!action) {
@@ -249,5 +296,6 @@ export const ListBlock = memo(
   (previous, next) =>
     previous.block === next.block &&
     previous.disabled === next.disabled &&
-    previous.readOnly === next.readOnly,
+    previous.readOnly === next.readOnly &&
+    previous.keymap === next.keymap,
 )

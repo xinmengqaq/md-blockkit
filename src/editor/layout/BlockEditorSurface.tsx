@@ -1,6 +1,8 @@
 import { text } from '@/text'
 import {
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -18,10 +20,15 @@ import { useImageFileDrop } from '../interactions/useImageFileDrop'
 import { useSelectedEditorImage } from '../blocks/image/useSelectedEditorImage'
 import { ImageViewer } from '../blocks/image/ImageViewer'
 import type { EditorBlock, ImageBlock } from '@/model/types'
+import type { EditorShortcutInfo } from '../api/types'
 import type { DocumentEditorProps } from '../types'
 import { EditorBlockRow } from './EditorBlockRow'
 import { EditorFloatingLayers } from './EditorFloatingLayers'
 import { ImageOperationOverlay } from './ImageOperationOverlay'
+import {
+  CaretDecorationLayer,
+  type CaretDecorationController,
+} from './CaretDecorationLayer'
 import { countMinHeightFillParagraphs } from './minHeightFill'
 import { EditorUtilityBar } from '../toolbars/EditorUtilityBar'
 
@@ -36,15 +43,20 @@ type BlockEditorSurfaceProps = Pick<
   | 'minHeight'
   | 'className'
   | 'validateFile'
+  | 'showShortcutMenu'
 > & {
   hostReadOnly?: boolean
   readingMode?: boolean
   showModeToggle?: boolean
   onToggleMode?: () => void
+  shortcutCatalog: readonly EditorShortcutInfo[]
+  onKeyDownCapture: (event: ReactKeyboardEvent<HTMLDivElement>) => void
   model: BlockEditorModel
   interactions: BlockEditorInteractions
   imageUpload: EditorImageUpload
   retainImageUrl?: (previewUrl: string) => () => void
+  caretDecorationRef: RefObject<CaretDecorationController | null>
+  onCaretDecorationAutoHide: (reason: 'invalid' | 'no-space') => void
 }
 
 const findImageViewerBlock = (
@@ -69,6 +81,9 @@ export const BlockEditorSurface = ({
   readingMode = false,
   showModeToggle = false,
   onToggleMode,
+  showShortcutMenu = true,
+  shortcutCatalog,
+  onKeyDownCapture,
   disabled = false,
   placeholder = '输入正文',
   minHeight,
@@ -78,6 +93,8 @@ export const BlockEditorSurface = ({
   interactions,
   imageUpload,
   retainImageUrl,
+  caretDecorationRef,
+  onCaretDecorationAutoHide,
 }: BlockEditorSurfaceProps) => {
   const selectedImage = useSelectedEditorImage(
     model.blocks,
@@ -169,6 +186,11 @@ export const BlockEditorSurface = ({
   }, [canOpenViewer, retainImageUrl, viewerBlock?.url])
 
   // 切换阅读/编辑模式只清理临时选区与浮层，不改正文和历史。
+  useEffect(() => {
+    if (showShortcutMenu) return
+    setShortcutDrawerOpen(false)
+  }, [setShortcutDrawerOpen, showShortcutMenu])
+
   useEffect(() => {
     if (previousReadingModeRef.current === readingMode) return
     previousReadingModeRef.current = readingMode
@@ -307,7 +329,9 @@ export const BlockEditorSurface = ({
       onContextMenu={(event: ReactMouseEvent<HTMLDivElement>) =>
         interactions.handleContextMenu(event)
       }
+      onKeyDownCapture={onKeyDownCapture}
       onKeyDown={(event) => {
+        if (event.defaultPrevented) return
         if (isComposingKeyboardEvent(event.nativeEvent)) return
         if (event.key === 'Escape' && interactions.isContextMenuOpen()) {
           // 右键菜单打开时 Esc 先交给菜单/浮层关闭逻辑，不抢先清空块选区。
@@ -438,6 +462,7 @@ export const BlockEditorSurface = ({
           onToggleMode={onToggleMode}
           readingMode={readingMode}
           showModeToggle={showModeToggle}
+          showShortcutMenu={showShortcutMenu}
           validateFile={validateFile}
         />
       ) : null}
@@ -474,6 +499,10 @@ export const BlockEditorSurface = ({
           />
         ))}
       </div>
+      <CaretDecorationLayer
+        ref={caretDecorationRef}
+        onAutoHide={onCaretDecorationAutoHide}
+      />
       {!readOnly ? (
         <EditorFloatingLayers
           disabled={disabled}
@@ -481,6 +510,8 @@ export const BlockEditorSurface = ({
           interactions={interactions}
           model={model}
           selectedImage={selectedImage}
+          shortcutCatalog={shortcutCatalog}
+          showShortcutMenu={showShortcutMenu}
           onViewImage={(blockId) => {
             if (canOpenViewer) setViewerBlockId(blockId)
           }}

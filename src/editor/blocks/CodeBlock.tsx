@@ -5,6 +5,7 @@ import EditorModule from 'react-simple-code-editor'
 import { isComposingKeyboardEvent } from '@/composition'
 import { highlightCode } from '@/html/syntaxHighlight'
 import { useCompositionTracking } from '@/editor/selection/useCompositionTracking'
+import type { EditorKeymap } from '@/editor/keymap/resolve'
 import { writeTextToClipboard } from '../interactions/textClipboard'
 import { text } from '../text'
 
@@ -15,21 +16,83 @@ type CodeBlockProps = {
   disabled: boolean
   readOnly: boolean
   readingMode?: boolean
+  keymap: EditorKeymap
   onChange: (block: CodeBlockType) => void
 }
 
 const CODE_PREVIEW_HEIGHT = 176
 const COPY_FEEDBACK_MS = 1600
 type CopyStatus = 'idle' | 'copied'
+type CodeEditorHistoryRecord = {
+  value: string
+  selectionStart: number
+  selectionEnd: number
+  timestamp: number
+}
+type CodeEditorSession = {
+  history: {
+    stack: CodeEditorHistoryRecord[]
+    offset: number
+  }
+}
 const Editor =
   (EditorModule as unknown as { default?: typeof EditorModule }).default ??
   EditorModule
+
+const setTextareaValue = (
+  textarea: HTMLTextAreaElement,
+  value: string,
+  selectionStart: number,
+  selectionEnd: number,
+  inputType: string,
+  data: string,
+) => {
+  const setter = Object.getOwnPropertyDescriptor(
+    HTMLTextAreaElement.prototype,
+    'value',
+  )?.set
+  if (setter) setter.call(textarea, value)
+  else textarea.value = value
+  textarea.setSelectionRange(selectionStart, selectionEnd)
+  const inputEvent =
+    typeof InputEvent === 'function'
+      ? new InputEvent('input', {
+          bubbles: true,
+          inputType,
+          data,
+        })
+      : new Event('input', { bubbles: true })
+  textarea.dispatchEvent(inputEvent)
+}
+
+const insertCodeLineBreak = (textarea: HTMLTextAreaElement) => {
+  const value = textarea.value
+  const start = textarea.selectionStart ?? value.length
+  const end = textarea.selectionEnd ?? start
+  let insertion = '\n'
+  if (start === end) {
+    const lineStart = value.lastIndexOf('\n', start - 1) + 1
+    const indent = /^\s+/.exec(value.slice(lineStart, start))?.[0]
+    if (indent) insertion = `\n${indent}`
+  }
+  const nextValue = value.slice(0, start) + insertion + value.slice(end)
+  const nextPosition = start + insertion.length
+  setTextareaValue(
+    textarea,
+    nextValue,
+    nextPosition,
+    nextPosition,
+    'insertLineBreak',
+    insertion,
+  )
+}
 
 export const CodeBlock = ({
   block,
   disabled,
   readOnly,
   readingMode = false,
+  keymap,
   onChange,
 }: CodeBlockProps) => {
   const textareaId = useId()
@@ -38,6 +101,7 @@ export const CodeBlock = ({
   const copyTimerRef = useRef<number | null>(null)
   const [compositionDraft, setCompositionDraft] = useState<string | null>(null)
   const pendingCompositionRef = useRef<string | null>(null)
+  const editorRef = useRef<{ session: CodeEditorSession } | null>(null)
   const locked = readOnly || disabled
   const composition = useCompositionTracking(block.code, locked)
   const lineCount = block.code.split('\n').length
@@ -74,6 +138,40 @@ export const CodeBlock = ({
     void writeTextToClipboard({ text: block.code, html: '' }).then((ok) => {
       if (ok) showCopiedFeedback()
     })
+  }
+
+  const applyCodeValue = (code: string) => {
+    if (locked) return
+    if (composition.isComposing()) {
+      pendingCompositionRef.current = code
+      setCompositionDraft(code)
+      return
+    }
+    if (!composition.shouldCommit(code)) return
+    onChange({ ...block, code })
+  }
+
+  const applyEditorHistory = (
+    textarea: HTMLTextAreaElement,
+    direction: 'undo' | 'redo',
+  ) => {
+    const history = editorRef.current?.session.history
+    if (!history) return
+    const offset = direction === 'undo' ? history.offset - 1 : history.offset + 1
+    const record = history.stack[offset]
+    if (!record) return
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      'value',
+    )?.set
+    if (setter) setter.call(textarea, record.value)
+    else textarea.value = record.value
+    textarea.setSelectionRange(record.selectionStart, record.selectionEnd)
+    history.offset =
+      direction === 'undo'
+        ? Math.max(history.offset - 1, 0)
+        : Math.min(history.offset + 1, history.stack.length - 1)
+    applyCodeValue(record.value)
   }
 
   return (
@@ -141,6 +239,7 @@ export const CodeBlock = ({
         }
       >
         <Editor
+          ref={editorRef}
           className="block-editor__code-input"
           disabled={locked}
           highlight={(code) => highlightCode(code, block.language)}
@@ -166,32 +265,81 @@ export const CodeBlock = ({
             setCompositionDraft(block.code)
           }}
           onKeyDownCapture={(event) => {
+            if (event.defaultPrevented) return
             if (isComposingKeyboardEvent(event.nativeEvent)) {
               event.stopPropagation()
             }
           }}
           onKeyDown={(event) => {
             if (locked) return
+            if (event.defaultPrevented) return
             if (isComposingKeyboardEvent(event.nativeEvent)) return
-            const key = event.key.toLowerCase()
-            if (
-              (event.ctrlKey || event.metaKey) &&
-              !event.altKey &&
-              (key === 'z' || key === 'y')
-            ) {
+            const textarea = event.currentTarget as HTMLTextAreaElement
+            const explicitLineBreak = keymap.matchesExplicit(
+              'block:line-break',
+              event,
+            )
+            if (explicitLineBreak) {
+              event.preventDefault()
+              event.stopPropagation()
+              insertCodeLineBreak(textarea)
+              return
+            }
+            const explicitUndo = keymap.matchesExplicit('editor:undo', event)
+            const explicitRedo = keymap.matchesExplicit('editor:redo', event)
+            if (explicitUndo || explicitRedo) {
+              event.stopPropagation()
+              event.preventDefault()
+              applyEditorHistory(textarea, explicitUndo ? 'undo' : 'redo')
+              return
+            }
+            if (keymap.matches('block:line-break', event)) {
+              event.preventDefault()
+              event.stopPropagation()
+              insertCodeLineBreak(textarea)
+              return
+            }
+            if (keymap.matchesDefault('block:line-break', event)) {
+              event.preventDefault()
+              event.stopPropagation()
+              return
+            }
+            const activeUndo = keymap.matches('editor:undo', event)
+            const activeRedo = keymap.matches('editor:redo', event)
+            if (activeUndo || activeRedo) {
+              const command = activeUndo ? 'editor:undo' : 'editor:redo'
+              const direction = activeUndo ? 'undo' : 'redo'
+              const history = editorRef.current?.session.history
+              const hasHistory = Boolean(
+                history &&
+                  (direction === 'undo'
+                    ? history.offset > 0
+                    : history.offset < history.stack.length - 1),
+              )
+              if (
+                !hasHistory &&
+                direction === 'undo' &&
+                keymap.usesDefaultKeys(command)
+              ) {
+                return
+              }
+              event.stopPropagation()
+              event.preventDefault()
+              applyEditorHistory(textarea, direction)
+              return
+            }
+            const legacyUndo =
+              !keymap.usesDefaultKeys('editor:undo') &&
+              keymap.matchesDefault('editor:undo', event)
+            const legacyRedo =
+              !keymap.usesDefaultKeys('editor:redo') &&
+              keymap.matchesDefault('editor:redo', event)
+            if (legacyUndo || legacyRedo) {
+              event.preventDefault()
               event.stopPropagation()
             }
           }}
-          onValueChange={(code) => {
-            if (locked) return
-            if (composition.isComposing()) {
-              pendingCompositionRef.current = code
-              setCompositionDraft(code)
-              return
-            }
-            if (!composition.shouldCommit(code)) return
-            onChange({ ...block, code })
-          }}
+          onValueChange={applyCodeValue}
           padding={16}
           preClassName="block-editor__code-highlight"
           tabSize={2}

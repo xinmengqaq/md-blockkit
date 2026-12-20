@@ -87,6 +87,15 @@ export type EditorShortcutContext = {
 
 export type EditorShortcut = {
   id: string
+  /**
+   * 键位字符串或按顺序排列的键位数组；null 或空数组禁用内置命令，
+   * 省略保持默认。多键条目按顺序表达方向/变体：
+   * - block:move：第一键上移，第二键下移
+   * - list:indent / table:move-cell：第一键前进/增加，第二键后退/减少
+   * - editor:redo / list:exit-empty：任一键触发同一动作
+   * block:line-break 不适用于详情摘要（保持单行标题语义）。
+   * 多个命令显式绑定到同一键时按实际处理器顺序处理。
+   */
   keys?: string | readonly string[] | null
   label?: string
   group?: string
@@ -97,6 +106,7 @@ export type EditorShortcut = {
 
 export type EditorShortcutInfo = {
   id: string
+  /** 解析后的键位；多键顺序语义同 EditorShortcut.keys */
   keys: readonly string[]
   label: string
   group: string
@@ -113,4 +123,10 @@ export interface DocumentEditorHandle {
     text: string,
     options: { expectedToken: EditorSelectionToken },
   ): boolean
+  setCaretDecoration(request: {
+    token: EditorSelectionToken
+    text: string
+    className?: string
+  }): 'shown' | 'invalid' | 'no-space'
+  clearCaretDecoration(): void
 }

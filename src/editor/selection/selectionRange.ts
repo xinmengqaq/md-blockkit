@@ -63,6 +63,18 @@ export const getEditorSelection = (
   }
 }
 
+export const hasSelectedTextIn = (element: HTMLElement) => {
+  const selection = window.getSelection()
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+    return false
+  }
+  const range = selection.getRangeAt(0)
+  return (
+    element.contains(range.startContainer) &&
+    element.contains(range.endContainer)
+  )
+}
+
 export const splitEditorAtCaret = (editable: HTMLElement) => {
   const selection = window.getSelection()
   if (!selection || selection.rangeCount === 0 || !selection.isCollapsed) {

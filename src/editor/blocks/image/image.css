@@ -201,28 +201,10 @@
   outline-offset: 0;
 }
 
-.block-editor__image-width,
 .block-editor__image-width-input {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.block-editor__image-width select {
-  height: 30px;
-  border: 1px solid var(--mbk-color-border-strong);
-  border-radius: var(--mbk-radius-md);
-  background: var(--mbk-color-surface);
-  color: var(--mbk-color-text);
-  font: inherit;
-  font-size: 13px;
-  padding: 0 6px;
-}
-
-.block-editor__image-width select:focus-visible {
-  border-color: var(--mbk-color-accent);
-  outline: 2px solid var(--mbk-color-focus-ring);
-  outline-offset: 0;
 }
 
 .block-editor__image-toolbar .block-editor__image-width-input input {

@@ -47,6 +47,7 @@ export type EditableSelectionSnapshot = {
   formats: InlineFormatState
   element: HTMLElement
   range: Range | null
+  domRangeKey: string
 }
 
 export type SelectionReadResult =
@@ -140,6 +141,26 @@ const isEditableElement = (element: HTMLElement) => {
   return element.getAttribute('contenteditable') !== 'false'
 }
 
+// 文本偏移相同的边界（<br>、<img>、空内联前后）需要靠 DOM 路径区分
+const nodePathFrom = (root: HTMLElement, node: Node): string => {
+  const parts: string[] = []
+  let current: Node | null = node
+  while (current && current !== root) {
+    const parent: Node | null = current.parentNode
+    if (!parent) return 'outside'
+    const index = Array.prototype.indexOf.call(parent.childNodes, current)
+    parts.push(`${index}${current.nodeType === Node.TEXT_NODE ? 't' : 'e'}`)
+    current = parent
+  }
+  return current === root ? parts.reverse().join('/') : 'outside'
+}
+
+const buildDomRangeKey = (editable: HTMLElement, range: Range): string => {
+  const start = `${nodePathFrom(editable, range.startContainer)}:${range.startOffset}`
+  const end = `${nodePathFrom(editable, range.endContainer)}:${range.endOffset}`
+  return `${start}>${end}`
+}
+
 const snapshotFromCodeTextarea = (
   active: HTMLTextAreaElement,
   location: EditableElementLocation,
@@ -153,6 +174,7 @@ const snapshotFromCodeTextarea = (
     editable: isEditableElement(active),
     element: active,
     range: null,
+    domRangeKey: '',
     selection: {
       start,
       end,
@@ -223,6 +245,7 @@ export const readSelectionSnapshot = (
   const length = text.length
   const start = clamp(resolved.start, 0, length)
   const end = clamp(Math.max(start, resolved.end), 0, length)
+  const collapsed = resolved.range.collapsed
   const editableSelection = {
     editable: startEditable,
     range: resolved.range,
@@ -236,10 +259,11 @@ export const readSelectionSnapshot = (
       editable: isEditableElement(startEditable),
       element: startEditable,
       range: resolved.range,
+      domRangeKey: buildDomRangeKey(startEditable, resolved.range),
       selection: {
         start,
         end,
-        collapsed: start === end,
+        collapsed,
         atBlockEnd: end === length,
         textBefore: text.slice(0, start),
         selectedText: text.slice(start, end),

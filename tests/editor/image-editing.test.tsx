@@ -104,7 +104,7 @@ describe('图片块内调整与查看', () => {
     ).toBeInTheDocument()
   })
 
-  it('按百分比预设或键盘输入精确宽度，Enter 与失焦只提交一次', () => {
+  it('直接输入百分比宽度，Enter 提交一次并校验 1–100', () => {
     const onChange = vi.fn()
     const { container } = render(
       <DocumentEditor
@@ -114,13 +114,18 @@ describe('图片块内调整与查看', () => {
     )
 
     fireEvent.click(screen.getByRole('img', { name: '封面' }))
-    const select = screen.getByRole('combobox', { name: '图片大小' })
     expect(
-      Array.from(select.querySelectorAll('option')).map((option) => option.textContent),
-    ).toEqual(['50%', '75%', '100%'])
+      screen.queryByRole('combobox', { name: '图片大小' }),
+    ).not.toBeInTheDocument()
+    const widthInput = screen.getByRole('textbox', { name: '图片大小' })
+    expect(widthInput).toHaveValue('100')
+    expect(widthInput.closest('label')).toHaveTextContent('图片大小')
 
-    fireEvent.change(select, { target: { value: '75' } })
+    fireEvent.change(widthInput, { target: { value: '75' } })
+    expect(onChange).not.toHaveBeenCalled()
+    fireEvent.keyDown(widthInput, { key: 'Enter' })
     expect(getStage(container)).toHaveStyle({ width: '75%' })
+    expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenLastCalledWith(
       '<p style="text-align:left"><img src="https://example.com/a.png" alt="封面" style="width:75%"></p>',
     )
@@ -128,6 +133,19 @@ describe('图片块内调整与查看', () => {
       'src',
       'https://example.com/a.png',
     )
+    fireEvent.blur(widthInput)
+    expect(onChange).toHaveBeenCalledTimes(1)
+
+    fireEvent.change(widthInput, { target: { value: '0' } })
+    fireEvent.keyDown(widthInput, { key: 'Enter' })
+    expect(widthInput).toHaveValue('75')
+    expect(widthInput).toHaveAttribute('aria-invalid', 'true')
+    expect(onChange).toHaveBeenCalledTimes(1)
+
+    fireEvent.change(widthInput, { target: { value: '101' } })
+    fireEvent.blur(widthInput)
+    expect(widthInput).toHaveValue('75')
+    expect(onChange).toHaveBeenCalledTimes(1)
   })
 
   it('精确宽度输入 63% 后 Enter 提交，Esc 取消，失焦不重复提交', () => {
@@ -139,7 +157,7 @@ describe('图片块内调整与查看', () => {
       />,
     )
     fireEvent.click(screen.getByRole('img', { name: '封面' }))
-    const widthInput = screen.getByRole('textbox', { name: '图片宽度百分比' })
+    const widthInput = screen.getByRole('textbox', { name: '图片大小' })
 
     fireEvent.change(widthInput, { target: { value: '63' } })
     expect(onChange).not.toHaveBeenCalled()
@@ -149,9 +167,7 @@ describe('图片块内调整与查看', () => {
     expect(onChange).toHaveBeenLastCalledWith(
       '<p style="text-align:left"><img src="https://example.com/a.png" alt="封面" style="width:63%"></p>',
     )
-    expect(
-      screen.getByRole('combobox', { name: '图片大小' }),
-    ).toHaveValue('63')
+    expect(widthInput).toHaveValue('63')
     fireEvent.blur(widthInput)
     expect(onChange).toHaveBeenCalledTimes(1)
 

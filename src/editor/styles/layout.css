@@ -4,6 +4,14 @@
   position: relative;
 }
 
+.block-editor__caret-decoration {
+  color: var(--mbk-caret-decoration-color, var(--mbk-color-text-subtle));
+  pointer-events: none;
+  position: absolute;
+  user-select: none;
+  white-space: nowrap;
+}
+
 .block-editor__visually-hidden {
   clip: rect(0 0 0 0);
   border: 0;

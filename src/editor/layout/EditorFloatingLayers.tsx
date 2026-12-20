@@ -8,6 +8,7 @@ import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
 import type { ImageBlock } from '@/model/types'
+import type { EditorShortcutInfo } from '../api/types'
 import { text } from '../text'
 
 type EditorFloatingLayersProps = {
@@ -20,6 +21,8 @@ type EditorFloatingLayersProps = {
     selection: { anchor: HTMLElement; blockId: string } | null
     clear: () => void
   }
+  shortcutCatalog: readonly EditorShortcutInfo[]
+  showShortcutMenu: boolean
   onViewImage: (blockId: string) => void
 }
 
@@ -29,6 +32,8 @@ export const EditorFloatingLayers = ({
   interactions,
   model,
   selectedImage,
+  shortcutCatalog,
+  showShortcutMenu,
   onViewImage,
 }: EditorFloatingLayersProps) => {
   const selection = selectedImage.selection
@@ -123,8 +128,11 @@ export const EditorFloatingLayers = ({
           model={model}
         />
       ) : null}
-      {model.shortcutDrawerOpen ? (
-        <ShortcutDrawer onClose={() => model.setShortcutDrawerOpen(false)} />
+      {showShortcutMenu && model.shortcutDrawerOpen ? (
+        <ShortcutDrawer
+          shortcuts={shortcutCatalog}
+          onClose={() => model.setShortcutDrawerOpen(false)}
+        />
       ) : null}
       {!hasMultiSelection &&
       selection &&

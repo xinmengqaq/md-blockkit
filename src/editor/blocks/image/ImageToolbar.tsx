@@ -14,7 +14,7 @@ import {
   ImageUp,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
 import { useEnterMotion } from '@/motion'
@@ -41,8 +41,6 @@ type ImageToolbarProps = {
   onReplace: () => void
 }
 
-const WIDTH_PRESETS = [50, 75, 100]
-
 type WidthInputProps = {
   currentWidth: number
   disabled: boolean
@@ -54,6 +52,7 @@ const WidthInput = ({
   disabled,
   onCommit,
 }: WidthInputProps) => {
+  const labelId = useId()
   const [draft, setDraft] = useState(String(currentWidth))
   const [invalid, setInvalid] = useState(false)
   const lastCommittedRef = useRef<number | null>(null)
@@ -88,12 +87,10 @@ const WidthInput = ({
 
   return (
     <label className="block-editor__image-width-input">
-      <span className="block-editor__visually-hidden">
-        {text.image.widthInputLabel}
-      </span>
+      <span id={labelId}>{text.image.widthLabel}</span>
       <input
         aria-invalid={invalid || undefined}
-        aria-label={text.image.widthInputLabel}
+        aria-labelledby={labelId}
         disabled={disabled}
         inputMode="numeric"
         title={text.image.widthInputTitle}
@@ -158,9 +155,6 @@ export const ImageToolbar = ({
   })
   const altHistoryKey = `image-alt:${block.id}`
   const currentWidth = block.width ?? 100
-  const widthOptions = WIDTH_PRESETS.includes(currentWidth)
-    ? WIDTH_PRESETS
-    : [...WIDTH_PRESETS, currentWidth].sort((a, b) => a - b)
 
   useEffect(() => {
     refs.setReference(anchor)
@@ -255,21 +249,6 @@ export const ImageToolbar = ({
             <Icon aria-hidden="true" />
           </button>
         ))}
-        <label className="block-editor__image-width">
-          <span>{text.image.widthLabel}</span>
-          <select
-            aria-label={text.image.widthLabel}
-            disabled={disabled}
-            value={currentWidth}
-            onChange={(event) => onWidthChange(Number(event.target.value))}
-          >
-            {widthOptions.map((width) => (
-              <option key={width} value={width}>
-                {width}%
-              </option>
-            ))}
-          </select>
-        </label>
         <WidthInput
           currentWidth={currentWidth}
           disabled={disabled}

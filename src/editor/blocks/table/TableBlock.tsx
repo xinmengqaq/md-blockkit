@@ -30,9 +30,13 @@ import {
   isPointInsideCellSelection,
   isPointInsideTextSelection,
 } from '@/editor/selection/contextMenuHit'
-import { getEditorSelection } from '@/editor/selection/selectionRange'
+import {
+  getEditorSelection,
+  hasSelectedTextIn,
+} from '@/editor/selection/selectionRange'
 import { useCompositionTracking } from '@/editor/selection/useCompositionTracking'
 import { useSyncedEditableHtml } from '@/editor/selection/editableHtml'
+import type { EditorKeymap } from '@/editor/keymap/resolve'
 import { text } from '@/text'
 import { TableToolbar } from './TableToolbar'
 import { useTableColumnResize } from './useTableColumnResize'
@@ -43,6 +47,7 @@ type TableBlockProps = {
   block: TableBlockType
   disabled: boolean
   readOnly: boolean
+  keymap: EditorKeymap
   onChange: (block: TableBlockType, options?: HistoryCommitOptions) => void
   onDelete: () => void
   onRevertHistoryGroup?: (key: string) => void
@@ -53,6 +58,14 @@ type TableBlockProps = {
 
 const tableMenuInteractiveSelector =
   '.block-editor__table-menu, .block-editor__context-menu'
+
+const FORMAT_SHORTCUT_IDS = [
+  'format:bold',
+  'format:italic',
+  'format:underline',
+  'format:strikethrough',
+  'format:link',
+] as const
 
 const isCellTextTarget = (target: EventTarget | null) => {
   const element =
@@ -150,6 +163,7 @@ const TableBlockComponent = ({
   block,
   disabled,
   readOnly,
+  keymap,
   onChange,
   onDelete,
   onRevertHistoryGroup,
@@ -506,33 +520,85 @@ const TableBlockComponent = ({
 
   const handleCellKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (locked) return
+    if (event.defaultPrevented) return
     if (event.nativeEvent.isComposing) {
       onKeyDown(event)
       return
     }
+    const hasSelection = hasSelectedTextIn(event.currentTarget)
+    const explicitRowBefore =
+      Boolean(activeArea) &&
+      keymap.matchesExplicit('table:insert-row-before', event)
+    const explicitRowAfter =
+      Boolean(activeArea) &&
+      keymap.matchesExplicit('table:insert-row-after', event)
+    const explicitMove = keymap.matchesExplicit('table:move-cell', event)
+    const explicitLineBreak = keymap.matchesExplicit(
+      'block:line-break',
+      event,
+    )
+    const explicitFormat =
+      hasSelection &&
+      FORMAT_SHORTCUT_IDS.some((id) => keymap.matchesExplicit(id, event))
     if (
-      (event.ctrlKey || event.metaKey) &&
-      event.key === 'Enter' &&
-      activeArea
+      explicitRowBefore ||
+      explicitRowAfter ||
+      explicitMove ||
+      explicitFormat ||
+      explicitLineBreak
     ) {
-      event.preventDefault()
-      onChange(
-        insertTableRow(
-          block,
-          activeArea.row,
-          event.shiftKey ? 'before' : 'after',
-        ),
-      )
+      if (activeArea && explicitRowBefore) {
+        event.preventDefault()
+        onChange(insertTableRow(block, activeArea.row, 'before'))
+        return
+      }
+      if (activeArea && explicitRowAfter) {
+        event.preventDefault()
+        onChange(insertTableRow(block, activeArea.row, 'after'))
+        return
+      }
+      if (explicitMove) {
+        const moveIndex = keymap.matchIndex('table:move-cell', event)
+        if (moveIndex >= 0) {
+          const inputs = Array.from(
+            wrapRef.current?.querySelectorAll<HTMLElement>(
+              '[data-table-cell-input]',
+            ) ?? [],
+          )
+          const index = inputs.indexOf(event.currentTarget)
+          const nextIndex = index + (moveIndex === 0 ? 1 : -1)
+          if (inputs[nextIndex]) {
+            event.preventDefault()
+            if (selection.selectedIds.length) clearRange()
+            inputs[nextIndex].focus()
+            return
+          }
+        }
+      }
+      onKeyDown(event)
       return
     }
-    if (event.key === 'Tab') {
+    if (activeArea) {
+      if (keymap.matches('table:insert-row-before', event)) {
+        event.preventDefault()
+        onChange(insertTableRow(block, activeArea.row, 'before'))
+        return
+      }
+      if (keymap.matches('table:insert-row-after', event)) {
+        event.preventDefault()
+        onChange(insertTableRow(block, activeArea.row, 'after'))
+        return
+      }
+    }
+    const moveIndex = keymap.matchIndex('table:move-cell', event)
+    if (moveIndex >= 0) {
       const inputs = Array.from(
         wrapRef.current?.querySelectorAll<HTMLElement>(
           '[data-table-cell-input]',
         ) ?? [],
       )
       const index = inputs.indexOf(event.currentTarget)
-      const nextIndex = event.shiftKey ? index - 1 : index + 1
+      const nextIndex = index + (moveIndex === 0 ? 1 : -1)
       if (inputs[nextIndex]) {
         event.preventDefault()
         if (selection.selectedIds.length) clearRange()
@@ -868,5 +934,6 @@ export const TableBlock = memo(
   (previous, next) =>
     previous.block === next.block &&
     previous.disabled === next.disabled &&
-    previous.readOnly === next.readOnly,
+    previous.readOnly === next.readOnly &&
+    previous.keymap === next.keymap,
 )

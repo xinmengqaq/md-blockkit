@@ -57,6 +57,7 @@ export const DetailsBlock = ({
   }
 
   const handleSummaryKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
+    if (event.defaultPrevented) return
     if (event.key === 'Enter') {
       // 摘要只做单行标题，避免误触发外层 details 的默认切换行为。
       event.preventDefault()

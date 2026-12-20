@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
 import { getPlainTextFromHtml } from '@/html/plainText'
@@ -16,6 +16,8 @@ import {
   type SelectionReadResult,
 } from '../selection/selectionSnapshot'
 import type { EditorMode } from '../types'
+import type { EditorKeymap } from '../keymap/resolve'
+import type { CaretDecorationController } from '../layout/CaretDecorationLayer'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import { useIsomorphicLayoutEffect } from '../useIsomorphicLayoutEffect'
 import type {
@@ -29,8 +31,6 @@ import type {
 } from './types'
 
 let apiInstanceCounter = 0
-
-const EMPTY_SHORTCUTS: readonly EditorShortcutInfo[] = Object.freeze([])
 
 type InputSource = 'type' | 'delete' | 'paste' | 'cut'
 
@@ -50,6 +50,9 @@ type UseEditorApiOptions = {
   readOnly: boolean
   disabled: boolean
   onEditorEvent?: (event: EditorEvent) => void
+  onCaretDecorationEnd?: (reason: 'invalid' | 'no-space') => void
+  keymap: EditorKeymap
+  getShortcutsCatalog: () => readonly EditorShortcutInfo[]
 }
 
 const getTargetKey = (target: BlockTextLocation) =>
@@ -172,7 +175,10 @@ export const useEditorApi = ({
   readOnly,
   disabled,
   onEditorEvent,
-}: UseEditorApiOptions): DocumentEditorHandle => {
+  onCaretDecorationEnd,
+  keymap,
+  getShortcutsCatalog,
+}: UseEditorApiOptions) => {
   const {
     editorRef,
     blocksRef,
@@ -189,6 +195,12 @@ export const useEditorApi = ({
   modeRef.current = mode
   readOnlyRef.current = readOnly
   disabledRef.current = disabled
+
+  const caretDecorationRef = useRef<CaretDecorationController | null>(null)
+  const decorationTokenRef = useRef<string | null>(null)
+  const onCaretDecorationEndRef = useRef(onCaretDecorationEnd)
+  const windowInactiveRef = useRef(false)
+  onCaretDecorationEndRef.current = onCaretDecorationEnd
 
   const instanceIdRef = useRef<string | null>(null)
   if (instanceIdRef.current === null) {
@@ -243,6 +255,7 @@ export const useEditorApi = ({
       snapshot.selection.end,
       snapshot.selection.collapsed ? '1' : '0',
       snapshot.selection.atBlockEnd ? '1' : '0',
+      snapshot.domRangeKey,
       snapshot.selection.textBefore,
       snapshot.selection.selectedText,
       snapshot.selection.textAfter,
@@ -269,9 +282,22 @@ export const useEditorApi = ({
         snapshot.selection.end,
         snapshot.selection.collapsed ? '1' : '0',
         snapshot.selection.selectedText,
+        snapshot.domRangeKey,
       ].join('|')
     },
     [],
+  )
+
+  const dismissCaretDecoration = useCallback(
+    (reason?: 'invalid' | 'no-space') => {
+      const wasShown = decorationTokenRef.current !== null
+      decorationTokenRef.current = null
+      caretDecorationRef.current?.clear()
+      if (wasShown && reason) {
+        onCaretDecorationEndRef.current?.(reason)
+      }
+    },
+    [caretDecorationRef],
   )
 
   const syncState = useCallback(
@@ -279,13 +305,16 @@ export const useEditorApi = ({
       const next = buildStateSignature(result)
       const changed = stateSignatureRef.current !== next
       if (changed) {
-        if (stateSignatureRef.current !== null) generationRef.current += 1
+        if (stateSignatureRef.current !== null) {
+          generationRef.current += 1
+          dismissCaretDecoration('invalid')
+        }
         stateSignatureRef.current = next
       }
       lastHadSelectionRef.current = result.status === 'inside'
       return changed
     },
-    [buildStateSignature],
+    [buildStateSignature, dismissCaretDecoration],
   )
 
   const emitEvent = useCallback((event: EditorEvent) => {
@@ -556,6 +585,7 @@ export const useEditorApi = ({
     }
 
     const handleKeyDownCapture = (event: Event) => {
+      if (event.defaultPrevented) return
       if (!targetInside(event)) return
       const target =
         event.target instanceof HTMLElement ? event.target : null
@@ -563,16 +593,13 @@ export const useEditorApi = ({
       const keyboardEvent = event as KeyboardEvent
       if (
         composingRef.current ||
-        isComposingKeyboardEvent(keyboardEvent) ||
-        keyboardEvent.altKey ||
-        !(keyboardEvent.ctrlKey || keyboardEvent.metaKey)
+        isComposingKeyboardEvent(keyboardEvent)
       ) {
         return
       }
-      const key = keyboardEvent.key.toLowerCase()
-      if (key === 'z' || keyboardEvent.keyCode === 90) {
-        markPendingHistory(keyboardEvent.shiftKey ? 'redo' : 'undo')
-      } else if (key === 'y' || keyboardEvent.keyCode === 89) {
+      if (keymap.matches('editor:undo', keyboardEvent)) {
+        markPendingHistory('undo')
+      } else if (keymap.matches('editor:redo', keyboardEvent)) {
         markPendingHistory('redo')
       }
     }
@@ -593,6 +620,31 @@ export const useEditorApi = ({
     document.addEventListener('input', handleInputCapture, true)
     document.addEventListener('input', handleInputBubble)
     document.addEventListener('keydown', handleKeyDownCapture, true)
+    const invalidateOnWindowInactive = () => {
+      if (windowInactiveRef.current) {
+        dismissCaretDecoration('invalid')
+        return
+      }
+      windowInactiveRef.current = true
+      generationRef.current += 1
+      dismissCaretDecoration('invalid')
+    }
+    const handleWindowBlur = () => {
+      invalidateOnWindowInactive()
+    }
+    const handleWindowFocus = () => {
+      windowInactiveRef.current = false
+    }
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden' || document.hidden) {
+        invalidateOnWindowInactive()
+      } else {
+        windowInactiveRef.current = false
+      }
+    }
+    window.addEventListener('blur', handleWindowBlur)
+    window.addEventListener('focus', handleWindowFocus)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
 
     return () => {
       document.removeEventListener('selectionchange', handleSelectionChange)
@@ -611,6 +663,9 @@ export const useEditorApi = ({
       document.removeEventListener('input', handleInputCapture, true)
       document.removeEventListener('input', handleInputBubble)
       document.removeEventListener('keydown', handleKeyDownCapture, true)
+      window.removeEventListener('blur', handleWindowBlur)
+      window.removeEventListener('focus', handleWindowFocus)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
       pendingInputRef.current = null
       pendingHistoryRef.current = null
       eventQueueRef.current = []
@@ -620,8 +675,10 @@ export const useEditorApi = ({
     buildEvent,
     buildSelectionSignature,
     buildStateSignature,
+    dismissCaretDecoration,
     editorRef,
     emitEvent,
+    keymap,
     readCurrent,
     syncState,
   ])
@@ -640,8 +697,15 @@ export const useEditorApi = ({
     }
     notifiedPendingExternalValueRef.current = value
     generationRef.current += 1
+    dismissCaretDecoration('invalid')
     emitEvent(buildEvent('document', { source: 'external' }))
-  }, [buildEvent, emitEvent, pendingExternalValueRef, value])
+  }, [
+    buildEvent,
+    dismissCaretDecoration,
+    emitEvent,
+    pendingExternalValueRef,
+    value,
+  ])
 
   useIsomorphicLayoutEffect(() => {
     flushEventQueue()
@@ -685,8 +749,8 @@ export const useEditorApi = ({
   }, [readCurrent, syncState])
 
   const getShortcuts = useCallback((): readonly EditorShortcutInfo[] => {
-    return EMPTY_SHORTCUTS
-  }, [])
+    return getShortcutsCatalog()
+  }, [getShortcutsCatalog])
 
   const insertText = useCallback(
     (
@@ -727,5 +791,99 @@ export const useEditorApi = ({
     ],
   )
 
-  return { getDocumentSnapshot, getSelectionSnapshot, getShortcuts, insertText }
+  const setCaretDecoration = useCallback(
+    (
+      request: Parameters<DocumentEditorHandle['setCaretDecoration']>[0],
+    ): 'shown' | 'invalid' | 'no-space' => {
+      // 每次请求都替换当前装饰；同步失败不回调，保持无装饰状态
+      dismissCaretDecoration()
+      if (
+        !request ||
+        typeof request.text !== 'string' ||
+        request.text.length === 0 ||
+        (request.className !== undefined &&
+          typeof request.className !== 'string')
+      ) {
+        return 'invalid'
+      }
+      if (
+        disabledRef.current ||
+        readOnlyRef.current ||
+        modeRef.current === 'read' ||
+        composingRef.current ||
+        pendingExternalValueRef.current !== null
+      ) {
+        return 'invalid'
+      }
+      const result = readCurrent()
+      syncState(result)
+      if (result.status !== 'inside') return 'invalid'
+      const snapshot = result.snapshot
+      if (!snapshot.editable || !snapshot.range) return 'invalid'
+      if (!snapshot.range.collapsed || !snapshot.selection.collapsed) {
+        return 'invalid'
+      }
+      const currentToken = `${instanceIdRef.current}:${generationRef.current}`
+      if (request.token !== currentToken) return 'invalid'
+      const editor = editorRef.current
+      const controller = caretDecorationRef.current
+      if (!editor || !controller || !editor.contains(snapshot.element)) {
+        return 'invalid'
+      }
+      const status = controller.show({
+        editor,
+        editable: snapshot.element,
+        range: snapshot.range.cloneRange(),
+        text: request.text,
+        className: request.className,
+      })
+      if (status !== 'shown') return status
+      decorationTokenRef.current = currentToken
+      return 'shown'
+    },
+    [
+      caretDecorationRef,
+      dismissCaretDecoration,
+      editorRef,
+      pendingExternalValueRef,
+      readCurrent,
+      syncState,
+    ],
+  )
+
+  const clearCaretDecoration = useCallback(() => {
+    dismissCaretDecoration()
+  }, [dismissCaretDecoration])
+
+  const handleCaretDecorationAutoHide = useCallback(
+    (reason: 'invalid' | 'no-space') => {
+      dismissCaretDecoration(reason)
+    },
+    [dismissCaretDecoration],
+  )
+
+  const handle: DocumentEditorHandle = useMemo(
+    () => ({
+      getDocumentSnapshot,
+      getSelectionSnapshot,
+      getShortcuts,
+      insertText,
+      setCaretDecoration,
+      clearCaretDecoration,
+    }),
+    [
+      clearCaretDecoration,
+      getDocumentSnapshot,
+      getSelectionSnapshot,
+      getShortcuts,
+      insertText,
+      setCaretDecoration,
+    ],
+  )
+
+  return {
+    handle,
+    caretDecorationRef,
+    onCaretDecorationAutoHide: handleCaretDecorationAutoHide,
+  }
 }

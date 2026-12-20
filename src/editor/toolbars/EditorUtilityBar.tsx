@@ -14,6 +14,7 @@ type EditorUtilityBarProps = {
   model: BlockEditorModel
   readingMode?: boolean
   showModeToggle?: boolean
+  showShortcutMenu?: boolean
   onToggleMode?: () => void
   validateFile?: ValidateFile
 }
@@ -24,6 +25,7 @@ export const EditorUtilityBar = ({
   model,
   readingMode = false,
   showModeToggle = false,
+  showShortcutMenu = true,
   onToggleMode,
   validateFile,
 }: EditorUtilityBarProps) => {
@@ -100,15 +102,17 @@ export const EditorUtilityBar = ({
       >
         <ImageUp aria-hidden="true" />
       </button>
-      <button
-        aria-expanded={model.shortcutDrawerOpen}
-        aria-label="打开快捷键概览"
-        title="快捷键概览"
-        type="button"
-        onClick={openShortcutDrawer}
-      >
-        <Keyboard aria-hidden="true" />
-      </button>
+      {showShortcutMenu ? (
+        <button
+          aria-expanded={model.shortcutDrawerOpen}
+          aria-label={text.shortcuts.openMenu}
+          title={text.shortcuts.drawerTitle}
+          type="button"
+          onClick={openShortcutDrawer}
+        >
+          <Keyboard aria-hidden="true" />
+        </button>
+      ) : null}
       {modeButton}
     </div>
   )

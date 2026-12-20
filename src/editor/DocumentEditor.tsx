@@ -1,11 +1,18 @@
 import { OverlayContext } from '@/ui/overlay'
-import { forwardRef, useCallback, useImperativeHandle, useState } from 'react'
+import {
+  forwardRef,
+  useCallback,
+  useImperativeHandle,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react'
 
 import { BlockEditorSurface } from './layout/BlockEditorSurface'
 import { EditorImageDialogs } from './interactions/EditorImageDialogs'
 import { ColorSwatchesContext, resolveColorSwatches } from './colorSwatches'
 import { useBlockEditorInteractions } from './useBlockEditorInteractions'
 import { useEditorApi } from './api/useEditorApi'
+import { useEditorShortcuts } from './keymap/useEditorShortcuts'
 import { useEditorImageUpload } from './interactions/useEditorImageUpload'
 import { useImageDraftReferences } from './interactions/useImageDraftReferences'
 import { useBlockEditorModel } from './useBlockEditorModel'
@@ -41,6 +48,9 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
   onImageDraftRelease,
   validateFile,
   onEditorEvent,
+  onCaretDecorationEnd,
+  shortcuts,
+  showShortcutMenu = true,
 }: DocumentEditorProps, ref) => {
   const [internalMode, setInternalMode] = useState<EditorMode>(defaultMode)
   const activeMode = mode ?? internalMode
@@ -57,6 +67,11 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
     requestMode(readingMode ? 'edit' : 'read')
   }, [readingMode, requestMode])
   const model = useBlockEditorModel(value, onChange, disabled)
+  const shortcutRuntime = useEditorShortcuts({
+    shortcuts,
+    readOnly: effectiveReadOnly,
+    disabled,
+  })
   const editorApi = useEditorApi({
     model,
     value,
@@ -64,8 +79,11 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
     readOnly,
     disabled,
     onEditorEvent,
+    onCaretDecorationEnd,
+    keymap: shortcutRuntime.keymap,
+    getShortcutsCatalog: shortcutRuntime.getCatalog,
   })
-  useImperativeHandle(ref, () => editorApi)
+  useImperativeHandle(ref, () => editorApi.handle)
   const imageDraftReferences = useImageDraftReferences({
     blocks: model.blocks,
     getHistorySnapshots: model.getHistorySnapshots,
@@ -93,12 +111,23 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
     legacyImageFlow,
     onSaveShortcut,
     {
+      keymap: shortcutRuntime.keymap,
       onRequestLink,
       pasteImages: imageUpload.pasteImageFiles,
       onImagePasteRejected: () =>
         imageUpload.setError(text.image.legacyPasteRejected),
       imageUpload,
     },
+  )
+
+  const handleKeyDownCapture = useCallback(
+    (event: ReactKeyboardEvent<HTMLElement>) => {
+      if (event.defaultPrevented) return
+      shortcutRuntime.onKeyDownCapture(event)
+      if (event.defaultPrevented) return
+      interactions.editorKeyDownCapture(event)
+    },
+    [interactions, shortcutRuntime],
   )
 
   return (
@@ -108,18 +137,23 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
     >
       <BlockEditorSurface
         className={className}
+        caretDecorationRef={editorApi.caretDecorationRef}
         disabled={disabled}
         hostReadOnly={readOnly}
         imageUpload={imageUpload}
         interactions={interactions}
         minHeight={minHeight}
         model={model}
+        onCaretDecorationAutoHide={editorApi.onCaretDecorationAutoHide}
+        onKeyDownCapture={handleKeyDownCapture}
         onToggleMode={toggleMode}
         placeholder={placeholder}
         readOnly={effectiveReadOnly}
         readingMode={readingMode}
         retainImageUrl={imageDraftReferences.retainUrl}
+        shortcutCatalog={shortcutRuntime.catalog}
         showModeToggle={showModeToggle && !readOnly}
+        showShortcutMenu={showShortcutMenu}
         validateFile={validateFile}
       />
       <EditorImageDialogs

@@ -824,7 +824,9 @@ describe('编辑器反射句柄：文档快照', () => {
     const cached = ref.current!.getDocumentSnapshot()
     expect(cached).toBe(snapshot)
     expect(cached.blocks).toBe(snapshot.blocks)
-    expect(ref.current!.getShortcuts()).toEqual([])
+    const shortcuts = ref.current!.getShortcuts()
+    expect(ref.current!.getShortcuts()).toBe(shortcuts)
+    expect(shortcuts.map((item) => item.id)).toContain('editor:save')
   })
 
   it('内容变化后 revision 推进并返回新的快照对象', () => {

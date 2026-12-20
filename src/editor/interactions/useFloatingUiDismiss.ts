@@ -1,6 +1,7 @@
 import { type MutableRefObject, useCallback, useEffect } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
+import type { EditorKeymap } from '../keymap/resolve'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import type {
   DismissContextMenuOptions,
@@ -26,6 +27,7 @@ export const useFloatingUiDismiss = (
   contextMenu: EditorContextMenuState | null,
   contextMenuRef: MutableRefObject<EditorContextMenuState | null>,
   dismissContextMenu: (options?: DismissContextMenuOptions) => void,
+  keymap: EditorKeymap,
 ) => {
   const dismissFloatingUi = useCallback(
     (options?: { restoreFocus?: boolean }) => {
@@ -61,7 +63,7 @@ export const useFloatingUiDismiss = (
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (
         event.defaultPrevented ||
-        event.key !== 'Escape' ||
+        !keymap.matches('editor:close-overlay', event) ||
         isComposingKeyboardEvent(event)
       ) {
         return
@@ -76,7 +78,7 @@ export const useFloatingUiDismiss = (
       document.removeEventListener('pointerdown', closeOnPointerDown, true)
       document.removeEventListener('keydown', closeOnEscape)
     }
-  }, [dismissFloatingUi, model, contextMenu])
+  }, [dismissFloatingUi, keymap, model, contextMenu])
 
   return dismissFloatingUi
 }

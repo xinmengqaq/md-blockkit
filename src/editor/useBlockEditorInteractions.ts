@@ -23,9 +23,11 @@ import { useEditorContextMenus } from './interactions/useEditorContextMenus'
 import { useFloatingUiDismiss } from './interactions/useFloatingUiDismiss'
 import { useSelectionClipboard } from './interactions/useSelectionClipboard'
 import type { EditorImageUpload } from './interactions/useEditorImageUpload'
+import type { EditorKeymap } from './keymap/resolve'
 import type { BlockEditorModel } from './useBlockEditorModel'
 
 type BlockEditorInteractionOptions = ImagePasteHandlers & {
+  keymap: EditorKeymap
   onRequestLink?: import('./types').DocumentEditorProps['onRequestLink']
   imageUpload?: EditorImageUpload
 }
@@ -36,9 +38,10 @@ export const useBlockEditorInteractions = (
   disabled: boolean,
   legacyPaste: boolean,
   legacyImageFlow: boolean,
-  onSaveShortcut?: () => void,
-  options: BlockEditorInteractionOptions = {},
+  onSaveShortcut: (() => void) | undefined,
+  options: BlockEditorInteractionOptions,
 ) => {
+  const { keymap } = options
   const usage = useActionUsage()
   const dispatcher = useMemo(
     () => createActionDispatcher(usage.observer),
@@ -117,17 +120,31 @@ export const useBlockEditorInteractions = (
     contextMenus.contextMenu,
     contextMenus.contextMenuRef,
     contextMenus.dismissContextMenu,
+    keymap,
   )
-  const { blockKeyDown, editorKeyDown } = createEditorKeyboardHandlers(
-    model,
-    readOnly,
-    disabled,
-    contextMenus.textSelectionRef,
-    contextMenus.runTextCommand,
-    contextMenus.setTextLink,
-    onSaveShortcut,
-    dispatchAction,
-  )
+  const { blockKeyDown, editorKeyDown, editorKeyDownCapture } =
+    createEditorKeyboardHandlers(
+      model,
+      readOnly,
+      disabled,
+      contextMenus.textSelectionRef,
+      contextMenus.runTextCommand,
+      contextMenus.setTextLink,
+      keymap,
+      onSaveShortcut,
+      dispatchAction,
+      {
+        isOpen: () =>
+          Boolean(
+            contextMenus.isContextMenuOpen() ||
+              model.toolbarBlockId ||
+              model.insertMenu ||
+              model.shortcutDrawerOpen,
+          ),
+        isContextMenuOpen: contextMenus.isContextMenuOpen,
+        dismiss: dismissFloatingUi,
+      },
+    )
 
   // 输入层识别 Markdown 快捷语法，文档层只接收转换目标
   const applyMarkdownShortcut = (
@@ -143,6 +160,7 @@ export const useBlockEditorInteractions = (
   }
 
   return {
+    keymap,
     contextMenu: contextMenus.contextMenu,
     isContextMenuOpen: contextMenus.isContextMenuOpen,
     dismissContextMenu: contextMenus.dismissContextMenu,
@@ -177,6 +195,7 @@ export const useBlockEditorInteractions = (
     pasteTextSelection: contextMenus.pasteTextSelection,
     blockKeyDown,
     editorKeyDown,
+    editorKeyDownCapture,
   }
 }
 

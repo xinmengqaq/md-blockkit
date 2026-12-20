@@ -80,9 +80,11 @@ describe('DocumentEditor', () => {
     fireEvent.click(screen.getByRole('img', { name: '封面' }))
 
     // When 将图片大小调整为 75%
-    fireEvent.change(screen.getByRole('combobox', { name: '图片大小' }), {
-      target: { value: '75' },
+    const widthInput = screen.getByRole('textbox', {
+      name: '图片大小',
     })
+    fireEvent.change(widthInput, { target: { value: '75' } })
+    fireEvent.keyDown(widthInput, { key: 'Enter' })
 
     // Then 预览宽度和保存内容都应同步更新
     expect(
