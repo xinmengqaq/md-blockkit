@@ -51,6 +51,7 @@ export function App() {
 - **阅读与图片**：可切换阅读模式隐藏编辑控件；阅读时仍可复制文字和代码、点击链接、展开详情、横向滚动表格和查看大图。图片和表格支持原地调整。
 - **文件与图片**：[导入 Markdown](#导入-markdown) 前预览将发生的转换；粘贴或拖入图片后，可调整宽度、对齐、替代文本和裁剪范围。
 - **宽屏嵌入**：宽表格在自身区域内横向滚动，长代码行自动换行，不撑宽宿主页面；多个编辑器可在同一页面独立使用。
+- **宿主接口**：通过 `ref` 读取文档与选区快照、插入纯文本并显示光标装饰；支持编辑事件与快捷键定制。
 
 ## 组件参数
 
@@ -72,6 +73,10 @@ export function App() {
 | `showModeToggle` | `boolean` | 默认 `false`。为 `true` 且非 `readOnly` 时在工具条显示进入/退出阅读模式按钮 |
 | `placeholder` | `string` | 默认 `'输入正文'`。自定义空白处的输入提示 |
 | `minHeight` | `number` | 默认沿用样式中的最小高度（620px）。传入时以 px 控制文档初始/最小高度，并在可编辑状态下自动补空段落块覆盖内部空白，点击任意空行即可输入；内容超出后继续增高。`readOnly`、阅读模式或 `disabled` 时不生成空块 |
+| `onEditorEvent` | `(event: EditorEvent) => void` | 通知输入、选区、组合输入、焦点和文档变化；`source` 区分输入、删除、粘贴、剪切、撤销、重做、命令和外部替换 |
+| `onCaretDecorationEnd` | `(reason: 'invalid' \| 'no-space') => void` | 光标装饰因令牌失效或空间不足自动隐藏时通知 |
+| `shortcuts` | `EditorShortcut[]` | 按内置命令 `id` 改键、禁用命令或绑定宿主自定义命令；不传时保持默认 |
+| `showShortcutMenu` | `boolean` | 默认 `true`。设为 `false` 隐藏工具条快捷键按钮和内置概览抽屉 |
 
 ### 阅读模式
 
@@ -374,7 +379,7 @@ export function App() {
 
 排版可覆盖 `--mbk-paragraph-font-size`、`--mbk-paragraph-line-height`、`--mbk-h1-font-size` 至 `--mbk-h4-font-size` 及对应 `line-height`、`--mbk-heading-margin`、`--mbk-block-padding`、`--mbk-quote-border`、`--mbk-table-cell-padding`。选中效果使用 `--mbk-selection-bg` 和 `--mbk-selection-outline`；块柄、工具条和浮层分别使用 `--mbk-handle-*`、`--mbk-utility-*`、`--mbk-toolbar-*`、`--mbk-modal-*`、`--mbk-toast-*`、`--mbk-viewer-*`、`--mbk-crop-*`。
 
-稳定样式钩子：`.block-editor`、`.block-editor--reading`、`.block-editor--readonly`、`.block-editor__utility-bar`、`.block-editor__block[data-selected="true"]`、`.block-editor__block-handle[aria-expanded]` 和 `.block-editor__code-expand[aria-expanded]`。其他内部结构及父子层级可能调整。
+稳定样式钩子：`.block-editor`、`.block-editor--reading`、`.block-editor--readonly`、`.block-editor__utility-bar`、`.block-editor__block[data-selected="true"]`、`.block-editor__block-handle[aria-expanded]`、`.block-editor__code-expand[aria-expanded]` 和 `.block-editor__caret-decoration`。其他内部结构及父子层级可能调整。
 
 浅色代码块示例：
 
@@ -435,7 +440,7 @@ gsap.to('.hero', {
 
 ## 快捷键
 
-在编辑器工具条中打开「快捷键概览」可查看完整列表。下表中的 `Ctrl` 在 macOS 上对应 `Cmd`。
+在编辑器工具条中打开「快捷键概览」可查看完整列表。下表中的 `Ctrl` 在 macOS 上对应 `Cmd`。可通过 `shortcuts` 改键、禁用命令或绑定宿主命令，通过 `showShortcutMenu={false}` 隐藏工具条按钮和内置概览抽屉。
 
 | 快捷键 | 操作 |
 | --- | --- |

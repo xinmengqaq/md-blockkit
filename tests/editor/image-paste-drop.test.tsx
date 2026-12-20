@@ -280,7 +280,7 @@ describe('粘贴图片文件', () => {
     expect(onChange).toHaveBeenLastCalledWith('正文')
   })
 
-  it('代码块和表格单元格内粘贴图片只插在块后，不破坏原内容', async () => {
+  it('代码输入区粘贴图片不创建图片块，表格单元格内插在块后', async () => {
     mockUrls()
     const onChange = vi.fn()
     const codeRender = render(
@@ -293,15 +293,11 @@ describe('粘贴图片文件', () => {
       '.block-editor__code-textarea',
     )!
     pasteImages(textarea, [pngFile()])
-    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
-    const codeResult = onChange.mock.lastCall?.[0] as string
-    expect(codeResult).toContain('const a = 1')
-    expect(codeResult.indexOf('const a = 1')).toBeLessThan(
-      codeResult.indexOf('blob:image-1'),
-    )
-    expect(codeResult.indexOf('blob:image-1')).toBeLessThan(
-      codeResult.indexOf('正文'),
-    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(onChange).not.toHaveBeenCalled()
+    expect(
+      codeRender.container.querySelectorAll('[data-block-id]'),
+    ).toHaveLength(2)
     codeRender.unmount()
 
     mockUrls()
