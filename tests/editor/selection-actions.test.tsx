@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { preloadEditorFeatures } from '@/loader'
 import {
   act,
   DocumentEditor,
@@ -9,6 +10,10 @@ import {
   within,
   type ImageDraft,
 } from '../helpers'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['floating-overlays', 'code-block', 'table-block', 'image-block', 'image-upload'])
+})
 
 const mockFrames = () => {
   const frames: FrameRequestCallback[] = []

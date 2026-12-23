@@ -1,8 +1,15 @@
 import { createRef } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { act, DocumentEditor, fireEvent, render, screen } from '../helpers'
 import type { DocumentEditorHandle, EditorEvent } from '@/editor'
+
+import { preloadEditorFeatures } from '@/loader'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['code-block', 'table-block'])
+})
+
 
 const pointInElement = (element: HTMLElement, offset: number) => {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)

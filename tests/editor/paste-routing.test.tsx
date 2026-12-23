@@ -1,6 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { preloadEditorFeatures } from '@/loader'
 import { act, DocumentEditor, fireEvent, render, screen } from '../helpers'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['floating-overlays', 'code-block', 'table-block'])
+})
 
 const mockFrames = () => {
   const frames: FrameRequestCallback[] = []

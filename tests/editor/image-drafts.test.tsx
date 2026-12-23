@@ -1,6 +1,7 @@
 import { waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { preloadEditorFeatures } from '@/loader'
 import {
   act,
   DocumentEditor,
@@ -9,6 +10,16 @@ import {
   screen,
   type ImageDraft,
 } from '../helpers'
+
+beforeAll(async () => {
+  await preloadEditorFeatures([
+    'floating-overlays',
+    'image-crop',
+    'image-viewer',
+    'image-block',
+    'image-upload',
+  ])
+})
 
 const draftFor = (url: string): ImageDraft => {
   const file = new File(['original'], 'original.png', { type: 'image/png' })

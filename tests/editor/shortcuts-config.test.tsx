@@ -1,6 +1,7 @@
 import { createRef } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { preloadEditorFeatures } from '@/loader'
 import {
   act,
   DocumentEditor,
@@ -10,6 +11,10 @@ import {
   selectText,
   within,
 } from '../helpers'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['floating-overlays', 'code-block', 'table-block'])
+})
 import type {
   DocumentEditorHandle,
   EditorShortcut,

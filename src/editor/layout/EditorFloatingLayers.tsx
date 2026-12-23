@@ -1,8 +1,3 @@
-import { BlockContextMenu } from '../toolbars/BlockContextMenu'
-import { BlockSelectionToolbar } from '../toolbars/BlockSelectionToolbar'
-import { SelectedImageToolbar } from '../blocks/image/SelectedImageToolbar'
-import { ShortcutDrawer } from '../toolbars/ShortcutDrawer'
-import { TextContextMenu } from '../toolbars/TextContextMenu'
 import { convertActionId } from '../actions/ids'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
 import type { BlockEditorModel } from '../useBlockEditorModel'
@@ -10,6 +5,7 @@ import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
 import type { ImageBlock } from '@/model/types'
 import type { EditorShortcutInfo } from '../api/types'
 import { text } from '../text'
+import { useEditorFeature } from '@/lazy/useEditorFeature'
 
 type EditorFloatingLayersProps = {
   disabled: boolean
@@ -52,10 +48,26 @@ export const EditorFloatingLayers = ({
   const inlineCropping = Boolean(
     image && imageUpload.inlineCrop?.blockId === image.id,
   )
+  const contextMenu = interactions.contextMenu
+  const showSelectionToolbar = hasMultiSelection && !contextMenu
+  const showTextContextMenu = contextMenu?.kind === 'text'
+  const showBlockContextMenu = Boolean(contextMenu && contextMenu.kind !== 'text')
+  const showShortcutDrawer = showShortcutMenu && model.shortcutDrawerOpen
+  const showSelectedImageToolbar =
+    !hasMultiSelection &&
+    Boolean(selection && image && !inlineCropping && !contextMenu)
+  const needsOverlays =
+    showSelectionToolbar ||
+    showTextContextMenu ||
+    showBlockContextMenu ||
+    showShortcutDrawer ||
+    showSelectedImageToolbar
+  const overlays = useEditorFeature('floating-overlays', needsOverlays)
+
   return (
     <>
-      {hasMultiSelection && !interactions.contextMenu ? (
-        <BlockSelectionToolbar
+      {overlays && showSelectionToolbar ? (
+        <overlays.BlockSelectionToolbar
           anchorRef={model.editorRef}
           clipboardStatus={interactions.selectionClipboardStatus}
           canMove={
@@ -95,9 +107,9 @@ export const EditorFloatingLayers = ({
           }}
         />
       ) : null}
-      {interactions.contextMenu?.kind === 'text' ? (
-        <TextContextMenu
-          menu={interactions.contextMenu}
+      {overlays && contextMenu?.kind === 'text' ? (
+        <overlays.TextContextMenu
+          menu={contextMenu}
           onClearFormat={interactions.clearTextFormatting}
           onClose={() =>
             interactions.dismissContextMenu({
@@ -114,32 +126,27 @@ export const EditorFloatingLayers = ({
           onToggleFormat={interactions.toggleTextFormat}
         />
       ) : null}
-      {interactions.contextMenu &&
-      interactions.contextMenu.kind !== 'text' ? (
-        <BlockContextMenu
+      {overlays && contextMenu && contextMenu.kind !== 'text' ? (
+        <overlays.BlockContextMenu
           key={
-            interactions.contextMenu.kind === 'block'
-              ? `block:${interactions.contextMenu.blockId}`
+            contextMenu.kind === 'block'
+              ? `block:${contextMenu.blockId}`
               : 'selection'
           }
           imageUpload={imageUpload}
           interactions={interactions}
-          menu={interactions.contextMenu}
+          menu={contextMenu}
           model={model}
         />
       ) : null}
-      {showShortcutMenu && model.shortcutDrawerOpen ? (
-        <ShortcutDrawer
+      {overlays && showShortcutDrawer ? (
+        <overlays.ShortcutDrawer
           shortcuts={shortcutCatalog}
           onClose={() => model.setShortcutDrawerOpen(false)}
         />
       ) : null}
-      {!hasMultiSelection &&
-      selection &&
-      image &&
-      !inlineCropping &&
-      !interactions.contextMenu ? (
-        <SelectedImageToolbar
+      {overlays && showSelectedImageToolbar && selection && image ? (
+        <overlays.SelectedImageToolbar
           anchor={selection.anchor}
           block={image}
           disabled={disabled}

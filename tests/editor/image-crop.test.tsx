@@ -1,6 +1,7 @@
 import { waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { preloadEditorFeatures } from '@/loader'
 import {
   act,
   DocumentEditor,
@@ -9,6 +10,10 @@ import {
   screen,
   type ImageDraft,
 } from '../helpers'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['floating-overlays', 'image-crop', 'image-block', 'image-upload'])
+})
 
 const cropMock = vi.hoisted(() => ({
   createCroppedImageBlob: vi.fn(),

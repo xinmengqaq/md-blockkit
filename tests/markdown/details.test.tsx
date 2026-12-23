@@ -1,10 +1,17 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { normalizeMarkdownImport } from '@/markdown/markdownImport'
 import { parseMarkdownToBlocks } from '@/markdown/parseMarkdown'
 import { serializeBlocksToMarkdown } from '@/markdown/serializeMarkdown'
 import type { DetailsBlock } from '@/model/types'
 import { DocumentEditor, fireEvent, render, screen } from '../helpers'
+
+import { preloadEditorFeatures } from '@/loader'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['table-block'])
+})
+
 
 const detailsMarkdown = `<details open>
 <summary><b><span style="color:#4F6D8A; font-weight:600;">点击展开：速查表</span></b></summary>

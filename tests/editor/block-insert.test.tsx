@@ -1,9 +1,16 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { act, DocumentEditor, fireEvent, render, screen, within } from '../helpers'
+
+import { preloadEditorFeatures } from '@/loader'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['image-block', 'table-block', 'image-upload'])
+})
+
 
 const mockFrames = () => {
   const frames: FrameRequestCallback[] = []

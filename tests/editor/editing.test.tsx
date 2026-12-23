@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import {
   act,
@@ -8,6 +8,12 @@ import {
   render,
   screen,
 } from '../helpers'
+import { preloadEditorFeatures } from '@/loader'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['table-block'])
+})
+
 
 describe('DocumentEditor', () => {
   afterEach(() => vi.restoreAllMocks())

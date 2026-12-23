@@ -1,9 +1,22 @@
 import { Check, ChevronDown, ChevronUp, Copy } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import EditorModule from 'react-simple-code-editor'
 
 import { isComposingKeyboardEvent } from '@/composition'
-import { highlightCode } from '@/html/syntaxHighlight'
+import {
+  ensureCodeLanguage,
+  getCodeLanguageLoadedRevision,
+  highlightCodeForRevision,
+  subscribeCodeLanguage,
+} from '@/html/syntaxHighlight'
 import { useCompositionTracking } from '@/editor/selection/useCompositionTracking'
 import type { EditorKeymap } from '@/editor/keymap/resolve'
 import { writeTextToClipboard } from '../interactions/textClipboard'
@@ -87,7 +100,32 @@ const insertCodeLineBreak = (textarea: HTMLTextAreaElement) => {
   )
 }
 
-export const CodeBlock = ({
+const getServerCodeLanguageRevision = () => 0
+
+const useCodeLanguageRevision = (language?: string) => {
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeCodeLanguage(listener),
+    [],
+  )
+  const getSnapshot = useCallback(
+    () => getCodeLanguageLoadedRevision(language),
+    [language],
+  )
+  const revision = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    getServerCodeLanguageRevision,
+  )
+
+  useEffect(() => {
+    if (!language) return
+    void ensureCodeLanguage(language)
+  }, [language])
+
+  return revision
+}
+
+const CodeBlockComponent = ({
   block,
   disabled,
   readOnly,
@@ -102,10 +140,28 @@ export const CodeBlock = ({
   const [compositionDraft, setCompositionDraft] = useState<string | null>(null)
   const pendingCompositionRef = useRef<string | null>(null)
   const editorRef = useRef<{ session: CodeEditorSession } | null>(null)
+  const loadedRevision = useCodeLanguageRevision(block.language)
   const locked = readOnly || disabled
   const composition = useCompositionTracking(block.code, locked)
   const lineCount = block.code.split('\n').length
   const expandable = lineCount > 7 || block.code.length > 280
+  const highlightCacheRef = useRef<{ key: string; html: string } | null>(null)
+  const highlight = useCallback(
+    (code: string) => {
+      const key = `${loadedRevision}\u0000${block.language ?? ''}\u0000${code}`
+      if (highlightCacheRef.current?.key === key) {
+        return highlightCacheRef.current.html
+      }
+      const html = highlightCodeForRevision(
+        code,
+        block.language,
+        loadedRevision,
+      )
+      highlightCacheRef.current = { key, html }
+      return html
+    },
+    [block.language, loadedRevision],
+  )
 
   useEffect(() => {
     if (!locked) return
@@ -242,7 +298,7 @@ export const CodeBlock = ({
           ref={editorRef}
           className="block-editor__code-input"
           disabled={locked}
-          highlight={(code) => highlightCode(code, block.language)}
+          highlight={highlight}
           insertSpaces
           onCompositionEnd={(event) => {
             const pending = pendingCompositionRef.current
@@ -351,3 +407,13 @@ export const CodeBlock = ({
     </div>
   )
 }
+
+export const CodeBlock = memo(
+  CodeBlockComponent,
+  (previous, next) =>
+    previous.block === next.block &&
+    previous.disabled === next.disabled &&
+    previous.readOnly === next.readOnly &&
+    previous.readingMode === next.readingMode &&
+    previous.keymap === next.keymap,
+)

@@ -1,5 +1,6 @@
 import { BookOpen, ImageUp, Keyboard, Pencil } from 'lucide-react'
 
+import { prefetchEditorFeature } from '@/lazy/features'
 import { parseMarkdownToBlocks } from '@/markdown/parseMarkdown'
 import { serializeSnapshot } from '@/markdown/serializeMarkdown'
 import { text } from '@/text'
@@ -108,6 +109,8 @@ export const EditorUtilityBar = ({
           aria-label={text.shortcuts.openMenu}
           title={text.shortcuts.drawerTitle}
           type="button"
+          onFocus={() => prefetchEditorFeature('floating-overlays')}
+          onPointerEnter={() => prefetchEditorFeature('floating-overlays')}
           onClick={openShortcutDrawer}
         >
           <Keyboard aria-hidden="true" />

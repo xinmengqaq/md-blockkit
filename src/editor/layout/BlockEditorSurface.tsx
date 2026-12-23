@@ -11,6 +11,8 @@ import {
 
 import { isComposingKeyboardEvent } from '@/composition'
 import { useEnterMotion } from '@/motion'
+import { useEditorFeatureState } from '@/lazy/useEditorFeature'
+import { Button, Modal } from '@/ui'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
 import { useBlockDragReorder } from '../selection/useBlockDragReorder'
 import { useBlockSelectionDrag } from '../selection/useBlockSelectionDrag'
@@ -18,7 +20,6 @@ import type { BlockEditorModel } from '../useBlockEditorModel'
 import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
 import { useImageFileDrop } from '../interactions/useImageFileDrop'
 import { useSelectedEditorImage } from '../blocks/image/useSelectedEditorImage'
-import { ImageViewer } from '../blocks/image/ImageViewer'
 import type { EditorBlock, ImageBlock } from '@/model/types'
 import type { EditorShortcutInfo } from '../api/types'
 import type { DocumentEditorProps } from '../types'
@@ -105,6 +106,11 @@ export const BlockEditorSurface = ({
     ? findImageViewerBlock(model.blocks, viewerBlockId)
     : undefined
   const canOpenViewer = !disabled && (!readOnly || readingMode)
+  const viewerState = useEditorFeatureState(
+    'image-viewer',
+    Boolean(viewerBlock && canOpenViewer),
+  )
+  const viewerModule = viewerState.module
   const fillKey =
     minHeight === undefined
       ? null
@@ -517,12 +523,32 @@ export const BlockEditorSurface = ({
           }}
         />
       ) : null}
-      {viewerBlock && canOpenViewer ? (
-        <ImageViewer
+      {viewerBlock && canOpenViewer && viewerModule ? (
+        <viewerModule.ImageViewer
           alt={viewerBlock.alt}
           url={viewerBlock.url}
           onClose={() => setViewerBlockId(null)}
         />
+      ) : null}
+      {viewerBlock && canOpenViewer && viewerState.status === 'error' ? (
+        <Modal
+          open
+          title={text.image.viewerLabel}
+          onClose={() => setViewerBlockId(null)}
+          footer={
+            <>
+              <Button
+                onClick={() => setViewerBlockId(null)}
+                variant="secondary"
+              >
+                {text.image.viewerClose}
+              </Button>
+              <Button onClick={viewerState.retry}>{text.lazyBlock.retry}</Button>
+            </>
+          }
+        >
+          <p role="alert">{text.image.viewerLoadFailed}</p>
+        </Modal>
       ) : null}
     </div>
   )

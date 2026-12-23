@@ -6,8 +6,7 @@ import type {
   ValidateFile,
 } from '../types'
 
-export const IMAGE_FILE_ACCEPT =
-  '.jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif'
+export { IMAGE_FILE_ACCEPT } from './imageUploadShared'
 
 const IMAGE_MIME_TYPES = new Set([
   'image/jpeg',

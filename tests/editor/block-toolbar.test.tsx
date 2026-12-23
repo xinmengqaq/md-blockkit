@@ -1,6 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { preloadEditorFeatures } from '@/loader'
 import { DocumentEditor, fireEvent, render, screen, within } from '../helpers'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['floating-overlays', 'table-block', 'image-block', 'code-block'])
+})
 
 const openBlockMenu = (handle: HTMLElement) => {
   fireEvent.click(handle)

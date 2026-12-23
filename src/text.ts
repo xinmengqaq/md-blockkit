@@ -1,4 +1,8 @@
 export const text = {
+  lazyBlock: {
+    loadFailed: '内容加载失败',
+    retry: '重试',
+  },
   insert: {
     before: '在此块前插入',
     after: '在此块后插入',
@@ -234,6 +238,7 @@ export const text = {
     replace: '更换图片',
     remove: '移除图片',
     loadFailed: '图片加载失败',
+    uploadLoadFailed: '图片处理组件加载失败，请重试',
     noImage: '暂无图片',
     altPrefix: (alt: string) => `替代文本：${alt}`,
     retry: '重试',
@@ -255,6 +260,7 @@ export const text = {
     cropErrorGenerate: '裁剪图片生成失败，请调整后重试',
     cropErrorPrepare: '图片尚未准备完成，请稍后重试',
     cropErrorLoad: '当前图片无法重新裁剪，请改用更换图片',
+    cropLoadFailed: '裁剪组件加载失败，请重试',
     cropDialogTitle: '裁剪正文图片',
     cropDialogCancel: '取消',
     cropDialogApply: '应用裁剪',
@@ -287,6 +293,7 @@ export const text = {
     decodeFailed: '图片无法解码，请重新选择',
     validationDefaultReject: '文件未通过校验',
     validationFailed: '文件校验失败，请重试',
+    viewerLoadFailed: '大图查看组件加载失败，请重试',
     viewerLabel: '查看大图',
     viewerFitWidth: '适合宽度',
     viewerActualSize: '原尺寸',

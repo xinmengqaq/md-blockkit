@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 
 import { pointAtOffset } from './selectionRange'
 
@@ -48,18 +48,41 @@ const selectEditableOffset = (editable: HTMLElement, offset: number) => {
 export const useBlockFocus = () => {
   const editorRef = useRef<HTMLDivElement>(null)
   const focusRequestRef = useRef(0)
+  const focusCleanupRef = useRef<(() => void) | null>(null)
+
+  useEffect(
+    () => () => {
+      focusCleanupRef.current?.()
+    },
+    [],
+  )
 
   const focusBlock = useCallback(
     (blockId: string, position?: BlockFocusPosition) => {
+      focusCleanupRef.current?.()
       const token = ++focusRequestRef.current
       let retries = 0
-      const run = () => {
-        if (token !== focusRequestRef.current) return
+      let observer: MutationObserver | null = null
+      const cleanup = () => {
+        observer?.disconnect()
+        observer = null
+        if (focusCleanupRef.current === cleanup) {
+          focusCleanupRef.current = null
+        }
+      }
+      focusCleanupRef.current = cleanup
+      const run = (fromObserver = false) => {
+        if (token !== focusRequestRef.current) {
+          cleanup()
+          return
+        }
         const block = findBlockElement(editorRef.current, blockId)
         if (!block) {
-          if (retries < 2) {
+          if (!fromObserver && retries < 2) {
             retries += 1
-            requestAnimationFrame(run)
+            requestAnimationFrame(() => run())
+          } else {
+            cleanup()
           }
           return
         }
@@ -69,9 +92,43 @@ export const useBlockFocus = () => {
         const editable =
           position === 'end' ? editables.at(-1) : editables[0]
         if (!editable) {
-          block.querySelector<HTMLElement>(OBJECT_FOCUS_SELECTOR)?.focus()
+          const focusTarget = block.querySelector<HTMLElement>(
+            OBJECT_FOCUS_SELECTOR,
+          )
+          if (focusTarget) {
+            focusTarget.focus()
+            cleanup()
+            return
+          }
+          if (block.querySelector('[data-block-load-failed]')) {
+            cleanup()
+            return
+          }
+          // 块组件按需加载时先渲染占位，等真实可聚焦内容挂载后再落焦点。
+          const loading = block.querySelector('[data-block-loading]')
+          if (
+            !observer &&
+            loading &&
+            typeof MutationObserver !== 'undefined'
+          ) {
+            const root = editorRef.current
+            if (!root) {
+              cleanup()
+              return
+            }
+            observer = new MutationObserver(() => run(true))
+            observer.observe(root, {
+              attributes: true,
+              attributeFilter: ['data-block-load-failed'],
+              childList: true,
+              subtree: true,
+            })
+          } else if (!loading || typeof MutationObserver === 'undefined') {
+            cleanup()
+          }
           return
         }
+        cleanup()
         editable.focus()
         if (!position) return
         if (editable instanceof HTMLTextAreaElement) {
@@ -94,7 +151,7 @@ export const useBlockFocus = () => {
               : Math.max(0, Math.min(position.offset, length))
         selectEditableOffset(editable, offset)
       }
-      requestAnimationFrame(run)
+      requestAnimationFrame(() => run())
     },
     [],
   )

@@ -1,6 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { DocumentEditor, fireEvent, render, screen } from '../helpers'
+
+import { preloadEditorFeatures } from '@/loader'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['code-block', 'table-block'])
+})
+
 
 const typeInput = (
   editable: HTMLElement,

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   act,
@@ -8,6 +8,13 @@ import {
   screen,
   within,
 } from '../helpers'
+
+import { preloadEditorFeatures } from '@/loader'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['image-block', 'table-block'])
+})
+
 
 type FrameRequestCallback = (time: number) => void
 

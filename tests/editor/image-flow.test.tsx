@@ -1,6 +1,7 @@
 import { waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { preloadEditorFeatures } from '@/loader'
 import {
   act,
   DocumentEditor,
@@ -9,6 +10,10 @@ import {
   screen,
   within,
 } from '../helpers'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['floating-overlays', 'image-crop', 'image-block', 'image-upload'])
+})
 
 const mockUrls = () => {
   let count = 0

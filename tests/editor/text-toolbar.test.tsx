@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { preloadEditorFeatures } from '@/loader'
 import {
   act,
   createEvent,
@@ -10,6 +11,10 @@ import {
   selectContents,
   selectText,
 } from '../helpers'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['floating-overlays'])
+})
 
 const openTextMenu = (element: HTMLElement) => {
   fireEvent.contextMenu(element, { clientX: 40, clientY: 30 })

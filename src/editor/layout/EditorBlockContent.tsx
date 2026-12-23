@@ -5,16 +5,21 @@ import {
   removeBlock,
 } from '@/model/commands'
 import type { HistoryCommitOptions } from '@/model/history'
-import type { DetailsBlock as DetailsBlockType, EditorBlock } from '@/model/types'
+import type {
+  CodeBlock as CodeBlockType,
+  DetailsBlock as DetailsBlockType,
+  EditorBlock,
+  ImageBlock as ImageBlockType,
+  TableBlock as TableBlockType,
+} from '@/model/types'
 import { assertNever } from '@/model/assertNever'
+import { useEditorFeatureState } from '@/lazy/useEditorFeature'
+import { text } from '@/text'
 import { DetailsBlock } from '../blocks/DetailsBlock'
-import { CodeBlock } from '../blocks/CodeBlock'
 import { HeadingBlock } from '../blocks/HeadingBlock'
-import { ImageBlock } from '../blocks/image/ImageBlock'
 import { ListBlock } from '../blocks/ListBlock'
 import { ParagraphBlock } from '../blocks/ParagraphBlock'
 import { QuoteBlock } from '../blocks/QuoteBlock'
-import { TableBlock } from '../blocks/table/TableBlock'
 import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
 import type { BlockEditorModel } from '../useBlockEditorModel'
@@ -38,6 +43,108 @@ type EditorBlockContentProps = {
   onSelectImage: (blockId: string, anchor: HTMLElement) => void
   onViewImage: (blockId: string) => void
 }
+
+const CODE_PREVIEW_HEIGHT = 176
+
+const CodeBlockPlaceholder = ({ block }: { block: CodeBlockType }) => {
+  const expandable = block.code.split('\n').length > 7 || block.code.length > 280
+  return (
+    <div
+      aria-busy="true"
+      className="block-editor__code block-editor__code--loading"
+      data-block-loading="code"
+    >
+      <div className="block-editor__code-header">
+        <span className="block-editor__code-language block-editor__code-language--text">
+          {block.language ?? ''}
+        </span>
+      </div>
+      <div
+        className="block-editor__code-viewport"
+        style={
+          expandable ? { maxHeight: `${CODE_PREVIEW_HEIGHT}px` } : undefined
+        }
+      >
+        <pre
+          className="block-editor__code-input block-editor__code-highlight"
+          style={{ margin: 0, minHeight: 110, padding: 16 }}
+        >
+          {block.code}
+        </pre>
+      </div>
+    </div>
+  )
+}
+
+const TableBlockPlaceholder = ({ block }: { block: TableBlockType }) => {
+  const rowCount = Math.max(1, block.rows.length)
+  const columnCount = Math.max(
+    1,
+    ...block.rows.map((row) =>
+      row.reduce((total, cell) => total + Math.max(1, cell.colspan), 0),
+    ),
+  )
+  return (
+    <div
+      aria-busy="true"
+      className="block-editor__table-wrap block-editor__table-wrap--loading"
+      data-block-loading="table"
+    >
+      <div className="block-editor__table-scroll">
+        <table aria-hidden="true" className="block-editor__table">
+          <tbody>
+            {Array.from({ length: rowCount }, (_, rowIndex) => (
+              <tr key={rowIndex}>
+                {Array.from({ length: columnCount }, (_, columnIndex) => (
+                  <td key={columnIndex} style={{ height: 48 }} />
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+const ImageBlockPlaceholder = ({
+  block,
+  readingMode,
+}: {
+  block: ImageBlockType
+  readingMode: boolean
+}) => {
+  if (readingMode && !block.url) return null
+  return (
+    <figure
+      aria-busy="true"
+      className="block-editor__image block-editor__image--loading"
+      data-block-loading="image"
+      style={{ textAlign: block.align }}
+    >
+      <div aria-hidden="true" className="block-editor__image-placeholder" />
+    </figure>
+  )
+}
+
+const BlockLoadError = ({
+  kind,
+  onRetry,
+}: {
+  kind: 'code' | 'table' | 'image'
+  onRetry: () => void
+}) => (
+  <div
+    className="block-editor__block-load-error"
+    data-block-load-failed={kind}
+    role="status"
+  >
+    <span>{text.lazyBlock.loadFailed}</span>
+    <button type="button" onClick={onRetry}>
+      {text.lazyBlock.retry}
+    </button>
+  </div>
+)
 
 const focusInnerBlock = (
   model: ContentModel,
@@ -71,6 +178,18 @@ export const EditorBlockContent = ({
   onSelectImage,
   onViewImage,
 }: EditorBlockContentProps) => {
+  const codeBlock = useEditorFeatureState(
+    'code-block',
+    block.type === 'code',
+  )
+  const imageBlock = useEditorFeatureState(
+    'image-block',
+    block.type === 'image',
+  )
+  const tableBlock = useEditorFeatureState(
+    'table-block',
+    block.type === 'table',
+  )
   const onKeyDown = interactions.blockKeyDown(block, model)
   const createNestedModel = (detailsBlock: DetailsBlockType): ContentModel => {
     const getParent = () => model.blocksRef.current.find(
@@ -211,8 +330,12 @@ export const EditorBlockContent = ({
         />
       )
     case 'code':
+      if (codeBlock.status === 'error') {
+        return <BlockLoadError kind="code" onRetry={codeBlock.retry} />
+      }
+      if (!codeBlock.module) return <CodeBlockPlaceholder block={block} />
       return (
-        <CodeBlock
+        <codeBlock.module.CodeBlock
           block={block}
           disabled={disabled}
           keymap={interactions.keymap}
@@ -222,8 +345,17 @@ export const EditorBlockContent = ({
         />
       )
     case 'image':
+      if (imageBlock.status === 'error') {
+        if (readingMode && !block.url) return null
+        return <BlockLoadError kind="image" onRetry={imageBlock.retry} />
+      }
+      if (!imageBlock.module) {
+        return (
+          <ImageBlockPlaceholder block={block} readingMode={readingMode} />
+        )
+      }
       return (
-        <ImageBlock
+        <imageBlock.module.ImageBlock
           block={block}
           disabled={disabled}
           embedded={embedded}
@@ -251,8 +383,12 @@ export const EditorBlockContent = ({
         />
       )
     case 'table':
+      if (tableBlock.status === 'error') {
+        return <BlockLoadError kind="table" onRetry={tableBlock.retry} />
+      }
+      if (!tableBlock.module) return <TableBlockPlaceholder block={block} />
       return (
-        <TableBlock
+        <tableBlock.module.TableBlock
           block={block}
           disabled={disabled}
           keymap={interactions.keymap}

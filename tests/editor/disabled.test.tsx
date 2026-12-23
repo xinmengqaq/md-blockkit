@@ -1,6 +1,17 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { preloadEditorFeatures } from '@/loader'
 import { DocumentEditor, fireEvent, render, screen } from '../helpers'
+
+beforeAll(async () => {
+  await preloadEditorFeatures([
+    'floating-overlays',
+    'code-block',
+    'table-block',
+    'image-block',
+    'image-upload',
+  ])
+})
 
 describe('disabled 权限', () => {
   afterEach(() => vi.restoreAllMocks())

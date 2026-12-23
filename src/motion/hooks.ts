@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
 import type { RefObject } from 'react'
 
-import { gsap, useGSAP } from './gsap'
+import { useGSAP } from '@gsap/react'
+
+import { gsap } from './gsap'
 import { useReducedMotion } from './preferences'
 import {
   dialogMotion,

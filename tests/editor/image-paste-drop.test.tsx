@@ -1,5 +1,5 @@
 import { waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import {
   act,
@@ -9,6 +9,13 @@ import {
   render,
   screen,
 } from '../helpers'
+
+import { preloadEditorFeatures } from '@/loader'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['code-block', 'table-block', 'image-block', 'image-upload'])
+})
+
 
 type DragType = 'dragEnter' | 'dragOver' | 'dragLeave' | 'drop'
 

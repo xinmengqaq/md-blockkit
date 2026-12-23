@@ -29,6 +29,26 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./editor": {
+      "types": "./dist/editor/index.d.ts",
+      "import": "./dist/editor.js",
+      "default": "./dist/editor.js"
+    },
+    "./loader": {
+      "types": "./dist/loader.d.ts",
+      "import": "./dist/loader.js",
+      "default": "./dist/loader.js"
+    },
+    "./drafts": {
+      "types": "./dist/images/drafts.d.ts",
+      "import": "./dist/drafts.js",
+      "default": "./dist/drafts.js"
+    },
+    "./gsap": {
+      "types": "./dist/gsap.d.ts",
+      "import": "./dist/gsap.js",
+      "default": "./dist/gsap.js"
+    },
     "./style.css": "./dist/md-blockkit.css",
     "./package.json": "./package.json"
   },

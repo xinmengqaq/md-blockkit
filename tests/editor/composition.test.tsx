@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { preloadEditorFeatures } from '@/loader'
 import {
   createEvent,
   DocumentEditor,
@@ -9,6 +10,17 @@ import {
   screen,
   selectText,
 } from '../helpers'
+
+beforeAll(async () => {
+  await preloadEditorFeatures([
+    'floating-overlays',
+    'image-crop',
+    'image-viewer',
+    'code-block',
+    'table-block',
+    'image-block',
+  ])
+})
 
 const paste = (element: HTMLElement, data: Record<string, string>) =>
   fireEvent.paste(element, {

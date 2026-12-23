@@ -1,9 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { StrictMode, createRef, type RefObject } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { act, DocumentEditor, fireEvent, render, screen } from '../helpers'
 import type { DocumentEditorHandle, EditorEvent } from '@/editor'
+
+import { preloadEditorFeatures } from '@/loader'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['code-block', 'table-block'])
+})
+
 
 const rect = (left: number, top: number, width: number, height: number) =>
   ({

@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { preloadEditorFeatures } from '@/loader'
 import {
   DocumentEditor,
   fireEvent,
@@ -7,6 +8,10 @@ import {
   screen,
   selectText,
 } from '../helpers'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['floating-overlays'])
+})
 
 describe('DocumentEditor', () => {
   afterEach(() => vi.restoreAllMocks())

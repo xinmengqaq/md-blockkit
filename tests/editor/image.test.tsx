@@ -1,6 +1,7 @@
 import { waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { preloadEditorFeatures } from '@/loader'
 import {
   DocumentEditor,
   fireEvent,
@@ -9,6 +10,16 @@ import {
   within,
   type ImageDraft,
 } from '../helpers'
+
+beforeAll(async () => {
+  await preloadEditorFeatures([
+    'floating-overlays',
+    'image-crop',
+    'image-viewer',
+    'image-block',
+    'image-upload',
+  ])
+})
 
 describe('DocumentEditor', () => {
   afterEach(() => vi.restoreAllMocks())

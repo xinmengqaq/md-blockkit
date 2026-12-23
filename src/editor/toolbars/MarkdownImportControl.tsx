@@ -3,10 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { ConfirmDialog } from '@/ui'
 import { useEnterMotion } from '@/motion'
-import {
-  readMarkdownFileWithReport,
-  type MarkdownImportReport,
-} from '@/markdown/markdownImport'
+import { loadEditorFeature } from '@/lazy/features'
+import type { MarkdownImportReport } from '@/markdown/markdownImport'
 import { text } from '@/text'
 
 import { validateWithHost } from '../interactions/imageFilePolicy'
@@ -155,7 +153,16 @@ export const MarkdownImportControl = ({
           return
         }
       }
-      const { content, report } = await readMarkdownFileWithReport(file)
+      const markdownImport = await loadEditorFeature('markdown-import').catch(
+        () => null,
+      )
+      if (!isStillCurrent(readVersion, startContent)) return
+      if (!markdownImport) {
+        throw new Error(text.markdownImport.readError)
+      }
+      const { content, report } = await markdownImport.readMarkdownFileWithReport(
+        file,
+      )
       if (!isStillCurrent(readVersion, startContent)) return
       const nextImport = { content, fileName: file.name, report }
       if (startContent.trim()) {
@@ -233,7 +240,10 @@ export const MarkdownImportControl = ({
         disabled={disabled}
         title={text.markdownImport.trigger}
         type="button"
-        onClick={() => inputRef.current?.click()}
+        onClick={() => {
+          void loadEditorFeature('markdown-import').catch(() => {})
+          inputRef.current?.click()
+        }}
       >
         <FileUp aria-hidden="true" />
       </button>

@@ -1,10 +1,17 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { DocumentEditor } from '@/editor/DocumentEditor'
 import type { ValidateFile } from '@/editor/types'
 import { MarkdownImportControl } from '@/editor/toolbars/MarkdownImportControl'
 import { normalizeMarkdownImport } from '@/markdown/markdownImport'
+
+import { preloadEditorFeatures } from '@/loader'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['code-block', 'table-block', 'image-block'])
+})
+
 
 const markdownFile = (name: string, content: string) =>
   Object.assign(new File([content], name, { type: 'text/markdown' }), {
@@ -139,6 +146,7 @@ SELECT version();
     fireEvent.change(screen.getByLabelText('选择 Markdown 文件'), {
       target: { files: [pendingFile] },
     })
+    await waitFor(() => expect(pendingFile.text).toHaveBeenCalled())
     rerender(
       <MarkdownImportControl
         currentContent="已有正文"
@@ -297,7 +305,7 @@ SELECT version();
     fireEvent.change(screen.getByLabelText('选择 Markdown 文件'), {
       target: { files: [pendingFile] },
     })
-    expect(pendingFile.text).toHaveBeenCalled()
+    await waitFor(() => expect(pendingFile.text).toHaveBeenCalled())
     rerender(
       <MarkdownImportControl
         currentContent="切换后的正文"

@@ -2,8 +2,9 @@
 
 import { readFileSync } from 'node:fs'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { preloadEditorFeatures } from '@/loader'
 import { Playground } from '../../playground/Playground'
 import {
   act,
@@ -13,6 +14,10 @@ import {
   screen,
   within,
 } from '../helpers'
+
+beforeAll(async () => {
+  await preloadEditorFeatures(['floating-overlays', 'table-block', 'code-block'])
+})
 
 const readCss = (path: string) => readFileSync(path, 'utf8')
 

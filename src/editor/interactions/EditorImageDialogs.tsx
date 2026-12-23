@@ -1,9 +1,9 @@
 import { Check, ImageOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { ImageCropDialog } from '@/images/crop'
 import { CropCloseConfirm } from '@/images/crop/CropCloseConfirm'
 import { formatFileSize } from '@/images/crop/cropConfig'
+import { useEditorFeatureState } from '@/lazy/useEditorFeature'
 import { text } from '@/text'
 import { Button, Modal, Toast } from '@/ui'
 
@@ -99,6 +99,19 @@ export const EditorImageDialogs = ({
 
   const { cancelPicker, fileInputRef, inlineCrop, legacyCropModal } =
     imageUpload
+  const cropDialogOpen = Boolean(legacyCropModal || inlineCrop?.modalOpen)
+  const cropDialog = useEditorFeatureState('image-crop', cropDialogOpen)
+  const cropDialogModule = cropDialog.module
+  const closeCropLoadError = () => {
+    if (legacyCropModal) imageUpload.closeLegacyCropModal()
+    if (inlineCrop?.modalOpen) {
+      if (inlineCrop.applying) {
+        imageUpload.cancelInlineCrop(inlineCrop.blockId)
+      } else {
+        imageUpload.closeInlineCropModal(inlineCrop.blockId)
+      }
+    }
+  }
   useEffect(() => {
     const input = fileInputRef.current
     if (!input) return
@@ -126,8 +139,8 @@ export const EditorImageDialogs = ({
         signal={toastSignal}
         type="error"
       />
-      {legacyCropModal ? (
-        <ImageCropDialog
+      {legacyCropModal && cropDialogModule ? (
+        <cropDialogModule.ImageCropDialog
           key={legacyCropModal.id}
           open
           applying={legacyCropModal.applying}
@@ -151,8 +164,8 @@ export const EditorImageDialogs = ({
           onConfirm={imageUpload.confirmLegacyGif}
         />
       ) : null}
-      {inlineCrop?.modalOpen ? (
-        <ImageCropDialog
+      {inlineCrop?.modalOpen && cropDialogModule ? (
+        <cropDialogModule.ImageCropDialog
           key={`inline-${inlineCrop.blockId}-${inlineCrop.sourceUrl}`}
           open
           applying={inlineCrop.applying}
@@ -176,6 +189,25 @@ export const EditorImageDialogs = ({
             imageUpload.updateInlineCropState(inlineCrop.blockId, state)
           }
         />
+      ) : null}
+      {cropDialogOpen && cropDialog.status === 'error' ? (
+        <Modal
+          open
+          title={text.image.cropDialogTitle}
+          onClose={() => closeCropLoadError()}
+          footer={
+            <>
+              <Button onClick={() => closeCropLoadError()} variant="secondary">
+                {text.image.cropDialogCancel}
+              </Button>
+              <Button onClick={cropDialog.retry}>{text.lazyBlock.retry}</Button>
+            </>
+          }
+        >
+          <p className="image-crop-dialog__notice" role="alert">
+            {text.image.cropLoadFailed}
+          </p>
+        </Modal>
       ) : null}
       <Modal
         open={Boolean(removeBlock) && !disabled}
