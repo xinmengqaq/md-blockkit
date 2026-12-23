@@ -1,5 +1,22 @@
 # 更新日志
 
+## 0.2.5
+
+### 按需加载
+
+- **编辑器入口按需加载**：新增 `md-blockkit/editor` 子入口，宿主可以在需要时再动态加载编辑器本体；主入口 `md-blockkit` 保持原有导出与默认行为。另提供 `md-blockkit/drafts`（图片草稿工具）、`md-blockkit/gsap`（共享 GSAP 实例）和 `md-blockkit/loader`（预加载接口）。
+- **功能与语言拆包**：代码高亮引擎及语言语法、Markdown 导入、图片裁剪弹窗、图片查看器、浮层菜单/工具条、CodeBlock/TableBlock/ImageBlock 块组件、图片上传与裁剪状态机改为按需加载。构建产物新增 `dist/chunks/`，自托管时需要保留整个 `dist/` 目录；样式仍为单一 `md-blockkit/style.css`。
+- **预加载接口**：`md-blockkit/loader` 导出 `preloadEditor`、`preloadEditorFeatures`、`preloadCodeLanguages` 和 `supportedCodeLanguages`。加载去重、并发共享，失败项可重试并返回加载结果。
+- **代码高亮**：仅在首次遇到实际使用的语言时加载对应语法，原有支持语言和别名不变。未加载或未知语言先显示转义纯文本，加载完成后自动切换为高亮；CodeBlock 增加记忆化与高亮缓存。
+- **只读与阅读模式**：以 `readOnly` 或阅读模式初始打开时不加载编辑专用能力（浮层、裁剪、上传处理、Markdown 导入等），保留代码高亮、复制、展开/收起和查看大图等阅读能力。
+
+### 问题修复与健壮性
+
+- 图片上传/裁剪入口在按需 chunk 延迟加载期间保留“新操作取消旧操作”的语义；加载失败会给出错误提示并允许重试。
+- 懒加载块、图片查看器、裁剪弹窗加载失败时显示可重试的错误提示；懒加载块挂载前保持稳定占位，内容就绪后恢复焦点。
+- 修复服务端预加载语言或懒加载功能时的 SSR/hydration 输出不一致；`md-blockkit/gsap` 只导出 `gsap`，保留插件注册与共享 ticker。
+- 修复多入口构建下主入口类型声明被遮蔽、子入口类型声明引用内部路径别名的问题。
+
 ## 0.2.4
 
 ### 宿主可控项

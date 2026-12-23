@@ -9,7 +9,7 @@
 [![React](https://img.shields.io/badge/react-%3E%3D18-61DAFB?logo=react&logoColor=222)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/typescript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-[快速开始](#快速开始) · [组件参数](#组件参数) · [文件校验](#文件校验) · [图片与上传](#图片与上传) · [外观定制](#外观定制) · [快捷键](#快捷键) · [更新日志](./CHANGELOG.md)
+[快速开始](#快速开始) · [按需加载](#按需加载) · [组件参数](#组件参数) · [文件校验](#文件校验) · [图片与上传](#图片与上传) · [外观定制](#外观定制) · [快捷键](#快捷键) · [更新日志](./CHANGELOG.md)
 
 <img src="./img/preview.png" alt="md-blockkit 编辑界面" width="100%" />
 
@@ -37,14 +37,65 @@ export function App() {
 }
 ```
 
-包采用 ESM。使用 Next.js App Router 时，编辑器入口已带 `'use client'`；上例中管理 `useState` 的组件也应是客户端组件。库可以在无 DOM 环境导入。含 HTML 样式的正文在服务端渲染时可能显示为转义文本，建议在客户端挂载编辑器。
+包采用 ESM。使用 Next.js App Router 时，编辑器入口已带 `'use client'`；上例中管理 `useState` 的组件也应是客户端组件。库及其子入口可以在无 DOM 环境导入。含 HTML 样式的正文在服务端渲染时可能显示为转义文本，建议在客户端挂载编辑器。
 
 > **保存文档时请注意图片。** 新插入的本地图片默认使用临时 `blob:` 地址，刷新后会失效。要长期保存，请由宿主[上传图片并写回持久地址](#图片与上传)。
+
+### 按需加载
+
+主入口 `md-blockkit` 保持同步导入方式。需要把编辑器延后加载时，使用 `md-blockkit/editor`：
+
+```tsx
+import { lazy, Suspense, useState } from 'react'
+import 'md-blockkit/style.css'
+
+const DocumentEditor = lazy(() =>
+  import('md-blockkit/editor').then((module) => ({
+    default: module.DocumentEditor,
+  })),
+)
+
+export function App() {
+  const [doc, setDoc] = useState('')
+  return (
+    <Suspense fallback={null}>
+      <DocumentEditor value={doc} onChange={setDoc} />
+    </Suspense>
+  )
+}
+```
+
+编辑器会在实际需要时按需加载语法、块组件和可选功能；也可以从 `md-blockkit/loader` 预加载：
+
+```ts
+import {
+  preloadEditor,
+  preloadEditorFeatures,
+  preloadCodeLanguages,
+  supportedCodeLanguages,
+} from 'md-blockkit/loader'
+
+await preloadEditor()
+await preloadEditorFeatures([
+  'code-highlight',
+  'markdown-import',
+  'image-crop',
+  'image-viewer',
+  'floating-overlays',
+  'code-block',
+  'table-block',
+  'image-block',
+  'image-upload',
+])
+await preloadCodeLanguages(['ts', 'python'])
+```
+
+`preloadEditorFeatures` 返回 `{ loaded, failed }`，`preloadCodeLanguages` 返回 `{ loaded, unsupported, failed }`；重复或并发调用会共用同一加载请求，失败项可重试。`supportedCodeLanguages` 列出支持的规范语言名。只读或阅读模式初始打开时不会加载编辑专用能力。按需代码位于 `dist/chunks/`，自托管构建产物时需保留整个 `dist/` 目录。只需要图片草稿工具或 `gsap` 实例时，可分别从 `md-blockkit/drafts`、`md-blockkit/gsap` 导入（主入口仍导出相同的函数与实例）。
 
 ## 核心能力
 
 - **写作**：段落、标题、引用、有序列表、无序列表、任务列表、代码块、图片、表格、折叠详情（`<details>`）和分割线。支持行内格式、链接、文字色和背景色。安全提示框 `div` 可导入、渲染并往返保存。
-- **代码高亮**：支持 Go、Rust、C/C++、C#、Java、Kotlin、Swift、PHP、Ruby、Python、SQL、Bash、JavaScript/TypeScript、JSX/TSX、Markdown、YAML、JSON、HTML/CSS 和 PowerShell 等常见语言；代码块配色可通过 `--mbk-code-*` CSS 变量自定义。
+- **代码高亮**：支持 Go、Rust、C/C++、C#、Java、Kotlin、Swift、PHP、Ruby、Python、SQL、Bash、JavaScript/TypeScript、JSX/TSX、Markdown、YAML、JSON、HTML/CSS 和 PowerShell 等常见语言；语法按代码块实际使用的语言动态加载，未加载或未知语言先显示纯文本；代码块配色可通过 `--mbk-code-*` CSS 变量自定义。
 - **表格保存**：有表头、同列对齐一致且无合并、指定列宽或格内换行的表格保存为 GFM。其余表格使用 HTML `<table>` 保留结构和样式。宿主自行渲染 Markdown 时，需允许相应的表格标签和属性。
 - **块操作**：在块旁插入内容、拖动排序，批量复制、剪切、移动、转换或删除；无法保留内容的转换会说明原因。
 - **右键菜单**：选中文字后在选区内或附近安全边距内右键打开文字菜单（格式、链接、颜色、剪切/复制/粘贴）；单元格可通过单击空白区域或双击选中，右键单元格会保留或建立单元格选中态并打开跟随鼠标位置的表格菜单（单元格选中态与文字选区同时存在时优先表格菜单）；右键块会先选中该块并打开块菜单，常用动作按使用频率排在顶部。代码块保留浏览器原生右键菜单。
@@ -60,7 +111,7 @@ export function App() {
 ### 文档与编辑状态
 
 | 参数 | 类型 | 默认值与作用 |
-| --- | --- | --- |
+| ---------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `value` | `string` | **必填**。当前文档的 Markdown 全文 |
 | `onChange` | `(value: string) => void` | **必填**。接收修改后的 Markdown 全文 |
 | `onSaveShortcut` | `() => void` | 在可编辑的正文、代码、单元格或详情摘要中按 `Ctrl+S` / `Cmd+S` 时通知宿主。未传入时不拦截保存键 |
@@ -102,7 +153,7 @@ export function App() {
 ### 文件与图片
 
 | 参数 | 用途 |
-| --- | --- |
+| ------------------------------------------ | -------------------------------------------------------------------------- |
 | [`validateFile`](#文件校验) | 在图片解码或 Markdown 文件读取前，按宿主规则接受或拒绝文件 |
 | [`onImageDraftCreate`](#接收图片草稿) | 插入、更换或应用裁剪后，接收 `ImageDraft`，由宿主决定是否上传 |
 | [`imageDrafts`](#接收图片草稿) | 以 `previewUrl` 为键的 `ReadonlyMap<string, ImageDraft>`，用于查找本地原图 |
@@ -111,7 +162,7 @@ export function App() {
 ### 外观与兼容选项
 
 | 参数 | 用途 |
-| --- | --- |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | [`className`](#工具条位置) | 给编辑器根节点添加类名，单独设置布局或工具条位置 |
 | [`colorSwatches`](#文字与背景色板) | 分别设置文字色和背景色选项；省略时各用 10 个内置颜色 |
 | `portalContainer` | 弹窗、确认框、Toast、图片查看器及裁剪弹窗挂载到指定的 `HTMLElement`，默认 `document.body`。传入主题容器可继承局部变量 |
@@ -123,7 +174,7 @@ export function App() {
 <summary>从旧版本升级：两个回退开关分别改变什么？</summary>
 
 | 操作 | 默认行为 | 开启相应回退开关后 |
-| --- | --- | --- |
+| -------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | 文本粘贴 | 按光标、选区、表格单元格或代码块处理 | `legacyPaste`：普通正文有文字选区时交给浏览器，否则整块插到当前块后。代码区保留原生粘贴，表格按单元格粘贴，摘要只接收单行纯文本 |
 | 选择或更换图片 | 直接插入或原位替换，之后可就地裁剪 | `legacyImageFlow`：一次选一张，先裁剪再插入；GIF 先确认 |
 | 粘贴或拖入图片 | 按落点插入，支持多张 | `legacyImageFlow`：拒绝粘贴图片并提示，不接管拖入 |
@@ -153,7 +204,7 @@ export function App() {
 ```
 
 | 文件入口 | 编辑器先检查 | 传给宿主的 `purpose` / `action` | 允许后 |
-| --- | --- | --- | --- |
+| -------------------------- | --------------------------------------- | ------------------------------- | -------------------------- |
 | 选择、粘贴、拖入或更换图片 | 文件非空，格式为 JPEG、PNG、WebP 或 GIF | `image` / `insert` 或 `replace` | 浏览器解码，再插入或替换 |
 | 导入 Markdown 文件 | 扩展名为 `.md`，不区分大小写 | `markdown` / `import` | 读取、解析，必要时确认覆盖 |
 
@@ -204,7 +255,7 @@ type ValidateFile = (
 3. 上传完成后，确认图片仍在当前文档中，再把对应的临时地址替换为持久地址，保留上传期间的其他编辑。
 
 | `ImageDraft` 字段 | 内容 |
-| --- | --- |
+| ----------------- | ---------------------------------- |
 | `id` | 草稿标识 |
 | `originalFile` | 最初选择的原文件 |
 | `uploadBlob` | 待上传的图片数据，未裁剪时为原文件 |
@@ -229,7 +280,8 @@ export function App() {
     // 如需上传，在这里将 draft.uploadBlob 交给自己的上传服务。
   }, [])
 
-  const onImageDraftRelease = useCallback((previewUrl: string) => {
+  const onImageDraftRelease = useCallback(
+    (previewUrl: string) => {
     const draft = drafts.get(previewUrl)
     if (!draft) return
     releaseImageDraft(draft)
@@ -238,7 +290,9 @@ export function App() {
       next.delete(previewUrl)
       return next
     })
-  }, [drafts])
+    },
+    [drafts],
+  )
 
   return (
     <DocumentEditor
@@ -265,7 +319,7 @@ export function App() {
 可从 `md-blockkit` 导入以下工具：
 
 | 函数 | 作用 |
-| --- | --- |
+| ------------------------------------------- | -------------------------------- |
 | `createImageDraft(file, uploadBlob?, alt?)` | 从原文件和可选的处理结果创建草稿 |
 | `getImageDraftUrl(draft)` | 取出预览地址 |
 | `releaseImageDraft(draft)` | 回收单个草稿的预览地址 |
@@ -283,7 +337,7 @@ export function App() {
 粘贴优先使用剪贴板中的图片文件，忽略同一剪贴板里的 HTML `<img>`。
 
 | 当前位置 | 插入结果 |
-| --- | --- |
+| ------------------------ | -------------------------------- |
 | 段中文字光标 | 拆开段落，将图片插在前后文字之间 |
 | 文字选区或多块选区 | 仅替换选中内容 |
 | 表格单元格、图片或分割线 | 保留当前块，在其后插入图片 |
@@ -438,12 +492,14 @@ gsap.to('.hero', {
 })
 ```
 
+主入口与 `md-blockkit/gsap` 导出同一个共享实例；只需要获取 `gsap` 而不加载编辑器时，可从 `md-blockkit/gsap` 导入。
+
 ## 快捷键
 
 在编辑器工具条中打开「快捷键概览」可查看完整列表。下表中的 `Ctrl` 在 macOS 上对应 `Cmd`。可通过 `shortcuts` 改键、禁用命令或绑定宿主命令，通过 `showShortcutMenu={false}` 隐藏工具条按钮和内置概览抽屉。
 
 | 快捷键 | 操作 |
-| --- | --- |
+| ------------------------------ | ----------------------------------- |
 | `Ctrl+S` | 触发 `onSaveShortcut`（需传入回调） |
 | `Ctrl+Z` | 撤销 |
 | `Ctrl+Shift+Z` / `Ctrl+Y` | 重做 |
@@ -470,20 +526,21 @@ npm run lint       # 代码检查
 npm run build      # 构建到 dist/
 ```
 
-`npm run build` 先检查类型，再通过 `vite.lib.config.ts` 构建。`prepublishOnly` 在发布前依次执行测试和构建，任一步失败都会中止发布。
+`npm run build` 先检查类型，再通过 `vite.lib.config.ts` 构建多个入口和按需 chunk 到 `dist/`（入口文件与 `dist/chunks/`，样式为单一 `dist/md-blockkit.css`）。`prepublishOnly` 在发布前依次执行测试和构建，任一步失败都会中止发布。
 
 <details>
 <summary>目录与公开入口</summary>
 
-公开 API 统一从 [src/index.ts](./src/index.ts) 导出。测试位于 `tests/`，按源码领域组织。
+公开入口包括主入口 [src/index.ts](./src/index.ts) 和按需子入口 `md-blockkit/editor`、`md-blockkit/loader`、`md-blockkit/drafts`、`md-blockkit/gsap`；样式入口为 `md-blockkit/style.css`。主入口保留现有导出。测试位于 `tests/`，按源码领域组织。
 
 | 目录 | 职责 |
-| --- | --- |
+| -------------- | ---------------------------------------------- |
 | `src/model` | 块类型、工厂、命令和历史 |
 | `src/markdown` | Markdown 与块的相互转换 |
-| `src/html` | HTML 净化、纯文本和行内格式转换 |
+| `src/html`     | HTML 净化、纯文本、行内格式转换和代码高亮      |
 | `src/images` | 图片草稿与裁剪 |
 | `src/editor` | React 编辑器、文档会话、输入、选区、块和工具条 |
+| `src/lazy`     | 按需功能加载、缓存、预加载与 React hook        |
 | `src/ui` | 通用按钮、弹层和提示 |
 | `src/styles` | CSS 变量和代码高亮 |
 
@@ -492,10 +549,10 @@ npm run build      # 构建到 dist/
 <details>
 <summary>运行时依赖与构建工具</summary>
 
-React、React DOM 和 GSAP 在构建时外置。其余运行时代码随库打包，接入时无需逐个安装。
+React、React DOM 和 GSAP 在构建时外置。其余运行时代码随库打包并按需分块，接入时无需逐个安装。
 
 | 用途 | 依赖 |
-| --- | --- |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 组件渲染 | [React](https://react.dev/)、React DOM |
 | Markdown 解析与序列化 | [unified](https://github.com/unifiedjs/unified)、[remark-parse](https://github.com/remarkjs/remark/tree/main/packages/remark-parse)、[remark-stringify](https://github.com/remarkjs/remark/tree/main/packages/remark-stringify)、[remark-gfm](https://github.com/remarkjs/remark-gfm) |
 | HTML 净化 | [DOMPurify](https://github.com/cure53/DOMPurify) |
