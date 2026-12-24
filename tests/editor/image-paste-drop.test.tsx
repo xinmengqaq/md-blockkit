@@ -13,7 +13,13 @@ import {
 import { preloadEditorFeatures } from '@/loader'
 
 beforeAll(async () => {
-  await preloadEditorFeatures(['code-block', 'table-block', 'image-block', 'image-upload'])
+  await preloadEditorFeatures([
+    'floating-overlays',
+    'code-block',
+    'table-block',
+    'image-block',
+    'image-upload',
+  ])
 })
 
 
