@@ -55,6 +55,7 @@ export const createImageUploadRuntime = (
             kind: 'insert',
             placementTarget: action.placementTarget,
             origin: action.origin,
+            history: action.history,
             action: 'insert',
             onResult: action.onResult,
           },

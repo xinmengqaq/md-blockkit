@@ -24,6 +24,8 @@ import {
 import { useEditorSurfaceEffects } from './useEditorSurfaceEffects'
 import { useEditorSurfaceHandlers } from './useEditorSurfaceHandlers'
 import { EditorUtilityBar } from '../toolbars/EditorUtilityBar'
+import { SlashMenu } from '../toolbars/SlashMenu'
+import { useSlashMenuAria } from '../toolbars/useSlashMenuAria'
 
 const cx = (...classes: Array<string | false | undefined>) =>
   classes.filter(Boolean).join(' ')
@@ -81,6 +83,11 @@ export const BlockEditorSurface = ({
     model.blocks,
     disabled || readOnly,
   )
+  useSlashMenuAria(model)
+  const slashMenu = model.slashMenu
+  const slashMenuBlock = slashMenu
+    ? model.blocks.find((block) => block.id === slashMenu.blockId)
+    : undefined
   const { dismissContextMenu } = interactions
   const imageDrop = useImageFileDrop({
     model,
@@ -156,6 +163,9 @@ export const BlockEditorSurface = ({
       {...imageDrop.dropHandlers}
       {...handlers}
       onKeyDownCapture={onKeyDownCapture}
+      onInputCapture={interactions.handleInputCapture}
+      onCompositionStartCapture={interactions.handleCompositionStartCapture}
+      onCompositionEndCapture={interactions.handleCompositionEndCapture}
       onPaste={interactions.pasteBlocks}
     >
       {selectionDrag.selectionRect ? (
@@ -233,6 +243,18 @@ export const BlockEditorSurface = ({
         ref={caretDecorationRef}
         onAutoHide={onCaretDecorationAutoHide}
       />
+      {slashMenu && slashMenuBlock && !readOnly && !disabled ? (
+        <SlashMenu
+          activeIndex={slashMenu.activeIndex}
+          anchorRect={slashMenu.anchorRect}
+          block={slashMenuBlock}
+          editorRef={model.editorRef}
+          itemId={slashMenu.itemId}
+          menuId={model.slashMenuId}
+          onActivate={interactions.activateSlashMenuItem}
+          onSelect={interactions.selectSlashMenuItem}
+        />
+      ) : null}
       {!readOnly ? (
         <EditorFloatingLayers
           disabled={disabled}

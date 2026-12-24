@@ -14,6 +14,7 @@ const floatingUiInteractiveSelector = [
   '.block-editor__block-menu',
   '.block-editor__block-submenu',
   '.block-editor__insert-menu',
+  '.block-editor__slash-menu',
   '.block-editor__shortcut-drawer',
   '.block-editor__table-menu',
   '.block-editor__image-toolbar',
@@ -41,6 +42,7 @@ export const useFloatingUiDismiss = (
       model.setToolbarBlockId(null)
       model.closeInsertMenu(false)
       model.setShortcutDrawerOpen(false)
+      model.closeSlashMenu()
     },
     [contextMenuRef, dismissContextMenu, model],
   )
@@ -50,7 +52,8 @@ export const useFloatingUiDismiss = (
       contextMenu ||
         model.toolbarBlockId ||
         model.insertMenu ||
-        model.shortcutDrawerOpen,
+        model.shortcutDrawerOpen ||
+        model.slashMenu,
     )
     if (!hasOpenFloatingUi) return
     const closeOnPointerDown = (event: PointerEvent) => {

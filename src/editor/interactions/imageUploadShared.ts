@@ -1,5 +1,6 @@
 import type { ImageDraft } from '@/images/types'
 import type { ImageCropState } from '@/images/crop/cropState'
+import type { HistoryCommitOptions } from '@/model/history'
 import type { ImageBlock } from '@/model/types'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import type { BlockFocusSnapshot } from '../selection/useBlockFocus'
@@ -41,6 +42,7 @@ export type LegacyCropSession = {
   file: File
   sourceUrl: string
   placementTarget?: ImagePlacementTarget
+  history?: HistoryCommitOptions
   blockId?: string
   expectedUrl?: string
   origin?: BlockFocusSnapshot | null
@@ -58,6 +60,7 @@ export type LegacyGifSession = {
   file: File
   previewUrl: string
   placementTarget?: ImagePlacementTarget
+  history?: HistoryCommitOptions
   blockId?: string
   expectedUrl?: string
   origin?: BlockFocusSnapshot | null
@@ -69,6 +72,7 @@ export type PickerAction =
       kind: 'insert'
       placementTarget: ImagePlacementTarget
       origin: BlockFocusSnapshot | null
+      history?: HistoryCommitOptions
       onResult?: (success: boolean) => void
     }
   | {

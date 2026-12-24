@@ -11,6 +11,7 @@ export {
   mergeParagraphBlocks,
   moveBlock,
   removeBlock,
+  resetBlockToChoice,
   updateBlock,
 } from './document'
 export {

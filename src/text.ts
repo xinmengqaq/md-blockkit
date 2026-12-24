@@ -50,6 +50,7 @@ export const text = {
     heading1: '一级标题',
     heading2: '二级标题',
     heading3: '三级标题',
+    heading4: '四级标题',
     quote: '引用',
     unorderedList: '无序列表',
     orderedList: '有序列表',
@@ -58,6 +59,14 @@ export const text = {
     image: '上传图片',
     table: '表格',
     divider: '分割线',
+  },
+  slashMenu: {
+    label: '选择块类型',
+    groups: {
+      headings: '标题',
+      text: '文本',
+      content: '内容',
+    },
   },
   actionShortLabels: {
     convertParagraph: '段落',

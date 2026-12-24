@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef } from 'react'
 
 import { pointAtOffset } from './selectionRange'
 
-export type BlockFocusPosition = 'start' | 'end' | { offset: number }
+export type BlockFocusPosition =
+  | 'start'
+  | 'end'
+  | { offset: number; itemId?: string }
 
 export type BlockFocusSnapshot = {
   blockId: string
@@ -89,8 +92,18 @@ export const useBlockFocus = () => {
         const editables = Array.from(
           block.querySelectorAll<HTMLElement>(EDITABLE_SELECTOR),
         )
+        const itemId =
+          position && typeof position === 'object' ? position.itemId : null
+        const itemEditable = itemId
+          ? Array.from(
+              block.querySelectorAll<HTMLElement>('[data-list-item-id]'),
+            )
+              .find((item) => item.dataset.listItemId === itemId)
+              ?.querySelector<HTMLElement>(EDITABLE_SELECTOR)
+          : null
         const editable =
-          position === 'end' ? editables.at(-1) : editables[0]
+          itemEditable ??
+          (position === 'end' ? editables.at(-1) : editables[0])
         if (!editable) {
           const focusTarget = block.querySelector<HTMLElement>(
             OBJECT_FOCUS_SELECTOR,

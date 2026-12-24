@@ -45,6 +45,7 @@ export const useEditorSurfaceHandlers = ({
     onActivate: () => {
       model.setToolbarBlockId(null)
       model.closeInsertMenu(false)
+      model.closeSlashMenu()
       selectedImage.clear()
       dismissContextMenu()
       model.setShortcutDrawerOpen(false)
@@ -55,6 +56,7 @@ export const useEditorSurfaceHandlers = ({
     if (!blockIds) return
     model.setToolbarBlockId(null)
     model.closeInsertMenu(false)
+    model.closeSlashMenu()
     selectedImage.clear()
     dismissContextMenu()
     model.selectBlocks(blockIds, blockIds.at(-1) ?? null)
@@ -62,6 +64,7 @@ export const useEditorSurfaceHandlers = ({
 
   const handlers = {
     onBlur: (event: ReactFocusEvent<HTMLDivElement>) => {
+      if (model.slashMenu) model.closeSlashMenu()
       const editor = event.currentTarget
       requestAnimationFrame(() => {
         model.handleEditorFocusChange(editor.contains(document.activeElement))
@@ -129,6 +132,16 @@ export const useEditorSurfaceHandlers = ({
       if (block?.dataset.blockId) {
         model.lastFocusedBlockIdRef.current = block.dataset.blockId
       }
+      if (model.slashMenu) {
+        const slash = model.slashMenu
+        if (block?.dataset.blockId !== slash.blockId) {
+          model.closeSlashMenu()
+        } else if (slash.itemId) {
+          const itemId = target.closest<HTMLElement>('[data-list-item-id]')
+            ?.dataset.listItemId
+          if (itemId !== slash.itemId) model.closeSlashMenu()
+        }
+      }
     },
     onContextMenu: (event: ReactMouseEvent<HTMLDivElement>) =>
       handleContextMenu(event),
@@ -183,6 +196,7 @@ export const useEditorSurfaceHandlers = ({
     },
     onMouseDown: (event: ReactMouseEvent<HTMLDivElement>) => {
       const target = event.target as HTMLElement
+      if (target.closest('.block-editor__slash-menu')) return
       if (!target.closest('.block-editor__image-toolbar')) {
         model.breakHistoryGroup()
       }
@@ -210,6 +224,11 @@ export const useEditorSurfaceHandlers = ({
       selectionDrag.onPointerCancel()
     },
     onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (
+        (event.target as HTMLElement).closest('.block-editor__slash-menu')
+      ) {
+        return
+      }
       if (
         !(event.target as HTMLElement).closest('.block-editor__image-toolbar')
       ) {

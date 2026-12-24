@@ -1,6 +1,7 @@
 import { type ChangeEvent, useEffect, useRef } from 'react'
 
 import { getLoadedEditorFeature, loadEditorFeature } from '@/lazy/features'
+import type { HistoryCommitOptions } from '@/model/history'
 import { text } from '@/text'
 import type { ImageBlock, InsertionTarget } from '@/model/types'
 import type { BlockFocusSnapshot } from '../selection/useBlockFocus'
@@ -226,10 +227,16 @@ export const useEditorImageUpload = ({
     fileInputRef.current?.click()
   }
 
+  type ImageInsertOptions = {
+    placementTarget?: ImagePlacementTarget
+    history?: HistoryCommitOptions
+  }
+
   const openInsert = (
     target?: InsertionTarget,
     origin?: BlockFocusSnapshot | null,
     onResult?: (success: boolean) => void,
+    options?: ImageInsertOptions,
   ) => {
     if (disabledRef.current || readOnlyRef.current) {
       onResult?.(false)
@@ -239,8 +246,10 @@ export const useEditorImageUpload = ({
       origin === undefined ? model.captureFocusPosition() : origin
     openPicker({
       kind: 'insert',
-      placementTarget: resolveUploadPlacement(target),
+      placementTarget:
+        options?.placementTarget ?? resolveUploadPlacement(target),
       origin: resolvedOrigin,
+      history: options?.history,
       onResult,
     })
   }

@@ -244,6 +244,22 @@ export const convertBlockType = (
   })
 
 
+export const resetBlockToChoice = (
+  blocks: EditorBlock[],
+  blockId: string,
+  choice: BlockTypeChoice,
+): EditorBlock[] => {
+  const index = blocks.findIndex((block) => block.id === blockId)
+  if (index < 0) return blocks
+  const empty = createBlockByType(choice.type)
+  const target: EditorBlock =
+    empty.type === 'heading'
+      ? { ...empty, level: choice.level ?? 1 }
+      : empty
+  const next = { ...target, id: blockId } as EditorBlock
+  return [...blocks.slice(0, index), next, ...blocks.slice(index + 1)]
+}
+
 export const convertBlockChoice = (
   blocks: EditorBlock[],
   blockId: string,

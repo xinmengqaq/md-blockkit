@@ -104,6 +104,7 @@ export const useEditorContextMenus = ({
         model.closeInsertMenu(false)
         model.setToolbarBlockId(null)
         model.setShortcutDrawerOpen(false)
+        model.closeSlashMenu()
         if (model.selectedBlockIds.length) model.clearBlockSelection()
         showTextMenu(selection, event.clientX, event.clientY)
         return
@@ -131,6 +132,7 @@ export const useEditorContextMenus = ({
       model.closeInsertMenu(false)
       model.setToolbarBlockId(null)
       model.setShortcutDrawerOpen(false)
+      model.closeSlashMenu()
       if (selection) clearBrowserSelection()
 
       const returnFocus = resolveBlockReturnFocus(editor, blockId, target)

@@ -12,6 +12,11 @@ export type ImagePlacementTarget =
       position: 'before' | 'after'
     }
   | {
+      // 斜杠菜单等入口消耗触发字符后，用图片替换当前空文本/列表块。
+      kind: 'empty-block'
+      blockId: string
+    }
+  | {
       kind: 'text-split'
       blockId: string
       beforeHtml: string
@@ -63,6 +68,31 @@ export const resolveImagePlacement = (
           ...images,
           ...blocks.slice(index + count),
         ]
+  if (target.kind === 'empty-block') {
+    const index = indexOf(target.blockId)
+    const block = blocks[index]
+    if (
+      !block ||
+      !isBlockEmpty(block) ||
+      !(
+        block.type === 'paragraph' ||
+        block.type === 'heading' ||
+        block.type === 'quote' ||
+        block.type === 'unordered-list' ||
+        block.type === 'ordered-list' ||
+        block.type === 'task-list'
+      )
+    ) {
+      return null
+    }
+    return (images: ImageBlock[]) => [
+      ...blocks.slice(0, index),
+      ...images.map((image, imageIndex) =>
+        imageIndex === 0 ? { ...image, id: target.blockId } : image,
+      ),
+      ...blocks.slice(index + 1),
+    ]
+  }
   if (target.kind === 'replace-blocks') {
     const ids = new Set(target.blockIds)
     const selected = blocks.filter((block) => ids.has(block.id))
@@ -135,5 +165,9 @@ export const applyImagePlacement = (
 ): ImagePlacementResult | null => {
   if (!images.length) return null
   const place = resolveImagePlacement(blocks, target)
-  return place ? { blocks: place(images), firstImageId: images[0].id } : null
+  if (!place) return null
+  const placedBlocks = place(images)
+  const firstImageId =
+    target.kind === 'empty-block' ? target.blockId : images[0].id
+  return { blocks: placedBlocks, firstImageId }
 }

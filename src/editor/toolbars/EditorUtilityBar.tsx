@@ -31,6 +31,7 @@ export const EditorUtilityBar = ({
   validateFile,
 }: EditorUtilityBarProps) => {
   const openImageAtCaret = () => {
+    model.closeSlashMenu()
     const active = document.activeElement
     const block =
       active instanceof HTMLElement
@@ -55,6 +56,7 @@ export const EditorUtilityBar = ({
   const openShortcutDrawer = () => {
     model.setToolbarBlockId(null)
     model.closeInsertMenu(false)
+    model.closeSlashMenu()
     interactions.dismissContextMenu()
     model.setShortcutDrawerOpen((current) => !current)
   }

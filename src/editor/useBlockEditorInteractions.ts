@@ -1,5 +1,17 @@
-import { useCallback, useMemo } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  type FormEvent as ReactFormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react'
 
+import { isComposingKeyboardEvent } from '@/composition'
+import { prefetchEditorFeature } from '@/lazy/features'
+import { createParagraphBlock, isBlockEmpty } from '@/model/blockModel'
+import { resetBlockToChoice } from '@/model/commands'
+import type { EditorBlock } from '@/model/types'
 import {
   actionDefinitions,
   isActionAvailable,
@@ -24,12 +36,23 @@ import { useFloatingUiDismiss } from './interactions/useFloatingUiDismiss'
 import { useSelectionClipboard } from './interactions/useSelectionClipboard'
 import type { EditorImageUpload } from './interactions/useEditorImageUpload'
 import type { EditorKeymap } from './keymap/resolve'
+import { slashMenuItems } from './actions/slashMenuItems'
+import type { SlashMenuItem } from './actions/slashMenuItems'
+import type { SlashMenuState } from './interactions/slashMenuTypes'
 import type { BlockEditorModel } from './useBlockEditorModel'
+import {
+  SLASH_MENU_HISTORY_MERGE_WINDOW_MS,
+  clearSlashFromBlock,
+  isSlashOnlyEditable,
+  measureSlashMenuAnchor,
+  resolveSlashTriggerTarget,
+} from './interactions/slashMenu'
 
 type BlockEditorInteractionOptions = ImagePasteHandlers & {
   keymap: EditorKeymap
   onRequestLink?: import('./types').DocumentEditorProps['onRequestLink']
   imageUpload?: EditorImageUpload
+  showSlashMenu?: boolean
 }
 
 export const useBlockEditorInteractions = (
@@ -42,6 +65,10 @@ export const useBlockEditorInteractions = (
   options: BlockEditorInteractionOptions,
 ) => {
   const { keymap } = options
+  const showSlashMenu = options.showSlashMenu ?? false
+  const showSlashMenuRef = useRef(showSlashMenu)
+  showSlashMenuRef.current = showSlashMenu
+  const composingRef = useRef(false)
   const usage = useActionUsage()
   const dispatcher = useMemo(
     () => createActionDispatcher(usage.observer),
@@ -122,29 +149,332 @@ export const useBlockEditorInteractions = (
     contextMenus.dismissContextMenu,
     keymap,
   )
-  const { blockKeyDown, editorKeyDown, editorKeyDownCapture } =
-    createEditorKeyboardHandlers(
-      model,
-      readOnly,
-      disabled,
-      contextMenus.textSelectionRef,
-      contextMenus.runTextCommand,
-      contextMenus.setTextLink,
-      keymap,
-      onSaveShortcut,
-      dispatchAction,
-      {
-        isOpen: () =>
-          Boolean(
-            contextMenus.isContextMenuOpen() ||
-              model.toolbarBlockId ||
-              model.insertMenu ||
-              model.shortcutDrawerOpen,
-          ),
-        isContextMenuOpen: contextMenus.isContextMenuOpen,
-        dismiss: dismissFloatingUi,
-      },
+
+  const prefetchSlashMenuItem = (item: SlashMenuItem) => {
+    if (item.choice.type === 'code') {
+      prefetchEditorFeature('code-block')
+    } else if (item.choice.type === 'table') {
+      prefetchEditorFeature('table-block')
+    } else if (item.choice.type === 'image') {
+      prefetchEditorFeature('image-block')
+      prefetchEditorFeature('image-upload')
+    }
+  }
+
+  const activateSlashMenuItem = (index: number) => {
+    const item = slashMenuItems[index]
+    if (!item) return
+    model.setSlashMenuActiveIndex(index)
+    prefetchSlashMenuItem(item)
+  }
+
+  const focusSlashMenuTarget = (state: SlashMenuState) => {
+    if (state.itemId) {
+      model.focusBlock(state.blockId, {
+        offset: 0,
+        itemId: state.itemId,
+      })
+      return
+    }
+    model.focusBlock(state.blockId, 'start')
+  }
+
+  const selectSlashMenuItem = (item: SlashMenuItem): boolean => {
+    if (readOnly || disabled) {
+      model.closeSlashMenu()
+      return false
+    }
+    const state: SlashMenuState | null = model.slashMenuRef.current
+    if (!state) return false
+    const currentBlocks = model.blocksRef.current
+    const source = currentBlocks.find((block) => block.id === state.blockId)
+    if (!source) {
+      model.closeSlashMenu()
+      return false
+    }
+    model.closeSlashMenu()
+
+    if (item.choice.type === 'image') {
+      const cleared = clearSlashFromBlock(
+        currentBlocks,
+        state.blockId,
+        state.itemId,
+      )
+      if (cleared === currentBlocks) return false
+      const origin = model.captureFocusPosition()
+      model.commit(cleared, {
+        historyKey: state.historyKey,
+        mergeWindowMs: SLASH_MENU_HISTORY_MERGE_WINDOW_MS,
+      })
+      if (!imageUpload) {
+        model.breakHistoryGroup()
+        focusSlashMenuTarget(state)
+        return true
+      }
+      const upload = imageUpload
+      upload.openInsert(
+        undefined,
+        origin,
+        (success) => {
+          if (success) return
+          model.breakHistoryGroup()
+          const block = model.blocksRef.current.find(
+            (current) => current.id === state.blockId,
+          )
+          if (block && isBlockEmpty(block)) {
+            focusSlashMenuTarget(state)
+          }
+        },
+        {
+          placementTarget: { kind: 'empty-block', blockId: state.blockId },
+          history: {
+            historyKey: state.historyKey,
+            mergeWindowMs: SLASH_MENU_HISTORY_MERGE_WINDOW_MS,
+          },
+        },
+      )
+      return true
+    }
+
+    let next: EditorBlock[] = resetBlockToChoice(
+      currentBlocks,
+      state.blockId,
+      item.choice,
     )
+    if (next === currentBlocks) return false
+    let focusBlockId = state.blockId
+    if (item.choice.type === 'divider') {
+      const index = next.findIndex((block) => block.id === state.blockId)
+      const after = next[index + 1]
+      if (!after || after.type === 'image' || after.type === 'divider') {
+        const paragraph = createParagraphBlock()
+        next = [
+          ...next.slice(0, index + 1),
+          paragraph,
+          ...next.slice(index + 1),
+        ]
+        focusBlockId = paragraph.id
+      } else {
+        focusBlockId = after.id
+      }
+    }
+    model.commit(next, {
+      historyKey: state.historyKey,
+      mergeWindowMs: SLASH_MENU_HISTORY_MERGE_WINDOW_MS,
+    })
+    model.breakHistoryGroup()
+    model.focusBlock(focusBlockId, 'start')
+    return true
+  }
+
+  const handleInputCapture = (event: ReactFormEvent<HTMLDivElement>) => {
+    if (readOnly || disabled) return
+    if (model.slashMenuRef.current) {
+      model.closeSlashMenu()
+      return
+    }
+    if (!showSlashMenuRef.current) return
+    if (composingRef.current) return
+    if (model.moveState) return
+    const native = event.nativeEvent as InputEvent
+    if (
+      native.isComposing ||
+      native.inputType !== 'insertText' ||
+      native.data !== '/'
+    ) {
+      return
+    }
+    const editor = model.editorRef.current
+    const target = resolveSlashTriggerTarget(
+      editor,
+      event.target,
+      model.blocksRef.current,
+    )
+    if (!target || !isSlashOnlyEditable(target.editable)) return
+    const anchorRect = measureSlashMenuAnchor(
+      editor,
+      target.blockId,
+      target.itemId,
+      target.editable,
+    )
+    model.setToolbarBlockId(null)
+    model.closeInsertMenu(false)
+    model.setShortcutDrawerOpen(false)
+    if (model.selectedBlockIds.length > 0) model.clearBlockSelection()
+    contextMenus.dismissContextMenu({ keepSelection: true })
+    model.openSlashMenu({
+      blockId: target.blockId,
+      itemId: target.itemId,
+      historyKey: target.historyKey,
+      anchorRect,
+      openedContentRevision: model.getContentRevision(),
+    })
+  }
+
+  const handleCompositionStartCapture = () => {
+    composingRef.current = true
+    if (model.slashMenuRef.current) model.closeSlashMenu()
+  }
+
+  const handleCompositionEndCapture = () => {
+    composingRef.current = false
+  }
+
+  const handleSlashMenuKeyDown = (
+    event: ReactKeyboardEvent<HTMLElement>,
+  ): boolean => {
+    if (event.defaultPrevented) return false
+    const state = model.slashMenuRef.current
+    if (!state) return false
+    if (readOnly || disabled) {
+      model.closeSlashMenu()
+      return false
+    }
+    if (isComposingKeyboardEvent(event.nativeEvent)) return false
+    const close = () => model.closeSlashMenu()
+    if (
+      event.key === 'Escape' ||
+      keymap.matches('editor:close-overlay', event)
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+      return true
+    }
+    const noCommandModifiers =
+      !event.ctrlKey && !event.metaKey && !event.altKey
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (!noCommandModifiers || event.shiftKey) {
+        close()
+        return false
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      const count = slashMenuItems.length
+      const direction = event.key === 'ArrowDown' ? 1 : -1
+      activateSlashMenuItem(
+        (state.activeIndex + direction + count) % count,
+      )
+      return true
+    }
+    if (event.key === 'Home' || event.key === 'End') {
+      if (!noCommandModifiers || event.shiftKey) {
+        close()
+        return false
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      activateSlashMenuItem(
+        event.key === 'Home' ? 0 : slashMenuItems.length - 1,
+      )
+      return true
+    }
+    if (event.key === 'Enter' || event.key === 'Tab') {
+      if (!noCommandModifiers) {
+        close()
+        return false
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      const item = slashMenuItems[state.activeIndex]
+      if (item) selectSlashMenuItem(item)
+      else close()
+      return true
+    }
+    if (
+      event.key === 'Backspace' ||
+      event.key === 'Delete' ||
+      event.key === 'ArrowLeft' ||
+      event.key === 'ArrowRight'
+    ) {
+      close()
+      return false
+    }
+    if (
+      event.key === ' ' ||
+      event.key === 'Space' ||
+      event.key === 'Spacebar'
+    ) {
+      close()
+      return false
+    }
+    if (
+      event.key.length === 1 &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      close()
+      return false
+    }
+    return false
+  }
+
+  const {
+    blockKeyDown,
+    editorKeyDown,
+    editorKeyDownCapture: baseEditorKeyDownCapture,
+  } = createEditorKeyboardHandlers(
+    model,
+    readOnly,
+    disabled,
+    contextMenus.textSelectionRef,
+    contextMenus.runTextCommand,
+    contextMenus.setTextLink,
+    keymap,
+    onSaveShortcut,
+    dispatchAction,
+    {
+      isOpen: () =>
+        Boolean(
+          contextMenus.isContextMenuOpen() ||
+            model.toolbarBlockId ||
+            model.insertMenu ||
+            model.shortcutDrawerOpen ||
+            model.slashMenu,
+        ),
+      isContextMenuOpen: contextMenus.isContextMenuOpen,
+      dismiss: dismissFloatingUi,
+    },
+  )
+
+  const editorKeyDownCapture = (
+    event: ReactKeyboardEvent<HTMLElement>,
+  ) => {
+    if (event.defaultPrevented) return
+    if (handleSlashMenuKeyDown(event)) return
+    baseEditorKeyDownCapture(event)
+  }
+
+  const closeSlashMenu = model.closeSlashMenu
+  const slashMenuOpen = Boolean(model.slashMenu)
+  const toolbarBlockId = model.toolbarBlockId
+  const insertMenuOpen = model.insertMenu
+  const shortcutDrawerOpen = model.shortcutDrawerOpen
+  const contextMenuOpen = contextMenus.contextMenu
+
+  useEffect(() => {
+    if (!showSlashMenu) closeSlashMenu()
+  }, [closeSlashMenu, showSlashMenu])
+
+  useEffect(() => {
+    if (!slashMenuOpen) return
+    if (
+      contextMenuOpen ||
+      toolbarBlockId ||
+      insertMenuOpen ||
+      shortcutDrawerOpen
+    ) {
+      closeSlashMenu()
+    }
+  }, [
+    closeSlashMenu,
+    contextMenuOpen,
+    insertMenuOpen,
+    shortcutDrawerOpen,
+    slashMenuOpen,
+    toolbarBlockId,
+  ])
 
   // 输入层识别 Markdown 快捷语法，文档层只接收转换目标
   const applyMarkdownShortcut = (
@@ -166,6 +496,11 @@ export const useBlockEditorInteractions = (
     dismissContextMenu: contextMenus.dismissContextMenu,
     handleContextMenu: contextMenus.handleContextMenu,
     dismissFloatingUi,
+    selectSlashMenuItem,
+    activateSlashMenuItem,
+    handleInputCapture,
+    handleCompositionStartCapture,
+    handleCompositionEndCapture,
     dispatchAction,
     getFrequentBlockActions,
     usageStore: usage.usageStore,

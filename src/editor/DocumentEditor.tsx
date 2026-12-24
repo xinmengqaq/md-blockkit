@@ -53,6 +53,7 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
   onCaretDecorationEnd,
   shortcuts,
   showShortcutMenu = true,
+  showSlashMenu = false,
 }: DocumentEditorProps, ref) => {
   const [internalMode, setInternalMode] = useState<EditorMode>(defaultMode)
   const activeMode = mode ?? internalMode
@@ -119,6 +120,7 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
       onImagePasteRejected: () =>
         imageUpload.setError(text.image.legacyPasteRejected),
       imageUpload,
+      showSlashMenu,
     },
   )
 

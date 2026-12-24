@@ -57,4 +57,6 @@ export type DocumentEditorProps = {
   onCaretDecorationEnd?: (reason: 'invalid' | 'no-space') => void
   shortcuts?: EditorShortcut[]
   showShortcutMenu?: boolean
+  /** 空块首字输入 `/` 时显示块类型选择菜单，默认关闭 */
+  showSlashMenu?: boolean
 }

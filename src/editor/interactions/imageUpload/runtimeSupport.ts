@@ -2,6 +2,7 @@ import { createFullCropState } from '@/images/crop/cropState'
 import { releaseImageDraft } from '@/images/drafts'
 import type { ImageDraft } from '@/images/types'
 import { createBlockByType } from '@/model/commands'
+import type { HistoryCommitOptions } from '@/model/history'
 import type { ImageBlock } from '@/model/types'
 import type { BlockFocusSnapshot } from '../../selection/useBlockFocus'
 import {
@@ -23,6 +24,7 @@ export type IncomingOperation =
       kind: 'insert'
       placementTarget: ImagePlacementTarget
       origin?: BlockFocusSnapshot | null
+      history?: HistoryCommitOptions
       action: 'insert'
       anchor?: ImageOperationAnchor
       onResult?: (success: boolean) => void
@@ -127,6 +129,7 @@ export const openLegacyCrop = (
     sourceUrl: URL.createObjectURL(file),
     placementTarget:
       action.kind === 'insert' ? action.placementTarget : undefined,
+    history: action.kind === 'insert' ? action.history : undefined,
     blockId: action.kind === 'replace' ? action.blockId : undefined,
     expectedUrl: action.kind === 'replace' ? action.expectedUrl : undefined,
     origin: action.kind === 'insert' ? action.origin : undefined,
@@ -153,6 +156,7 @@ export const openLegacyGif = (
     previewUrl: URL.createObjectURL(file),
     placementTarget:
       action.kind === 'insert' ? action.placementTarget : undefined,
+    history: action.kind === 'insert' ? action.history : undefined,
     blockId: action.kind === 'replace' ? action.blockId : undefined,
     expectedUrl: action.kind === 'replace' ? action.expectedUrl : undefined,
     origin: action.kind === 'insert' ? action.origin : undefined,
@@ -165,6 +169,7 @@ export const defaultAnchorForTarget = (
   target: ImagePlacementTarget,
 ): ImageOperationAnchor => {
   if (target.kind === 'block') return { blockId: target.blockId }
+  if (target.kind === 'empty-block') return { blockId: target.blockId }
   if (target.kind === 'text-split') return { blockId: target.blockId }
   if (target.kind === 'replace-blocks') {
     return { blockId: target.blockIds[0] }

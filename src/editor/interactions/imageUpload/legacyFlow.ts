@@ -204,7 +204,8 @@ const applyLegacyDraft = (
       settleSessionResult(session, false)
       return
     }
-    ctx.model.commit(result.blocks)
+    ctx.model.commit(result.blocks, session.history)
+    if (session.history?.historyKey) ctx.model.breakHistoryGroup()
     ctx.model.clearBlockSelection()
     ctx.notifyDraft(draft)
     closeLegacyCropSession(ctx, session)
@@ -366,7 +367,8 @@ export const confirmLegacyGif = (ctx: ImageUploadContext) => {
     settleSessionResult(session, false)
     return
   }
-  ctx.model.commit(result.blocks)
+  ctx.model.commit(result.blocks, session.history)
+  if (session.history?.historyKey) ctx.model.breakHistoryGroup()
   ctx.model.clearBlockSelection()
   ctx.notifyDraft(draft)
   revokeSource(session.previewUrl)

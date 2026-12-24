@@ -178,7 +178,8 @@ export const runOperation = async (
       settle(false)
       return
     }
-    ctx.model.commit(result.blocks)
+    ctx.model.commit(result.blocks, operation.history)
+    if (operation.history?.historyKey) ctx.model.breakHistoryGroup()
     ctx.model.clearBlockSelection()
     drafts.forEach((draft) => ctx.notifyDraft(draft))
     ctx.model.focusBlock(result.firstImageId)

@@ -108,6 +108,7 @@ export const EditorBlockRow = ({
       pendingInsertOriginRef.current ?? model.captureFocusPosition()
     pendingInsertOriginRef.current = null
     model.setToolbarBlockId(null)
+    model.closeSlashMenu()
     interactions.dismissContextMenu()
     model.setShortcutDrawerOpen(false)
     model.openInsertMenu({ blockId: block.id, position }, origin)
@@ -212,6 +213,7 @@ export const EditorBlockRow = ({
               ) {
                 model.setToolbarBlockId(null)
                 model.closeInsertMenu(false)
+                model.closeSlashMenu()
                 onClearSelectedImage()
                 interactions.dismissContextMenu()
                 model.setShortcutDrawerOpen(false)
@@ -224,6 +226,7 @@ export const EditorBlockRow = ({
               model.clearBlockSelection()
               onClearSelectedImage()
               model.closeInsertMenu(false)
+              model.closeSlashMenu()
               interactions.dismissContextMenu()
               model.setShortcutDrawerOpen(false)
               model.setToolbarBlockId((current) =>
@@ -275,6 +278,7 @@ export const EditorBlockRow = ({
           onSelectImage={(blockId, anchor) => {
             model.clearBlockSelection()
             model.closeInsertMenu(false)
+            model.closeSlashMenu()
             model.setToolbarBlockId(null)
             interactions.dismissContextMenu()
             onSelectImage(blockId, anchor)

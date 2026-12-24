@@ -39,6 +39,7 @@ export const contextMenuInteractiveSelector = [
   '.block-editor__block-handle',
   '.block-editor__insert-menu',
   '.block-editor__insert-button',
+  '.block-editor__slash-menu',
   '.block-editor__selection-toolbar',
   '.block-editor__image-toolbar',
   '.block-editor__table-menu',
