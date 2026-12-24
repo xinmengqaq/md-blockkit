@@ -1,3 +1,7 @@
+/// <reference types="node" />
+
+import { readFileSync } from 'node:fs'
+
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { preloadEditorFeatures } from '@/loader'
@@ -957,6 +961,168 @@ describe('DocumentEditor', () => {
     fireEvent.mouseUp(window)
     expect(onChange).toHaveBeenLastCalledWith(
       expect.stringContaining('style="width:240px"'),
+    )
+  })
+
+  it('默认动态列不加固定布局类，全列显式宽度时才加', () => {
+    const { container, unmount } = render(
+      <DocumentEditor
+        value={'| A | B |\n| --- | --- |\n| C | D |'}
+        onChange={vi.fn()}
+      />,
+    )
+    expect(container.querySelector('.block-editor__table')).not.toHaveClass(
+      'block-editor__table--fixed',
+    )
+    unmount()
+
+    const partial = render(
+      <DocumentEditor
+        value={
+          '<table><colgroup><col style="width:120px"><col></colgroup><tbody><tr><td>A</td><td>B</td></tr></tbody></table>'
+        }
+        onChange={vi.fn()}
+      />,
+    )
+    expect(
+      partial.container.querySelector('.block-editor__table'),
+    ).not.toHaveClass('block-editor__table--fixed')
+    expect(partial.container.querySelector('.block-editor__table col')).toBeNull()
+    partial.unmount()
+
+    const fixed = render(
+      <DocumentEditor
+        value={
+          '<table><colgroup><col style="width:120px"><col style="width:160px"></colgroup><tbody><tr><td>A</td><td>B</td></tr></tbody></table>'
+        }
+        onChange={vi.fn()}
+      />,
+    )
+    expect(fixed.container.querySelector('.block-editor__table')).toHaveClass(
+      'block-editor__table--fixed',
+    )
+  })
+
+  it('键盘调整列宽也应固化全列宽度并切换到固定布局', () => {
+    const onChange = vi.fn()
+    const { container } = render(
+      <DocumentEditor
+        value={'| A | B |\n| --- | --- |\n| C | D |'}
+        onChange={onChange}
+      />,
+    )
+    const handle = screen.getByRole('separator', {
+      name: '调整第 1 列宽度',
+    })
+    fireEvent.keyDown(handle, { key: 'ArrowRight' })
+    const table = container.querySelector('.block-editor__table')!
+    expect(table).toHaveClass('block-editor__table--fixed')
+    expect(
+      Array.from(table.querySelectorAll('col')).map(
+        (col) => (col as HTMLElement).style.width,
+      ),
+    ).toEqual(['170px', '160px'])
+  })
+
+  it('拖拽一次后应固化全列宽度并切换到固定布局', () => {
+    const onChange = vi.fn()
+    const { container } = render(
+      <DocumentEditor
+        value={'| A | B |\n| --- | --- |\n| C | D |'}
+        onChange={onChange}
+      />,
+    )
+    const handle = screen.getByRole('separator', {
+      name: '调整第 1 列宽度',
+    })
+    fireEvent.mouseDown(handle, { clientX: 100 })
+    fireEvent.mouseMove(window, { clientX: 180 })
+    fireEvent.mouseUp(window)
+
+    const table = container.querySelector('.block-editor__table')!
+    expect(table).toHaveClass('block-editor__table--fixed')
+    expect(
+      Array.from(table.querySelectorAll('col')).map(
+        (col) => (col as HTMLElement).style.width,
+      ),
+    ).toEqual(['240px', '160px'])
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.stringContaining(
+        '<colgroup><col style="width:240px"><col style="width:160px"></colgroup>',
+      ),
+    )
+  })
+
+  it('拖回起点或按 Esc 应恢复拖前的动态列宽状态', () => {
+    const onChange = vi.fn()
+    const { container } = render(
+      <DocumentEditor
+        value={'| A | B |\n| --- | --- |\n| C | D |'}
+        onChange={onChange}
+      />,
+    )
+    const getHandle = () =>
+      screen.getByRole('separator', { name: '调整第 1 列宽度' })
+
+    fireEvent.mouseDown(getHandle(), { clientX: 100 })
+    fireEvent.mouseMove(window, { clientX: 180 })
+    expect(container.querySelector('.block-editor__table')).toHaveClass(
+      'block-editor__table--fixed',
+    )
+    fireEvent.mouseMove(window, { clientX: 100 })
+    fireEvent.mouseUp(window)
+    expect(container.querySelector('.block-editor__table')).not.toHaveClass(
+      'block-editor__table--fixed',
+    )
+    expect(onChange).toHaveBeenLastCalledWith(
+      '| A | B |\n| --- | --- |\n| C | D |',
+    )
+
+    fireEvent.mouseDown(getHandle(), { clientX: 100 })
+    fireEvent.mouseMove(window, { clientX: 180 })
+    expect(container.querySelector('.block-editor__table')).toHaveClass(
+      'block-editor__table--fixed',
+    )
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.mouseUp(window)
+    expect(container.querySelector('.block-editor__table')).not.toHaveClass(
+      'block-editor__table--fixed',
+    )
+    expect(onChange).toHaveBeenLastCalledWith(
+      '| A | B |\n| --- | --- |\n| C | D |',
+    )
+  })
+})
+
+describe('表格样式', () => {
+  it('应支持自动/固定布局、宽度变量、64px 最小列宽与吸顶表头', () => {
+    const css = readFileSync('src/editor/blocks/table/table.css', 'utf8')
+    expect(css).toMatch(
+      /\.block-editor__table\s*\{[^}]*table-layout:\s*auto/s,
+    )
+    expect(css).toMatch(
+      /\.block-editor__table\s*\{[^}]*width:\s*max-content/s,
+    )
+    expect(css).toMatch(
+      /\.block-editor__table\s*\{[^}]*min-width:\s*var\(--mbk-table-width,\s*100%\)/s,
+    )
+    expect(css).toMatch(
+      /\.block-editor__table--fixed\s*\{[^}]*table-layout:\s*fixed[^}]*width:\s*var\(--mbk-table-width,\s*100%\)/s,
+    )
+    expect(css).toMatch(
+      /\.block-editor__table th,\s*\.block-editor__table td\s*\{[^}]*min-width:\s*64px/s,
+    )
+    expect(css).toMatch(
+      /\.block-editor__table:not\(\.block-editor__table--fixed\)\s+\.block-editor__editable\s*\{[^}]*max-width:\s*480px/s,
+    )
+    expect(css).toMatch(
+      /\.block-editor__table \.block-editor__editable\s*\{[^}]*overflow-wrap:\s*anywhere/s,
+    )
+    expect(css).toMatch(
+      /\.block-editor__table-scroll\s*\{[^}]*max-width:\s*100%[^}]*overflow-x:\s*auto[^}]*overflow-y:\s*auto[^}]*max-height:\s*var\(--mbk-table-max-height,\s*none\)/s,
+    )
+    expect(css).toMatch(
+      /\.block-editor__table tr:first-child th\s*\{[^}]*position:\s*sticky[^}]*top:\s*0/s,
     )
   })
 })

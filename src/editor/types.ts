@@ -38,6 +38,11 @@ export type DocumentEditorProps = {
   legacyImageFlow?: boolean
   placeholder?: string
   minHeight?: number
+  /** 表格整体宽度：数字按 px，字符串按 CSS 长度，默认 '100%'。
+   * 动态列宽表格把它作为最小宽度，内容超出时内部横向滚动。 */
+  tableWidth?: number | string
+  /** 表格区域最大高度（px），超出后内部纵向滚动，默认不限制 */
+  tableMaxHeight?: number
   className?: string
   colorSwatches?: ColorSwatches
   lockPageScroll?: boolean

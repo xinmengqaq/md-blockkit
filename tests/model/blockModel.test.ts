@@ -19,6 +19,10 @@ import {
   redoHistory,
   undoHistory,
 } from '@/model/history'
+import {
+  setTableColumnWidth,
+  setTableColumnWidths,
+} from '@/model/commands/table'
 
 describe('块状 Markdown 编辑器块模型', () => {
   let nextId = 0
@@ -68,5 +72,23 @@ describe('块状 Markdown 编辑器块模型', () => {
     const undone = undoHistory(history)
     expect(undone.present).toEqual([paragraph])
     expect(redoHistory(undone).present).toEqual(history.present)
+  })
+
+  it('批量列宽命令应补齐截断逻辑列并仅对有限正数取整、保留宽列', () => {
+    const table = createDefaultTableBlock()
+    const widths = setTableColumnWidths(table, [
+      720.4,
+      12.6,
+      Number.NaN,
+      900,
+    ])
+    expect(widths.columnWidths).toEqual(['720px', '64px', ''])
+    expect(setTableColumnWidths(table, [100]).columnWidths).toEqual([
+      '100px',
+      '',
+      '',
+    ])
+    expect(setTableColumnWidth(table, 0, 10).columnWidths[0]).toBe('64px')
+    expect(setTableColumnWidth(table, 0, 900).columnWidths[0]).toBe('640px')
   })
 })

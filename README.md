@@ -101,7 +101,7 @@ await preloadCodeLanguages(['ts', 'python'])
 - **右键菜单**：选中文字后在选区内或附近安全边距内右键打开文字菜单（格式、链接、颜色、剪切/复制/粘贴）；单元格可通过单击空白区域或双击选中，右键单元格会保留或建立单元格选中态并打开跟随鼠标位置的表格菜单（单元格选中态与文字选区同时存在时优先表格菜单）；右键块会先选中该块并打开块菜单，常用动作按使用频率排在顶部。代码块保留浏览器原生右键菜单。
 - **阅读与图片**：可切换阅读模式隐藏编辑控件；阅读时仍可复制文字和代码、点击链接、展开详情、横向滚动表格和查看大图。图片和表格支持原地调整。
 - **文件与图片**：[导入 Markdown](#导入-markdown) 前预览将发生的转换；粘贴或拖入图片后，可调整宽度、对齐、替代文本和裁剪范围。
-- **宽屏嵌入**：宽表格在自身区域内横向滚动，长代码行自动换行，不撑宽宿主页面；多个编辑器可在同一页面独立使用。
+- **宽屏嵌入**：表格列宽默认按内容分配，空间不足时在自身区域内横向滚动而非压缩列宽；长代码行自动换行，不撑宽宿主页面；多个编辑器可在同一页面独立使用。
 - **宿主接口**：通过 `ref` 读取文档与选区快照、插入纯文本并显示光标装饰；支持编辑事件与快捷键定制。
 
 ## 组件参数
@@ -169,6 +169,8 @@ await preloadCodeLanguages(['ts', 'python'])
 | `lockPageScroll` | 默认 `true`。设为 `false` 时由宿主自行管理弹窗滚动锁 |
 | `legacyPaste` | 默认 `false`。设为 `true` 恢复旧版文本粘贴规则 |
 | `legacyImageFlow` | 默认 `false`。设为 `true` 恢复插入前裁剪或确认的旧图片流程 |
+| `tableWidth` | 表格整体宽度，数字按 px、字符串按 CSS 长度，默认 `'100%'`；动态列宽表格将其作为最小宽度，内容超出时在表格区域内横向滚动 |
+| `tableMaxHeight` | 表格区域最大高度（px），超出后内部纵向滚动，有表头时首行吸顶；不传时不限制高度 |
 
 <details>
 <summary>从旧版本升级：两个回退开关分别改变什么？</summary>
@@ -431,7 +433,7 @@ export function App() {
 }
 ```
 
-排版可覆盖 `--mbk-paragraph-font-size`、`--mbk-paragraph-line-height`、`--mbk-h1-font-size` 至 `--mbk-h4-font-size` 及对应 `line-height`、`--mbk-heading-margin`、`--mbk-block-padding`、`--mbk-quote-border`、`--mbk-table-cell-padding`。选中效果使用 `--mbk-selection-bg` 和 `--mbk-selection-outline`；块柄、工具条和浮层分别使用 `--mbk-handle-*`、`--mbk-utility-*`、`--mbk-toolbar-*`、`--mbk-modal-*`、`--mbk-toast-*`、`--mbk-viewer-*`、`--mbk-crop-*`。
+排版可覆盖 `--mbk-paragraph-font-size`、`--mbk-paragraph-line-height`、`--mbk-h1-font-size` 至 `--mbk-h4-font-size` 及对应 `line-height`、`--mbk-heading-margin`、`--mbk-block-padding`、`--mbk-quote-border`、`--mbk-table-cell-padding`、`--mbk-table-width`、`--mbk-table-max-height`。选中效果使用 `--mbk-selection-bg` 和 `--mbk-selection-outline`；块柄、工具条和浮层分别使用 `--mbk-handle-*`、`--mbk-utility-*`、`--mbk-toolbar-*`、`--mbk-modal-*`、`--mbk-toast-*`、`--mbk-viewer-*`、`--mbk-crop-*`。
 
 稳定样式钩子：`.block-editor`、`.block-editor--reading`、`.block-editor--readonly`、`.block-editor__utility-bar`、`.block-editor__block[data-selected="true"]`、`.block-editor__block-handle[aria-expanded]`、`.block-editor__code-expand[aria-expanded]` 和 `.block-editor__caret-decoration`。其他内部结构及父子层级可能调整。
 

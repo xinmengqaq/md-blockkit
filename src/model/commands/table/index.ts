@@ -6,6 +6,7 @@ export {
   insertTableColumn,
   insertTableRow,
   setTableColumnWidth,
+  setTableColumnWidths,
 } from './structure'
 export {
   clearTableCells,

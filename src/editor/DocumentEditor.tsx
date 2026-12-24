@@ -37,6 +37,8 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
   legacyImageFlow = false,
   placeholder = '输入正文',
   minHeight,
+  tableWidth,
+  tableMaxHeight,
   className,
   colorSwatches,
   onSaveShortcut,
@@ -143,6 +145,8 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
         imageUpload={imageUpload}
         interactions={interactions}
         minHeight={minHeight}
+        tableWidth={tableWidth}
+        tableMaxHeight={tableMaxHeight}
         model={model}
         onCaretDecorationAutoHide={editorApi.onCaretDecorationAutoHide}
         onKeyDownCapture={handleKeyDownCapture}

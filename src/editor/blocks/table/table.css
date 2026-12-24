@@ -8,20 +8,28 @@
 .block-editor__table-scroll {
   max-width: 100%;
   overflow-x: auto;
-  overflow-y: hidden;
+  overflow-y: auto;
+  max-height: var(--mbk-table-max-height, none);
 }
 
 .block-editor__table {
   border-collapse: collapse;
-  min-width: 100%;
+  table-layout: auto;
+  width: max-content;
+  min-width: var(--mbk-table-width, 100%);
+}
+
+.block-editor__table--fixed {
   table-layout: fixed;
+  width: var(--mbk-table-width, 100%);
+  min-width: min(100%, var(--mbk-table-width, 100%));
 }
 
 .block-editor__table th,
 .block-editor__table td {
   border: 1px solid var(--mbk-color-border-strong);
   height: 48px;
-  min-width: 120px;
+  min-width: 64px;
   padding: var(--mbk-table-cell-padding);
   position: relative;
   vertical-align: top;
@@ -32,13 +40,25 @@
   font-weight: 620;
 }
 
+.block-editor__table tr:first-child th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
 .block-editor__table .block-editor__editable {
   display: inline-block;
   line-height: 1.7;
-  max-width: calc(100% - 20px);
+  max-width: 100%;
   min-height: 1.7em;
   min-width: 1.5em;
+  overflow-wrap: anywhere;
   vertical-align: top;
+}
+
+.block-editor__table:not(.block-editor__table--fixed)
+  .block-editor__editable {
+  max-width: 480px;
 }
 
 .block-editor--reading .block-editor__table .block-editor__editable:empty {
@@ -131,6 +151,7 @@
 
 .block-editor__table-resize-controls {
   inset: 14px;
+  overflow: hidden;
   pointer-events: none;
   position: absolute;
 }

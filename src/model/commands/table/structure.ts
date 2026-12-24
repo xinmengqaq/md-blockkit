@@ -144,6 +144,23 @@ export const setTableColumnWidth = (
   const columns = getTableDimensions(table).columns
   if (columnIndex < 0 || columnIndex >= columns) return table
   const widths = normalizeColumnWidths(table.columnWidths, columns)
-  widths[columnIndex] = `${Math.max(80, Math.min(640, Math.round(width)))}px`
+  widths[columnIndex] = `${Math.max(64, Math.min(640, Math.round(width)))}px`
   return { ...table, columnWidths: widths }
+}
+
+export const setTableColumnWidths = (
+  table: TableBlock,
+  widths: number[],
+): TableBlock => {
+  const columns = getTableDimensions(table).columns
+  return {
+    ...table,
+    columnWidths: Array.from({ length: columns }, (_, index) => {
+      const width = widths[index]
+      if (typeof width !== 'number' || !Number.isFinite(width) || width <= 0) {
+        return ''
+      }
+      return `${Math.max(64, Math.round(width))}px`
+    }),
+  }
 }

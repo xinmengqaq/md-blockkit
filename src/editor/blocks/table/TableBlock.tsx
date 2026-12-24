@@ -189,6 +189,13 @@ const TableBlockComponent = ({
   )
   const areas = useMemo(() => getTableCellAreas(block), [block])
   const dimensions = useMemo(() => getTableDimensions(block), [block])
+  const allColumnsExplicit = useMemo(
+    () =>
+      Array.from({ length: dimensions.columns }, (_, index) =>
+        Boolean(block.columnWidths[index]?.trim()),
+      ).every(Boolean),
+    [block.columnWidths, dimensions.columns],
+  )
   const activeArea =
     areas.find((area) => area.cell.id === selection.activeId) ?? areas[0]
   const activeCell = activeArea?.cell
@@ -695,8 +702,14 @@ const TableBlockComponent = ({
       }}
     >
       <div ref={scrollRef} className="block-editor__table-scroll">
-        <table className="block-editor__table">
-          {block.columnWidths.some(Boolean) ? (
+        <table
+          className={
+            allColumnsExplicit
+              ? 'block-editor__table block-editor__table--fixed'
+              : 'block-editor__table'
+          }
+        >
+          {allColumnsExplicit ? (
             <colgroup>
               {Array.from({ length: dimensions.columns }, (_, index) => {
                 const width = block.columnWidths[index]
@@ -867,13 +880,17 @@ const TableBlockComponent = ({
                   aria-disabled={disabled || undefined}
                   aria-label={text.table.resizeColumn(index + 1)}
                   aria-valuenow={width}
-                  aria-valuemin={80}
+                  aria-valuemin={64}
                   aria-valuemax={640}
                   onKeyDown={(event) => {
                     if (locked || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
                     event.preventDefault()
                     event.stopPropagation()
-                    adjustColumn(index, width + (event.key === 'ArrowLeft' ? -10 : 10))
+                    adjustColumn(
+                      index,
+                      width + (event.key === 'ArrowLeft' ? -10 : 10),
+                      columnWidthsRef.current,
+                    )
                   }}
                   aria-orientation="vertical"
                   className="block-editor__table-resize-handle"
@@ -894,6 +911,7 @@ const TableBlockComponent = ({
                       index,
                       event.clientX,
                       width,
+                      columnWidthsRef.current,
                     )
                   }}
                 />

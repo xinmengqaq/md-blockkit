@@ -97,4 +97,6 @@
   --mbk-toolbar-box-shadow: 0 8px 24px rgb(43 42 40 / 12%);
   --mbk-toolbar-padding: 4px 6px;
   --mbk-table-cell-padding: 10px 12px;
+  --mbk-table-width: 100%;
+  --mbk-table-max-height: none;
 }

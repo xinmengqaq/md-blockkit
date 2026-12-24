@@ -1,5 +1,6 @@
 import { text } from '@/text'
 import {
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type RefObject,
@@ -42,6 +43,8 @@ type BlockEditorSurfaceProps = Pick<
   | 'disabled'
   | 'placeholder'
   | 'minHeight'
+  | 'tableWidth'
+  | 'tableMaxHeight'
   | 'className'
   | 'validateFile'
   | 'showShortcutMenu'
@@ -88,6 +91,8 @@ export const BlockEditorSurface = ({
   disabled = false,
   placeholder = '输入正文',
   minHeight,
+  tableWidth,
+  tableMaxHeight,
   className,
   validateFile,
   model,
@@ -249,6 +254,32 @@ export const BlockEditorSurface = ({
     model.selectBlocks(blockIds, blockIds.at(-1) ?? null)
   }
 
+  const tableWidthValue =
+    typeof tableWidth === 'number'
+      ? Number.isFinite(tableWidth) && tableWidth > 0
+        ? `${tableWidth}px`
+        : undefined
+      : typeof tableWidth === 'string' && tableWidth.trim()
+        ? tableWidth.trim()
+        : undefined
+  const tableMaxHeightValue =
+    typeof tableMaxHeight === 'number' &&
+    Number.isFinite(tableMaxHeight) &&
+    tableMaxHeight > 0
+      ? `${tableMaxHeight}px`
+      : undefined
+  const rootStyle =
+    tableWidthValue === undefined && tableMaxHeightValue === undefined
+      ? undefined
+      : ({
+          ...(tableWidthValue === undefined
+            ? {}
+            : { '--mbk-table-width': tableWidthValue }),
+          ...(tableMaxHeightValue === undefined
+            ? {}
+            : { '--mbk-table-max-height': tableMaxHeightValue }),
+        } as CSSProperties)
+
   return (
     <div
       ref={model.editorRef}
@@ -260,6 +291,7 @@ export const BlockEditorSurface = ({
         blockDrag.dragging && 'block-editor--block-dragging',
         className,
       )}
+      style={rootStyle}
       {...imageDrop.dropHandlers}
       onBlur={(event) => {
         const editor = event.currentTarget
