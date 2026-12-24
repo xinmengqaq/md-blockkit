@@ -3,23 +3,6 @@ import {
   useFloating,
 } from '@floating-ui/react-dom'
 import {
-  Bold,
-  ChevronRight,
-  Code2,
-  Copy,
-  CopyPlus,
-  ClipboardPaste,
-  ImageOff,
-  ImageUp,
-  Italic,
-  Move,
-  Repeat,
-  Scissors,
-  Strikethrough,
-  Trash2,
-  Underline,
-} from 'lucide-react'
-import {
   type KeyboardEvent,
   useEffect,
   useMemo,
@@ -30,13 +13,12 @@ import {
 import { isComposingKeyboardEvent } from '@/composition'
 import { useEnterMotion } from '@/motion'
 import { isBlockEmpty } from '@/model/blockModel'
-import type { BulkInlineFormat } from '@/model/commands'
 import { canConvertSelectedBlocks } from '@/model/conversion'
 import type { BlockEditorInteractions } from '../useBlockEditorInteractions'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import type { BlockContextMenuState } from '../interactions/useEditorContextMenus'
 import type { EditorImageUpload } from '../interactions/useEditorImageUpload'
-import { text } from '../text'
+import { BlockMenuPanel } from './BlockMenuPanel'
 import { blockTypeActions } from './blockTypeActions'
 import {
   activateMenuButton,
@@ -47,6 +29,10 @@ import {
   contextMenuMiddleware,
   submenuMiddleware,
 } from './menuPositioning'
+import {
+  SelectionMenuPanel,
+  type ContextSubmenuKey as SubmenuKey,
+} from './SelectionMenuPanel'
 
 type BlockContextMenuProps = {
   menu: BlockContextMenuState
@@ -54,20 +40,6 @@ type BlockContextMenuProps = {
   interactions: BlockEditorInteractions
   imageUpload: EditorImageUpload
 }
-
-type SubmenuKey = 'convert' | 'format'
-
-const bulkFormatActions = [
-  { tag: 'strong', label: text.textMenu.bold, icon: Bold },
-  { tag: 'em', label: text.textMenu.italic, icon: Italic },
-  { tag: 'u', label: text.textMenu.underline, icon: Underline },
-  { tag: 'del', label: text.textMenu.strikethrough, icon: Strikethrough },
-  { tag: 'code', label: text.textMenu.inlineCode, icon: Code2 },
-] satisfies Array<{
-  tag: BulkInlineFormat
-  label: string
-  icon: typeof Bold
-}>
 
 export const BlockContextMenu = ({
   menu,
@@ -309,6 +281,18 @@ export const BlockContextMenu = ({
           })
       : []
 
+  const setMenuElement = (element: HTMLDivElement | null) => {
+    menuRef.current = element
+    menuMotionRef.current = element
+    refs.setFloating(element)
+  }
+
+  const setSubmenuElement = (element: HTMLDivElement | null) => {
+    submenuRef.current = element
+    submenuMotionRef.current = element
+    submenuFloating.refs.setFloating(element)
+  }
+
   if (menu.kind === 'block') {
     if (!block) return null
     const blockEmpty = isBlockEmpty(block)
@@ -317,162 +301,48 @@ export const BlockContextMenu = ({
     const showImagePlaceholderActions =
       block.type === 'image' && blockEmpty
     return (
-      <div
-        ref={(element) => {
-          menuRef.current = element
-          menuMotionRef.current = element
-          refs.setFloating(element)
-        }}
-        aria-label={text.contextMenu.blockLabel}
-        className={`block-editor__context-menu block-editor__context-menu--block${hasFrequentActions ? ' block-editor__context-menu--grid' : ''}`}
-        role="menu"
-        style={floatingStyles}
+      <BlockMenuPanel
+        frequentActions={frequentActions}
+        hasFrequentActions={hasFrequentActions}
+        disableCutCopy={disableCutCopy}
+        disableDelete={disableDelete}
+        showImagePlaceholderActions={showImagePlaceholderActions}
+        floatingStyles={floatingStyles}
+        setMenuElement={setMenuElement}
         onKeyDown={handleMainKeyDown}
-      >
-        {hasFrequentActions ? (
-          <>
-            <div
-              aria-label={text.contextMenu.frequent}
-              className="block-editor__context-section"
-              role="group"
-            >
-              <div className="block-editor__context-title">
-                {text.contextMenu.frequent}
-              </div>
-              <div className="block-editor__context-grid">
-                {frequentActions.map((action) => {
-                  const Icon = action.icon
-                  return (
-                    <button
-                      key={action.id}
-                      aria-label={action.label}
-                      className="block-editor__context-grid-item"
-                      data-action-id={action.id}
-                      role="menuitem"
-                      title={action.label}
-                      type="button"
-                      onClick={() => runAction(action.id)}
-                    >
-                      <Icon aria-hidden="true" />
-                      <span>{action.shortLabel}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-            <div className="block-editor__menu-separator" role="separator" />
-          </>
-        ) : null}
-        <button
-          aria-label={text.contextMenu.cut}
-          className="block-editor__menu-item"
-          disabled={disableCutCopy}
-          role="menuitem"
-          title={text.contextMenu.cut}
-          type="button"
-          onClick={() => {
-            void interactions.cutSelectedBlocks()
-            closeMenu()
-          }}
-        >
-          <Scissors aria-hidden="true" />
-          <span className="block-editor__menu-label">
-            {text.contextMenu.cut}
-          </span>
-        </button>
-        <button
-          aria-label={text.contextMenu.copy}
-          className="block-editor__menu-item"
-          disabled={disableCutCopy}
-          role="menuitem"
-          title={text.contextMenu.copy}
-          type="button"
-          onClick={() => {
-            void interactions.copySelectedBlocks()
-            closeMenu()
-          }}
-        >
-          <Copy aria-hidden="true" />
-          <span className="block-editor__menu-label">
-            {text.contextMenu.copy}
-          </span>
-        </button>
-        <button
-          aria-label={text.contextMenu.paste}
-          className="block-editor__menu-item"
-          role="menuitem"
-          title={text.contextMenu.paste}
-          type="button"
-          onClick={() => {
-            const targetId = block.id
-            closeMenu()
-            void interactions.pasteBlocksFromClipboard(targetId)
-          }}
-        >
-          <ClipboardPaste aria-hidden="true" />
-          <span className="block-editor__menu-label">
-            {text.contextMenu.paste}
-          </span>
-        </button>
-        <button
-          aria-label={text.contextMenu.delete}
-          className="block-editor__menu-item block-editor__toolbar-danger"
-          disabled={disableDelete}
-          role="menuitem"
-          title={text.contextMenu.delete}
-          type="button"
-          onClick={() => {
-            closeMenu()
-            if (block.type === 'image') {
-              imageUpload.setRemoveBlock(block)
-            } else {
-              model.deleteToolbarBlock(block.id)
-            }
-          }}
-        >
-          <Trash2 aria-hidden="true" />
-          <span className="block-editor__menu-label">
-            {text.contextMenu.delete}
-          </span>
-        </button>
-        {showImagePlaceholderActions ? (
-          <>
-            <div className="block-editor__menu-separator" role="separator" />
-            <button
-              aria-label={text.contextMenu.replaceImage}
-              className="block-editor__menu-item"
-              role="menuitem"
-              title={text.contextMenu.replaceImage}
-              type="button"
-              onClick={() => {
-                closeMenu()
-                imageUpload.openReplace(block.id)
-              }}
-            >
-              <ImageUp aria-hidden="true" />
-              <span className="block-editor__menu-label">
-                {text.contextMenu.replaceImage}
-              </span>
-            </button>
-            <button
-              aria-label={text.contextMenu.removeImage}
-              className="block-editor__menu-item"
-              role="menuitem"
-              title={text.contextMenu.removeImage}
-              type="button"
-              onClick={() => {
-                closeMenu()
-                imageUpload.setRemoveBlock(block)
-              }}
-            >
-              <ImageOff aria-hidden="true" />
-              <span className="block-editor__menu-label">
-                {text.contextMenu.removeImage}
-              </span>
-            </button>
-          </>
-        ) : null}
-      </div>
+        onAction={runAction}
+        onCut={() => {
+          void interactions.cutSelectedBlocks()
+          closeMenu()
+        }}
+        onCopy={() => {
+          void interactions.copySelectedBlocks()
+          closeMenu()
+        }}
+        onPaste={() => {
+          const targetId = block.id
+          closeMenu()
+          void interactions.pasteBlocksFromClipboard(targetId)
+        }}
+        onDelete={() => {
+          closeMenu()
+          if (block.type === 'image') {
+            imageUpload.setRemoveBlock(block)
+          } else {
+            model.deleteToolbarBlock(block.id)
+          }
+        }}
+        onReplaceImage={() => {
+          closeMenu()
+          imageUpload.openReplace(block.id)
+        }}
+        onRemoveImage={() => {
+          closeMenu()
+          if (block.type === 'image') {
+            imageUpload.setRemoveBlock(block)
+          }
+        }}
+      />
     )
   }
 
@@ -480,217 +350,46 @@ export const BlockContextMenu = ({
 
   const convertDisabled = conversionOptions.length === 0
   return (
-    <>
-      <div
-        ref={(element) => {
-          menuRef.current = element
-          menuMotionRef.current = element
-          refs.setFloating(element)
-        }}
-        aria-label={text.contextMenu.selectionLabel}
-        className="block-editor__context-menu block-editor__context-menu--selection"
-        role="menu"
-        style={floatingStyles}
-        onKeyDown={handleMainKeyDown}
-      >
-        <button
-          aria-label={text.contextMenu.cut}
-          className="block-editor__menu-item"
-          role="menuitem"
-          title={text.contextMenu.cut}
-          type="button"
-          onClick={() => {
-            void interactions.cutSelectedBlocks()
-            closeMenu()
-          }}
-        >
-          <Scissors aria-hidden="true" />
-          <span className="block-editor__menu-label">
-            {text.contextMenu.cut}
-          </span>
-        </button>
-        <button
-          aria-label={text.contextMenu.copy}
-          className="block-editor__menu-item"
-          role="menuitem"
-          title={text.contextMenu.copy}
-          type="button"
-          onClick={() => {
-            void interactions.copySelectedBlocks()
-            closeMenu()
-          }}
-        >
-          <Copy aria-hidden="true" />
-          <span className="block-editor__menu-label">
-            {text.contextMenu.copy}
-          </span>
-        </button>
-        <button
-          aria-label={text.contextMenu.duplicate}
-          className="block-editor__menu-item"
-          role="menuitem"
-          title={text.contextMenu.duplicate}
-          type="button"
-          onClick={() => runAction('block:duplicate')}
-        >
-          <CopyPlus aria-hidden="true" />
-          <span className="block-editor__menu-label">
-            {text.contextMenu.duplicate}
-          </span>
-        </button>
-        <button
-          aria-label={text.contextMenu.move}
-          className="block-editor__menu-item"
-          role="menuitem"
-          title={text.contextMenu.move}
-          type="button"
-          onClick={() => {
-            closeMenu()
-            model.beginMove()
-          }}
-        >
-          <Move aria-hidden="true" />
-          <span className="block-editor__menu-label">
-            {text.contextMenu.move}
-          </span>
-        </button>
-        <button
-          aria-expanded={submenu === 'convert'}
-          aria-haspopup="menu"
-          aria-label={text.contextMenu.convert}
-          className="block-editor__menu-item"
-          data-submenu-trigger="convert"
-          disabled={convertDisabled}
-          role="menuitem"
-          title={
-            convertDisabled
-              ? text.selection.convertUnavailable
-              : text.contextMenu.convert
-          }
-          type="button"
-          onClick={(event) => toggleSubmenu('convert', event.currentTarget)}
-        >
-          <Repeat aria-hidden="true" />
-          <span className="block-editor__menu-label">
-            {text.contextMenu.convert}
-          </span>
-          <ChevronRight
-            aria-hidden="true"
-            className="block-editor__menu-chevron"
-          />
-        </button>
-        <button
-          aria-expanded={submenu === 'format'}
-          aria-haspopup="menu"
-          aria-label={text.contextMenu.format}
-          className="block-editor__menu-item"
-          data-submenu-trigger="format"
-          role="menuitem"
-          title={text.contextMenu.format}
-          type="button"
-          onClick={(event) => toggleSubmenu('format', event.currentTarget)}
-        >
-          <Bold aria-hidden="true" />
-          <span className="block-editor__menu-label">
-            {text.contextMenu.format}
-          </span>
-          <ChevronRight
-            aria-hidden="true"
-            className="block-editor__menu-chevron"
-          />
-        </button>
-        <div className="block-editor__menu-separator" role="separator" />
-        <button
-          aria-label={text.contextMenu.delete}
-          className="block-editor__menu-item block-editor__toolbar-danger"
-          role="menuitem"
-          title={text.contextMenu.delete}
-          type="button"
-          onClick={() => {
-            closeMenu()
-            model.deleteSelectedBlocks()
-          }}
-        >
-          <Trash2 aria-hidden="true" />
-          <span className="block-editor__menu-label">
-            {text.contextMenu.delete}
-          </span>
-        </button>
-      </div>
-      {submenu ? (
-        <div
-          ref={(element) => {
-            submenuRef.current = element
-            submenuMotionRef.current = element
-            submenuFloating.refs.setFloating(element)
-          }}
-          aria-label={
-            submenu === 'convert'
-              ? text.contextMenu.convertMenu
-              : text.contextMenu.formatMenu
-          }
-          className="block-editor__context-menu block-editor__context-submenu"
-          role="menu"
-          style={submenuFloating.floatingStyles}
-          onKeyDown={handleSubmenuKeyDown}
-        >
-          {submenu === 'convert'
-            ? conversionOptions.map(({ action, support }) => {
-                const Icon = action.icon
-                const reason = support.allowed
-                  ? null
-                  : text.conversionReasons[support.reason]
-                return (
-                  <button
-                    key={action.id}
-                    aria-label={action.label}
-                    className="block-editor__menu-item"
-                    disabled={!support.allowed}
-                    role="menuitem"
-                    title={reason ?? action.label}
-                    type="button"
-                    onClick={() => {
-                      void dispatchAction(
-                        action.id,
-                        { scope: 'selection', selectedBlockIds: selectedIds },
-                      )
-                      closeMenu()
-                    }}
-                  >
-                    <Icon aria-hidden="true" />
-                    <span className="block-editor__menu-label">
-                      {action.label}
-                    </span>
-                  </button>
-                )
-              })
-            : null}
-          {submenu === 'format'
-            ? bulkFormatActions.map((action) => {
-                const Icon = action.icon
-                return (
-                  <button
-                    key={action.tag}
-                    aria-label={action.label}
-                    className="block-editor__menu-item"
-                    role="menuitem"
-                    title={action.label}
-                    type="button"
-                    onClick={() => {
-                      model.formatSelected(action.tag)
-                      closeMenu()
-                    }}
-                  >
-                    <Icon aria-hidden="true" />
-                    <span className="block-editor__menu-label">
-                      {action.label}
-                    </span>
-                  </button>
-                )
-              })
-            : null}
-        </div>
-      ) : null}
-    </>
+    <SelectionMenuPanel
+      conversionOptions={conversionOptions}
+      submenu={submenu}
+      convertDisabled={convertDisabled}
+      floatingStyles={floatingStyles}
+      submenuFloatingStyles={submenuFloating.floatingStyles}
+      setMenuElement={setMenuElement}
+      setSubmenuElement={setSubmenuElement}
+      onKeyDown={handleMainKeyDown}
+      onSubmenuKeyDown={handleSubmenuKeyDown}
+      onCut={() => {
+        void interactions.cutSelectedBlocks()
+        closeMenu()
+      }}
+      onCopy={() => {
+        void interactions.copySelectedBlocks()
+        closeMenu()
+      }}
+      onDuplicate={() => runAction('block:duplicate')}
+      onMove={() => {
+        closeMenu()
+        model.beginMove()
+      }}
+      onToggleConvert={(trigger) => toggleSubmenu('convert', trigger)}
+      onToggleFormat={(trigger) => toggleSubmenu('format', trigger)}
+      onDelete={() => {
+        closeMenu()
+        model.deleteSelectedBlocks()
+      }}
+      onConvert={(actionId) => {
+        void dispatchAction(actionId, {
+          scope: 'selection',
+          selectedBlockIds: selectedIds,
+        })
+        closeMenu()
+      }}
+      onFormat={(tag) => {
+        model.formatSelected(tag)
+        closeMenu()
+      }}
+    />
   )
 }

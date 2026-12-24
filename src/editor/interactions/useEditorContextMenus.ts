@@ -5,7 +5,6 @@ import {
   useCallback,
   useEffect,
   useRef,
-  useState,
 } from 'react'
 
 import {
@@ -22,11 +21,15 @@ import {
   setSelectionLink,
   setSelectionStyle,
   toggleInlineTag,
-  type InlineFormatState,
   type InlineFormatTag,
 } from '../selection/inlineFormat'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import { getClipboardPaste, readClipboardSource } from './clipboard'
+import {
+  codeNativeContextMenuSelector,
+  contextMenuInteractiveSelector,
+  resolveBlockReturnFocus,
+} from './contextMenuTypes'
 import {
   deleteSelectionContents,
   getSelectionClipboardPayload,
@@ -34,38 +37,15 @@ import {
   replaceSelectionWithPlainText,
   writeTextToClipboard,
 } from './textClipboard'
+import { useContextMenuState } from './useContextMenuState'
 import { insertBlocksAfter, replaceSelectedBlocks } from './usePasteBlocks'
 
-export type TextContextMenuState = {
-  kind: 'text'
-  x: number
-  y: number
-  selection: EditorSelection
-  formats: InlineFormatState
-  returnFocus: HTMLElement | null
-}
-
-export type BlockContextMenuState =
-  | {
-      kind: 'block'
-      x: number
-      y: number
-      blockId: string
-      returnFocus: HTMLElement | null
-    }
-  | {
-      kind: 'selection'
-      x: number
-      y: number
-      returnFocus: HTMLElement | null
-    }
-
-export type EditorContextMenuState = TextContextMenuState | BlockContextMenuState
-
-export type DismissContextMenuOptions = {
-  keepSelection?: boolean
-  restoreFocus?: boolean
-}
+export type {
+  BlockContextMenuState,
+  DismissContextMenuOptions,
+  EditorContextMenuState,
+  TextContextMenuState,
+} from './contextMenuTypes'
 
 type EditorContextMenusOptions = {
   model: BlockEditorModel
@@ -76,54 +56,6 @@ type EditorContextMenusOptions = {
   cutSelectedBlocks: () => void | Promise<void>
 }
 
-const contextMenuInteractiveSelector = [
-  '.block-editor__context-menu',
-  '.block-editor__block-menu',
-  '.block-editor__block-toolbar',
-  '.block-editor__block-handle',
-  '.block-editor__insert-menu',
-  '.block-editor__insert-button',
-  '.block-editor__selection-toolbar',
-  '.block-editor__image-toolbar',
-  '.block-editor__table-menu',
-  '.block-editor__utility-bar',
-  '.block-editor__shortcut-drawer',
-].join(', ')
-
-const codeNativeContextMenuSelector = [
-  '.block-editor__code-viewport',
-  '.block-editor__code-input',
-  '.block-editor__code-highlight',
-  '.block-editor__code-textarea',
-].join(', ')
-
-const findBlockElement = (editor: HTMLElement, blockId: string) =>
-  Array.from(editor.querySelectorAll<HTMLElement>('[data-block-id]')).find(
-    (element) => element.dataset.blockId === blockId,
-  )
-
-const resolveBlockReturnFocus = (
-  editor: HTMLElement,
-  blockId: string,
-  target: Element,
-): HTMLElement | null => {
-  const active = document.activeElement
-  if (
-    active instanceof HTMLElement &&
-    active !== document.body &&
-    editor.contains(active)
-  ) {
-    return active
-  }
-  const block =
-    findBlockElement(editor, blockId) ??
-    target.closest<HTMLElement>('[data-block-id]')
-  const focusable = block?.querySelector<HTMLElement>(
-    '[data-editor-input], .block-editor__code-textarea, [data-block-focus-target], button',
-  )
-  return focusable ?? block ?? null
-}
-
 export const useEditorContextMenus = ({
   onRequestLink,
   model,
@@ -132,87 +64,17 @@ export const useEditorContextMenus = ({
   copySelectedBlocks,
   cutSelectedBlocks,
 }: EditorContextMenusOptions) => {
-  const [contextMenu, setContextMenuState] =
-    useState<EditorContextMenuState | null>(null)
-  const contextMenuRef = useRef<EditorContextMenuState | null>(null)
-  const textSelectionRef = useRef<EditorSelection | null>(null)
-
-  const updateContextMenu = useCallback(
-    (next: EditorContextMenuState | null) => {
-      contextMenuRef.current = next
-      setContextMenuState(next)
-    },
-    [],
-  )
-
-  const isContextMenuOpen = useCallback(
-    () => contextMenuRef.current !== null,
-    [],
-  )
-
-  useEffect(() => {
-    if (readOnly || disabled) return
-    const updateTextSelection = () => {
-      textSelectionRef.current = getEditorSelection(model.editorRef.current)
-    }
-    document.addEventListener('selectionchange', updateTextSelection)
-    return () =>
-      document.removeEventListener('selectionchange', updateTextSelection)
-  }, [disabled, model, readOnly])
-
-  const clearBrowserSelection = useCallback(() => {
-    window.getSelection()?.removeAllRanges()
-    textSelectionRef.current = null
-  }, [])
-
-  const restoreTextSelection = useCallback((selection: EditorSelection) => {
-    const resolved = resolveEditorSelection(selection)
-    if (!resolved.editable.isConnected) return
-    resolved.editable.focus()
-    const browserSelection = window.getSelection()
-    browserSelection?.removeAllRanges()
-    browserSelection?.addRange(resolved.range)
-  }, [])
-
-  const dismissContextMenu = useCallback(
-    (options: DismissContextMenuOptions = {}) => {
-      const current = contextMenuRef.current
-      updateContextMenu(null)
-      const keepSelection = options.keepSelection ?? false
-      if (!keepSelection) {
-        clearBrowserSelection()
-      }
-      if (!options.restoreFocus) return
-      if (current?.kind === 'text') {
-        if (keepSelection) restoreTextSelection(current.selection)
-        return
-      }
-      if (current?.returnFocus?.isConnected) {
-        current.returnFocus.focus()
-      }
-    },
-    [clearBrowserSelection, restoreTextSelection, updateContextMenu],
-  )
-
-  useEffect(() => {
-    if (!readOnly && !disabled) return
-    dismissContextMenu()
-  }, [disabled, dismissContextMenu, readOnly])
-
-  const showTextMenu = useCallback(
-    (selection: EditorSelection, x: number, y: number) => {
-      const next: TextContextMenuState = {
-        kind: 'text',
-        x,
-        y,
-        selection,
-        formats: getInlineFormatState(selection),
-        returnFocus: selection.editable,
-      }
-      updateContextMenu(next)
-    },
-    [updateContextMenu],
-  )
+  const {
+    contextMenu,
+    contextMenuRef,
+    textSelectionRef,
+    updateContextMenu,
+    isContextMenuOpen,
+    clearBrowserSelection,
+    restoreTextSelection,
+    dismissContextMenu,
+    showTextMenu,
+  } = useContextMenuState({ model, readOnly, disabled })
 
   const handleContextMenu = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>) => {
