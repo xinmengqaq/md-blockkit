@@ -294,7 +294,11 @@ describe('段落边界删除与对象保护（W3）', () => {
 
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenLastCalledWith('甲')
-    expect(container.querySelectorAll('[data-editor-input]')).toHaveLength(1)
+    const merged = container.querySelectorAll<HTMLElement>(
+      '[data-editor-input]',
+    )
+    expect(merged).toHaveLength(1)
+    expect(getCaretOffset(merged[0])).toBe(1)
   })
 
   it('列表末项退出后生成段落并可继续输入，不触发段落合并', () => {

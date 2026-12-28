@@ -57,6 +57,7 @@ const cx = (...classes: Array<string | false | null | undefined>) =>
   classes.filter(Boolean).join(' ')
 
 type CodeLanguageMenuProps = {
+  anchorRef?: RefObject<HTMLElement | null>
   triggerRef: RefObject<HTMLButtonElement | null>
   menuId: string
   options: readonly CodeLanguageMenuOption[]
@@ -72,6 +73,7 @@ type CodeLanguageMenuProps = {
 }
 
 export const CodeLanguageMenu = ({
+  anchorRef,
   triggerRef,
   menuId,
   options,
@@ -93,9 +95,9 @@ export const CodeLanguageMenu = ({
   })
 
   useIsomorphicLayoutEffect(() => {
-    refs.setReference(triggerRef.current)
+    refs.setReference(anchorRef?.current ?? triggerRef.current)
     return () => refs.setReference(null)
-  }, [refs, triggerRef])
+  }, [anchorRef, refs, triggerRef])
 
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {

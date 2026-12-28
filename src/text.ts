@@ -154,6 +154,7 @@ export const text = {
   code: {
     languageLabel: '代码语言',
     languagePlaceholder: '语言',
+    languageMenuButtonLabel: '选择代码语言',
     languageOptionsLabel: '代码语言选项',
     plainLanguage: '纯文本',
     contentLabel: '代码内容',

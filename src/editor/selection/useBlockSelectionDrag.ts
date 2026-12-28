@@ -17,6 +17,7 @@ export type BlockSelectionRect = {
 type DragState = {
   startX: number
   startY: number
+  startTarget: HTMLElement
   active: boolean
 }
 
@@ -56,7 +57,10 @@ const isSelectionStart = (target: HTMLElement) =>
     ),
   )
 
-export const useBlockSelectionDrag = (enabled: boolean) => {
+export const useBlockSelectionDrag = (
+  enabled: boolean,
+  onBlankClick?: (target: HTMLElement) => void,
+) => {
   const dragRef = useRef<DragState | null>(null)
   const suppressClickRef = useRef(false)
   const [selectionRect, setSelectionRect] = useState<BlockSelectionRect | null>(
@@ -106,6 +110,7 @@ export const useBlockSelectionDrag = (enabled: boolean) => {
       dragRef.current = {
         startX: event.clientX,
         startY: event.clientY,
+        startTarget: target,
         active: false,
       }
       setSelectionRect(null)
@@ -124,9 +129,10 @@ export const useBlockSelectionDrag = (enabled: boolean) => {
       dragRef.current = null
       setSelectionRect(null)
       event.currentTarget.releasePointerCapture?.(event.pointerId)
+      if (!drag.active) onBlankClick?.(drag.startTarget)
       return selectedIds
     },
-    [updateSelection],
+    [onBlankClick, updateSelection],
   )
 
   const onPointerCancel = useCallback(() => {

@@ -103,6 +103,92 @@ describe('DocumentEditor', () => {
     expect(screen.getByLabelText('已选择 2 个块')).toHaveTextContent('2')
   })
 
+  it('从块内容空白处拖框应开始框选，不触发文字选择', () => {
+    const { container } = render(
+      <DocumentEditor value={'第一段\n\n第二段'} onChange={vi.fn()} />,
+    )
+    const editor = screen.getByLabelText('块状 Markdown 编辑器')
+    const blocks = container.querySelectorAll<HTMLElement>(
+      '.block-editor__block',
+    )
+    const firstContent = blocks[0].querySelector<HTMLElement>(
+      '.block-editor__block-content',
+    )!
+    vi.spyOn(blocks[0], 'getBoundingClientRect').mockReturnValue({
+      left: 20,
+      top: 20,
+      right: 220,
+      bottom: 60,
+      width: 200,
+      height: 40,
+      x: 20,
+      y: 20,
+      toJSON: () => undefined,
+    })
+
+    fireEvent.pointerDown(firstContent, {
+      button: 0,
+      clientX: 210,
+      clientY: 40,
+      pointerId: 1,
+    })
+    fireEvent.pointerMove(editor, {
+      clientX: 230,
+      clientY: 70,
+      pointerId: 1,
+    })
+    expect(
+      container.querySelector('.block-editor__selection-rect'),
+    ).toBeInTheDocument()
+    fireEvent.pointerUp(editor, {
+      clientX: 230,
+      clientY: 70,
+      pointerId: 1,
+    })
+    expect(container.querySelectorAll('.is-multi-selected')).toHaveLength(1)
+  })
+
+  it('点击块内容空白处应聚焦文本末尾而不是触发框选', () => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0)
+      return 0
+    })
+    const { container } = render(
+      <DocumentEditor value={'第一段\n\n第二段'} onChange={vi.fn()} />,
+    )
+    const editor = screen.getByLabelText('块状 Markdown 编辑器')
+    const firstBlock = container.querySelector<HTMLElement>(
+      '.block-editor__block',
+    )!
+    const firstContent = firstBlock.querySelector<HTMLElement>(
+      '.block-editor__block-content',
+    )!
+    const editable = firstContent.querySelector<HTMLElement>(
+      '[data-editor-input]',
+    )!
+
+    fireEvent.pointerDown(firstContent, {
+      button: 0,
+      clientX: 210,
+      clientY: 40,
+      pointerId: 1,
+    })
+    fireEvent.pointerUp(editor, {
+      clientX: 210,
+      clientY: 40,
+      pointerId: 1,
+    })
+
+    expect(document.activeElement).toBe(editable)
+    const selection = window.getSelection()!
+    const range = selection.getRangeAt(0)
+    expect(range.collapsed).toBe(true)
+    const before = document.createRange()
+    before.selectNodeContents(editable)
+    before.setEnd(range.startContainer, range.startOffset)
+    expect(before.toString()).toBe('第一段')
+  })
+
   it('批量删除应一次删除全部已选块', () => {
     const onChange = vi.fn()
     render(

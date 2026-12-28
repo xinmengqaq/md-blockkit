@@ -381,7 +381,7 @@ export const createEditorKeyboardHandlers = (
       ) {
         event.preventDefault()
         model.commit(removeBlock(current, blockId))
-        model.focusBlock(current[index - 1].id)
+        model.focusBlock(current[index - 1].id, 'end')
         return
       }
       if (

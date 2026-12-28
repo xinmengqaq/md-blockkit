@@ -149,6 +149,7 @@ const CodeBlockComponent = ({
   const copyTimerRef = useRef<number | null>(null)
   const focusRestoreTimerRef = useRef<number | null>(null)
   const languageTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const languageFieldRef = useRef<HTMLDivElement | null>(null)
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false)
   const [activeLanguageIndex, setActiveLanguageIndex] = useState(0)
   const [compositionDraft, setCompositionDraft] = useState<string | null>(null)
@@ -330,49 +331,69 @@ const CodeBlockComponent = ({
               {languageLabel}
             </span>
           ) : (
-            <button
-              ref={languageTriggerRef}
-              aria-activedescendant={
-                languageMenuOpen && languageOptions[activeLanguageIndex]
-                  ? `${languageMenuId}-option-${activeLanguageIndex}`
-                  : undefined
-              }
-              aria-controls={languageMenuOpen ? languageMenuId : undefined}
-              aria-expanded={languageMenuOpen}
-              aria-haspopup="listbox"
-              aria-label={text.code.languageLabel}
-              className={cx(
-                'block-editor__code-language',
-                'block-editor__code-language--trigger',
-                decoration?.triggerClassName,
-              )}
-              disabled={locked}
-              role="combobox"
-              title={languageLabel}
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation()
-                if (locked) return
-                if (languageMenuOpen) {
-                  closeLanguageMenu({ restoreFocus: true })
-                  return
-                }
-                event.currentTarget.focus({ preventScroll: true })
-                setActiveLanguageIndex(selectedIndex)
-                setLanguageMenuOpen(true)
-              }}
-              onKeyDown={handleLanguageTriggerKeyDown}
-              onMouseDown={(event) => event.stopPropagation()}
-              onPointerDown={(event) => event.stopPropagation()}
+            <div
+              ref={languageFieldRef}
+              className="block-editor__code-language-field"
             >
-              <span className="block-editor__code-language-label">
-                {languageLabel}
-              </span>
-              <ChevronDown
-                aria-hidden="true"
-                className="block-editor__code-language-chevron"
+              <input
+                aria-activedescendant={
+                  languageMenuOpen && languageOptions[activeLanguageIndex]
+                    ? `${languageMenuId}-option-${activeLanguageIndex}`
+                    : undefined
+                }
+                aria-controls={languageMenuOpen ? languageMenuId : undefined}
+                aria-expanded={languageMenuOpen}
+                aria-haspopup="listbox"
+                aria-label={text.code.languageLabel}
+                autoComplete="off"
+                className="block-editor__code-language"
+                disabled={locked}
+                placeholder={text.code.languagePlaceholder}
+                role="combobox"
+                spellCheck={false}
+                value={block.language ?? ''}
+                onChange={(event) => {
+                  if (locked) return
+                  onChange({
+                    ...block,
+                    language: event.target.value || undefined,
+                  })
+                }}
               />
-            </button>
+              <button
+                ref={languageTriggerRef}
+                aria-controls={languageMenuOpen ? languageMenuId : undefined}
+                aria-expanded={languageMenuOpen}
+                aria-haspopup="listbox"
+                aria-label={text.code.languageMenuButtonLabel}
+                className={cx(
+                  'block-editor__code-language--trigger',
+                  decoration?.triggerClassName,
+                )}
+                disabled={locked}
+                title={text.code.languageMenuButtonLabel}
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  if (locked) return
+                  if (languageMenuOpen) {
+                    closeLanguageMenu({ restoreFocus: true })
+                    return
+                  }
+                  event.currentTarget.focus({ preventScroll: true })
+                  setActiveLanguageIndex(selectedIndex)
+                  setLanguageMenuOpen(true)
+                }}
+                onKeyDown={handleLanguageTriggerKeyDown}
+                onMouseDown={(event) => event.stopPropagation()}
+                onPointerDown={(event) => event.stopPropagation()}
+              >
+                <ChevronDown
+                  aria-hidden="true"
+                  className="block-editor__code-language-chevron"
+                />
+              </button>
+            </div>
           )}
           {readingMode ? (
             <button
@@ -532,6 +553,7 @@ const CodeBlockComponent = ({
       {languageMenuOpen && !readingMode && !locked ? (
         <CodeLanguageMenu
           activeIndex={activeLanguageIndex}
+          anchorRef={languageFieldRef}
           decoration={decoration}
           keymap={keymap}
           menuId={languageMenuId}

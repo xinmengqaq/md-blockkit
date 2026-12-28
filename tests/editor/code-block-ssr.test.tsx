@@ -39,7 +39,7 @@ describe('CodeBlock 服务端渲染', () => {
     const beforePreload = renderToStaticMarkup(renderCodeBlock())
     expect(beforePreload).toContain('const a = 1')
     expect(beforePreload).toContain('role="combobox"')
-    expect(beforePreload).toContain('JavaScript')
+    expect(beforePreload).toContain('value="js"')
     expect(beforePreload).not.toContain('role="listbox"')
     expect(beforePreload).not.toContain('token')
 

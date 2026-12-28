@@ -43,7 +43,9 @@ const mockRect = (
     }) as DOMRect
 }
 
-const getTrigger = () => screen.getByRole('combobox', { name: '代码语言' })
+const getLanguageInput = () =>
+  screen.getByRole('combobox', { name: '代码语言' })
+const getTrigger = () => screen.getByRole('button', { name: '选择代码语言' })
 
 const openMenu = () => {
   const trigger = getTrigger()
@@ -66,7 +68,9 @@ describe('代码块语言下拉栏', () => {
     )
 
     const trigger = getTrigger()
-    expect(trigger).toHaveTextContent('TypeScript')
+    const input = getLanguageInput()
+    expect(input).toHaveValue('ts')
+    expect(input).toHaveAttribute('aria-expanded', 'false')
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     expect(trigger).toHaveClass('block-editor__code-language--trigger')
 
@@ -84,7 +88,7 @@ describe('代码块语言下拉栏', () => {
       name: 'TypeScript',
     })
     expect(typescript).toHaveAttribute('aria-selected', 'true')
-    expect(trigger).toHaveAttribute('aria-activedescendant', typescript.id)
+    expect(input).toHaveAttribute('aria-activedescendant', typescript.id)
 
     // 选中当前语言（即使原值是别名 ts）不写回，保持原有 language。
     fireEvent.click(typescript)
@@ -98,7 +102,7 @@ describe('代码块语言下拉栏', () => {
     expect(screen.queryByRole('listbox')).toBeNull()
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenLastCalledWith('```python\nconst a = 1\n```')
-    expect(getTrigger()).toHaveTextContent('Python')
+    expect(getLanguageInput()).toHaveValue('python')
     expect(getTrigger()).toHaveFocus()
     expect(
       container.querySelector('.block-editor__block[data-selected="true"]'),
@@ -110,8 +114,7 @@ describe('代码块语言下拉栏', () => {
     render(
       <DocumentEditor value={'```brainfuck\n+>.<\n```'} onChange={onChange} />,
     )
-    const trigger = getTrigger()
-    expect(trigger).toHaveTextContent('brainfuck')
+    expect(getLanguageInput()).toHaveValue('brainfuck')
 
     const { listbox } = openMenu()
     const unknown = within(listbox).getByRole('option', {
@@ -126,7 +129,7 @@ describe('代码块语言下拉栏', () => {
     fireEvent.click(screen.getByRole('option', { name: '纯文本' }))
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenLastCalledWith('```\n+>.<\n```')
-    expect(getTrigger()).toHaveTextContent('纯文本')
+    expect(getLanguageInput()).toHaveValue('')
   })
 
   it('Esc、点击外部与再次点击触发器关闭并恢复焦点，不触发块选择或拖拽', () => {
@@ -180,7 +183,10 @@ describe('代码块语言下拉栏', () => {
     const options = within(listbox).getAllByRole('option')
     expect(options[13]).toHaveTextContent('JavaScript')
     expect(options[13]).toHaveClass('is-active')
-    expect(trigger).toHaveAttribute('aria-activedescendant', options[13].id)
+    expect(getLanguageInput()).toHaveAttribute(
+      'aria-activedescendant',
+      options[13].id,
+    )
 
     fireEvent.keyDown(trigger, { key: 'ArrowDown' })
     expect(options[14]).toHaveTextContent('JSON')
@@ -247,7 +253,12 @@ describe('代码块语言下拉栏', () => {
         <DocumentEditor value={'```ts\nconst a = 1\n```'} onChange={vi.fn()} />,
       )
       const trigger = getTrigger()
-      mockRect(trigger, { top: 700, left: 40, width: 300, height: 34 })
+      mockRect(trigger.parentElement!, {
+        top: 700,
+        left: 40,
+        width: 300,
+        height: 34,
+      })
       fireEvent.click(trigger)
       const listbox = screen.getByRole('listbox')
       await act(async () => {
@@ -332,9 +343,7 @@ describe('代码块语言下拉栏', () => {
       <DocumentEditor value={'```ts\nconst a = 1\n```'} onChange={onChange} />,
     )
     const trigger = getTrigger()
-    expect(trigger.className).toBe(
-      'block-editor__code-language block-editor__code-language--trigger',
-    )
+    expect(trigger.className).toBe('block-editor__code-language--trigger')
     const { listbox } = openMenu()
     expect(listbox.className).toBe('block-editor__code-language-menu')
     const defaultOptions = within(listbox).getAllByRole('option')
@@ -377,7 +386,6 @@ describe('代码块语言下拉栏', () => {
     )
     const decoratedTrigger = getTrigger()
     expect(decoratedTrigger).toHaveClass(
-      'block-editor__code-language',
       'block-editor__code-language--trigger',
       'host-language-trigger',
     )
@@ -423,7 +431,7 @@ describe('代码块语言下拉栏', () => {
         onChange={onChange}
       />,
     )
-    expect(getTrigger()).toHaveTextContent('纯文本')
+    expect(getLanguageInput()).toHaveValue('text')
     openMenu()
     fireEvent.click(screen.getByRole('option', { name: 'Python' }))
     expect(onChange).toHaveBeenLastCalledWith('```python\nprint("hi")\n```')
@@ -432,6 +440,20 @@ describe('代码块语言下拉栏', () => {
         container.querySelector('.block-editor__code-highlight .token'),
       ).not.toBeNull()
     })
-    expect(getTrigger()).toHaveTextContent('Python')
+    expect(getLanguageInput()).toHaveValue('python')
+  })
+
+  it('保留直接输入语言值的便捷方式，下拉只负责提供选项', () => {
+    const onChange = vi.fn()
+    render(
+      <DocumentEditor value={'```ts\nconst a = 1\n```'} onChange={onChange} />,
+    )
+    const input = getLanguageInput()
+    expect(input).toHaveValue('ts')
+    fireEvent.change(input, { target: { value: 'rust' } })
+    expect(onChange).toHaveBeenLastCalledWith('```rust\nconst a = 1\n```')
+    expect(getLanguageInput()).toHaveValue('rust')
+    expect(getTrigger()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('listbox')).toBeNull()
   })
 })

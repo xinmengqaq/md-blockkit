@@ -1,4 +1,5 @@
 import {
+  useCallback,
   type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -32,7 +33,40 @@ export const useEditorSurfaceHandlers = ({
     handleContextMenu,
     isContextMenuOpen,
   } = interactions
-  const selectionDrag = useBlockSelectionDrag(!readOnly && !disabled)
+  const focusBlankBlockArea = useCallback(
+    (target: HTMLElement) => {
+      if (readOnly || disabled || model.moveState) return
+      const content = target.closest<HTMLElement>(
+        '.block-editor__block-content',
+      )
+      if (!content) return
+      if (
+        target.closest(
+          '[data-editor-input], .block-editor__code, .block-editor__image, .block-editor__table-wrap, details, [data-details-inner-id]',
+        )
+      ) {
+        return
+      }
+      const blockElement = content.closest<HTMLElement>('[data-block-id]')
+      const blockId = blockElement?.dataset.blockId
+      if (!blockId) return
+      const list = content.querySelector('.block-editor__list')
+      const item = target.closest<HTMLElement>('[data-list-item-id]')
+      if (list && !item) return
+      const editable = item
+        ? item.querySelector<HTMLElement>('[data-editor-input]')
+        : content.querySelector<HTMLElement>('[data-editor-input]')
+      if (!editable) return
+      const offset = editable.textContent?.length ?? 0
+      const itemId = item?.dataset.listItemId
+      model.focusBlock(blockId, itemId ? { offset, itemId } : { offset })
+    },
+    [disabled, model, readOnly],
+  )
+  const selectionDrag = useBlockSelectionDrag(
+    !readOnly && !disabled,
+    focusBlankBlockArea,
+  )
   const blockDrag = useBlockDragReorder({
     enabled: !readOnly && !disabled && !model.moveState,
     blocksRef: model.blocksRef,
