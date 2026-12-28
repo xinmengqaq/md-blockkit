@@ -6,6 +6,7 @@ import {
 } from '@/model/blockModel'
 import type {
   EditorBlock,
+  HeadingLevel,
   ListBlock,
   ListItem,
   TableBlock,
@@ -78,7 +79,7 @@ export const nodeToBlocks = (node: MarkdownNode): EditorBlock[] => {
         {
           id: createBlockId(),
           type: 'heading',
-          level: Math.min(node.depth ?? 1, 4) as 1 | 2 | 3 | 4,
+          level: Math.min(Math.max(node.depth ?? 1, 1), 6) as HeadingLevel,
           html: inlineNodesToHtml(node.children),
         },
       ]

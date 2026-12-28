@@ -95,6 +95,16 @@ const groupDefinitions: Array<{
         { type: 'heading', level: 4 },
         text.insertMenu.heading4,
       ),
+      rawItem(
+        'heading-5',
+        { type: 'heading', level: 5 },
+        text.insertMenu.heading5,
+      ),
+      rawItem(
+        'heading-6',
+        { type: 'heading', level: 6 },
+        text.insertMenu.heading6,
+      ),
     ],
   },
   {

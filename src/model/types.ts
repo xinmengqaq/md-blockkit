@@ -11,7 +11,7 @@ export type BlockType =
   | 'details'
   | 'divider'
 
-export type HeadingLevel = 1 | 2 | 3 | 4
+export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6
 
 // 插入与转换共用的目标类型；菜单只负责图标和文案
 export type BlockTypeChoice = {

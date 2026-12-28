@@ -135,6 +135,8 @@ const htmlToMarkdown = (html: string) => {
       'h2',
       'h3',
       'h4',
+      'h5',
+      'h6',
       'i',
       'li',
       'ol',
@@ -175,6 +177,8 @@ const htmlToMarkdown = (html: string) => {
     'h2',
     'h3',
     'h4',
+    'h5',
+    'h6',
     'blockquote',
     'pre',
     'ul',
@@ -188,7 +192,7 @@ const htmlToMarkdown = (html: string) => {
     const tag = element.tagName.toLowerCase()
     if (tag === 'table') return sanitizeAuthorHtml(element.outerHTML, true)
     if (tag === 'hr') return '---'
-    if (/^h[1-4]$/.test(tag)) {
+    if (/^h[1-6]$/.test(tag)) {
       return `${'#'.repeat(Number(tag[1]))} ${inlineHtmlNodeToMarkdown(element, { encodeLiteralText })}`
     }
     if (tag === 'p' && element.querySelector('img')) {

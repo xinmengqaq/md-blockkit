@@ -433,9 +433,9 @@ export function App() {
 }
 ```
 
-排版可覆盖 `--mbk-paragraph-font-size`、`--mbk-paragraph-line-height`、`--mbk-h1-font-size` 至 `--mbk-h4-font-size` 及对应 `line-height`、`--mbk-heading-margin`、`--mbk-block-padding`、`--mbk-quote-border`、`--mbk-table-cell-padding`、`--mbk-table-width`、`--mbk-table-max-height`。选中效果使用 `--mbk-selection-bg` 和 `--mbk-selection-outline`；块柄、工具条和浮层分别使用 `--mbk-handle-*`、`--mbk-utility-*`、`--mbk-toolbar-*`、`--mbk-modal-*`、`--mbk-toast-*`、`--mbk-viewer-*`、`--mbk-crop-*`。
+排版可覆盖 `--mbk-paragraph-font-size`、`--mbk-paragraph-line-height`、`--mbk-h1-font-size` 至 `--mbk-h6-font-size` 及对应 `line-height`、`--mbk-heading-margin`、`--mbk-block-padding`、`--mbk-quote-border`、`--mbk-table-cell-padding`、`--mbk-table-width`、`--mbk-table-max-height`。选中效果使用 `--mbk-selection-bg` 和 `--mbk-selection-outline`；块柄、工具条和浮层分别使用 `--mbk-handle-*`、`--mbk-utility-*`、`--mbk-toolbar-*`、`--mbk-modal-*`、`--mbk-toast-*`、`--mbk-viewer-*`、`--mbk-crop-*`。
 
-稳定样式钩子：`.block-editor`、`.block-editor--reading`、`.block-editor--readonly`、`.block-editor__utility-bar`、`.block-editor__block[data-selected="true"]`、`.block-editor__block-handle[aria-expanded]`、`.block-editor__code-expand[aria-expanded]` 和 `.block-editor__caret-decoration`。其他内部结构及父子层级可能调整。
+稳定样式钩子：`.block-editor`、`.block-editor--reading`、`.block-editor--readonly`、`.block-editor__utility-bar`、`.block-editor__block[data-selected="true"]`、`.block-editor__block-handle[aria-expanded]`、`.block-editor__code-expand[aria-expanded]`、`.block-editor__caret-decoration` 和 `.block-editor__list li[data-indent]`。其他内部结构及父子层级可能调整。
 
 浅色代码块示例：
 

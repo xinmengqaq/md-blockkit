@@ -34,6 +34,16 @@ const value = 1
     expect(serialized).toContain('---')
   })
 
+  it('五级、六级标题应原样往返', () => {
+    const markdown = '##### 五级\n\n###### 六级'
+    const blocks = parseMarkdownToBlocks(markdown)
+
+    expect(blocks.map((block) => block.type === 'heading' && block.level)).toEqual([
+      5, 6,
+    ])
+    expect(serializeBlocksToMarkdown(blocks)).toBe(markdown)
+  })
+
   it('简单表格应序列化为 GFM 并保留列对齐和文本', () => {
     const table = parseMarkdownToBlocks(`| 名称 | 数量 |
 | :--- | ---: |

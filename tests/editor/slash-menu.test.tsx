@@ -241,7 +241,7 @@ describe('斜杠菜单', () => {
     fireEvent.compositionEnd(empty)
   })
 
-  it('菜单固定 12 项、分组顺序正确且不含段落', () => {
+  it('菜单固定 14 项、分组顺序正确且不含段落', () => {
     const { container } = renderSlashEditor('')
     openSlashMenu(container)
 
@@ -251,6 +251,8 @@ describe('斜杠菜单', () => {
       '二级标题',
       '三级标题',
       '四级标题',
+      '五级标题',
+      '六级标题',
       '引用',
       '无序列表',
       '有序列表',
@@ -551,7 +553,10 @@ describe('斜杠菜单', () => {
     fireEvent.keyDown(editable, { key: 'ArrowUp' })
     expect(editable).toHaveAttribute('aria-activedescendant', options[0].id)
     fireEvent.keyDown(editable, { key: 'End' })
-    expect(editable).toHaveAttribute('aria-activedescendant', options[11].id)
+    expect(editable).toHaveAttribute(
+      'aria-activedescendant',
+      options.at(-1)!.id,
+    )
     fireEvent.keyDown(editable, { key: 'Home' })
     expect(editable).toHaveAttribute('aria-activedescendant', options[0].id)
     fireEvent.keyDown(editable, { key: 'ArrowDown' })

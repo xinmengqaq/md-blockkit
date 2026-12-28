@@ -47,6 +47,18 @@ const value = 1
     expect(blocks.at(-1)).toMatchObject({ type: 'table', hasHeader: true })
   })
 
+  it('一至六级标题应分别保留原层级', () => {
+    const blocks = parseMarkdownToBlocks(
+      '# 一\n\n## 二\n\n### 三\n\n#### 四\n\n##### 五\n\n###### 六',
+    )
+
+    expect(
+      blocks.map((block) =>
+        block.type === 'heading' ? block.level : null,
+      ),
+    ).toEqual([1, 2, 3, 4, 5, 6])
+  })
+
   it('受限 HTML 表格应解析并保留安全结构', () => {
     const [table] = parseMarkdownToBlocks(
       '<table><tbody><tr><td rowspan="2" style="text-align:center" onclick="bad()">内容</td></tr></tbody></table>',

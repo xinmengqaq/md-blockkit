@@ -101,6 +101,10 @@
   --mbk-h3-line-height: 1.45;
   --mbk-h4-font-size: 18px;
   --mbk-h4-line-height: 1.5;
+  --mbk-h5-font-size: 16px;
+  --mbk-h5-line-height: 1.5;
+  --mbk-h6-font-size: 15px;
+  --mbk-h6-line-height: 1.5;
   --mbk-block-padding: 3px 0;
   --mbk-handle-bg: transparent;
   --mbk-handle-size: 28px;

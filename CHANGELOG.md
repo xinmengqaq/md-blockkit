@@ -1,5 +1,27 @@
 # 更新日志
 
+## 0.2.7
+
+### 代码块
+
+- **语言下拉栏**：代码块语言由文本输入改为下拉选择，展示 `TypeScript`、`JavaScript` 等可读名称，按显示名排序并过滤内部依赖语言；提供「纯文本」清除语言，已有的未知语言值保留并显示。切换语言后按需加载并刷新高亮。
+- 下拉栏空间不足时自动调整定位并限制高度，列表在面板内滚动；支持方向键、`Home` / `End`、`Enter` / 空格选择及 `Esc` 关闭，活动项自动滚入可视区，点击外部关闭并恢复焦点。只读、禁用和阅读模式保持原有行为。
+- **装饰接口**：`DocumentEditor` 新增可选 `codeLanguageMenuDecoration`，可设置触发器、面板和选项类名，并通过 `renderOptionDecoration` 在每个选项后追加内容；不传时保持默认样式。同步开放 `.block-editor__code-language--trigger` 等稳定类名与 `--mbk-code-language-menu-*`、`--mbk-code-language-option-*` CSS 变量。
+
+### 编辑体验
+
+- 修复无序、有序、任务列表项与表格单元格的可编辑区宽度或高度塌陷、点击区域过小和输入时缺少光标反馈的问题，输入区现铺满对应块区域。
+
+### 宿主接口
+
+- **标题定位**：`EditorDocumentBlock` 新增 `path` 字段（含详情块内路径）；`DocumentEditorHandle` 新增 `scrollToHeading(path, options?)`，可指定 `behavior`（`'auto' | 'smooth'`）和 `align`（`'start' | 'center'`）。非标题、空路径、越界或收起的详情块内标题返回 `false`；定位不改变正文、选区、焦点和撤销历史，多实例互不影响。
+
+### 标题与主题样式
+
+- **一至六级标题**：标题支持扩展至五级、六级，Markdown 读写、HTML 粘贴、块转换/插入菜单和斜杠菜单均已支持；新增 `--mbk-h5-font-size`、`--mbk-h5-line-height`、`--mbk-h6-font-size`、`--mbk-h6-line-height` 变量，`EditorDocumentBlock.headingLevel` 同步扩展为 `1–6`。已有 Markdown 中的五、六级标题不再降级为四级。
+- **主题样式优先级**：库样式统一纳入 `@layer md-blockkit`，宿主及主题的未分层 CSS 可直接覆盖基础样式，不再依赖加载顺序或选择器权重；工具条三处硬编码阴影改用 `--mbk-toolbar-box-shadow`。
+- **列表层级钩子**：列表项增加 `data-indent` 属性，主题可按缩进层级设置样式，无需解析内联 `margin-left`。
+
 ## 0.2.6
 
 ### 表格

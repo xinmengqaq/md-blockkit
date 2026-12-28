@@ -14,7 +14,7 @@ export type EditorBlockType =
 export type EditorDocumentBlock = {
   type: EditorBlockType
   path: readonly number[]
-  headingLevel?: 1 | 2 | 3 | 4
+  headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
   text: string
   children?: readonly EditorDocumentBlock[]
 }

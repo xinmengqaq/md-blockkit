@@ -1,6 +1,7 @@
 import type {
   DetailsBlock,
   HeadingBlock,
+  HeadingLevel,
   ListItem,
   TableBlock,
   TableCell,
@@ -15,7 +16,7 @@ export const createParagraphBlock = (html = ''): TextBlock => ({
 })
 
 export const createHeadingBlock = (
-  level: 1 | 2 | 3 | 4,
+  level: HeadingLevel,
   html = '',
 ): HeadingBlock => ({
   id: createBlockId(),

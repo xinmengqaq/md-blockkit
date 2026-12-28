@@ -194,7 +194,7 @@
   background: var(--mbk-color-surface);
   border: 1px solid var(--mbk-color-border-strong);
   border-radius: var(--mbk-radius-md);
-  box-shadow: 0 8px 24px rgb(43 42 40 / 12%);
+  box-shadow: var(--mbk-toolbar-box-shadow);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -284,7 +284,7 @@
   background: var(--mbk-color-surface);
   border: 1px solid var(--mbk-color-border-strong);
   border-radius: var(--mbk-radius-md);
-  box-shadow: 0 8px 24px rgb(43 42 40 / 12%);
+  box-shadow: var(--mbk-toolbar-box-shadow);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -399,7 +399,7 @@
   background: var(--mbk-color-surface);
   border: 1px solid var(--mbk-color-border-strong);
   border-radius: var(--mbk-radius-md);
-  box-shadow: 0 8px 24px rgb(43 42 40 / 12%);
+  box-shadow: var(--mbk-toolbar-box-shadow);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;

@@ -20,7 +20,7 @@ const HeadingBlockComponent = ({
   onChange,
   onKeyDown,
 }: HeadingBlockProps) => {
-  const Tag = `h${block.level}` as 'h1' | 'h2' | 'h3' | 'h4'
+  const Tag = `h${block.level}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
   const composition = useCompositionTracking(block.html, readOnly || disabled)
   const { ref, dangerouslySetInnerHTML } =
     useSyncedEditableHtml<HTMLHeadingElement>(block.html)

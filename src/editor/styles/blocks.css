@@ -42,6 +42,16 @@
   line-height: var(--mbk-h4-line-height);
 }
 
+.block-editor__heading--5 {
+  font-size: var(--mbk-h5-font-size);
+  line-height: var(--mbk-h5-line-height);
+}
+
+.block-editor__heading--6 {
+  font-size: var(--mbk-h6-font-size);
+  line-height: var(--mbk-h6-line-height);
+}
+
 .block-editor__quote {
   border-left: var(--mbk-quote-border, 3px solid var(--mbk-color-border-strong));
   color: var(--mbk-color-text-muted);

@@ -464,6 +464,23 @@ describe('DocumentEditor', () => {
     expect(onChange.mock.lastCall?.[0]).not.toContain('alert')
   })
 
+  it('粘贴 HTML 五级、六级标题应保留层级', () => {
+    const onChange = vi.fn()
+    render(<DocumentEditor value="当前段落" onChange={onChange} />)
+
+    fireEvent.paste(screen.getByText('当前段落'), {
+      clipboardData: {
+        types: ['text/html', 'text/plain'],
+        getData: (type: string) =>
+          type === 'text/html' ? '<h5>五级</h5><h6>六级</h6>' : '',
+      },
+    })
+
+    expect(onChange).toHaveBeenLastCalledWith(
+      '当前段落\n\n##### 五级\n\n###### 六级',
+    )
+  })
+
   it('legacyImageFlow 下粘贴图片应拒绝生成地址且不影响普通文本粘贴', () => {
     // Given 剪贴板同时可能包含图片和普通文本内容
     // When 管理员在正文编辑器中执行粘贴

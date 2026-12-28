@@ -4,9 +4,16 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import dts from 'vite-plugin-dts'
 
+import { cssLayerPostcssPlugin } from './cssLayer'
+
 const src = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
 export default defineConfig({
+  css: {
+    postcss: {
+      plugins: [cssLayerPostcssPlugin],
+    },
+  },
   plugins: [
     react(),
     dts({

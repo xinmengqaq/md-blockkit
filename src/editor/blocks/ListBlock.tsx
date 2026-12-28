@@ -210,6 +210,7 @@ const ListBlockComponent = ({
       {block.items.map((item, index) => (
         <li
           key={item.id}
+          data-indent={item.indent}
           data-list-item-id={item.id}
           style={{ marginLeft: `${item.indent * 24}px` }}
         >
