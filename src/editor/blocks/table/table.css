@@ -47,13 +47,13 @@
 }
 
 .block-editor__table .block-editor__editable {
-  display: inline-block;
+  display: block;
   line-height: 1.7;
   max-width: 100%;
   min-height: 1.7em;
-  min-width: 1.5em;
+  min-width: 100%;
   overflow-wrap: anywhere;
-  vertical-align: top;
+  width: 100%;
 }
 
 .block-editor__table:not(.block-editor__table--fixed)

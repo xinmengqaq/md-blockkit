@@ -383,6 +383,7 @@ describe('insertText：支持富文本可编辑文字区', () => {
     })
     expect(ref.current!.getDocumentSnapshot().blocks[0]).toEqual({
       type: 'paragraph',
+      path: [0],
       text: '新内容',
     })
   })

@@ -13,9 +13,15 @@ export type EditorBlockType =
 
 export type EditorDocumentBlock = {
   type: EditorBlockType
+  path: readonly number[]
   headingLevel?: 1 | 2 | 3 | 4
   text: string
   children?: readonly EditorDocumentBlock[]
+}
+
+export type EditorScrollToHeadingOptions = {
+  behavior?: 'auto' | 'smooth'
+  align?: 'start' | 'center'
 }
 
 export type EditorDocumentSnapshot = {
@@ -129,4 +135,8 @@ export interface DocumentEditorHandle {
     className?: string
   }): 'shown' | 'invalid' | 'no-space'
   clearCaretDecoration(): void
+  scrollToHeading(
+    path: readonly number[],
+    options?: EditorScrollToHeadingOptions,
+  ): boolean
 }

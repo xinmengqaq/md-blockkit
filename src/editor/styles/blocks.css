@@ -79,8 +79,13 @@
 }
 
 .block-editor__list .block-editor__editable {
-  display: inline;
-  min-width: 40px;
+  display: block;
+  min-width: 0;
+}
+
+.block-editor__list--task-list li > .block-editor__editable {
+  flex: 1;
+  min-width: 0;
 }
 
 .block-editor__code {

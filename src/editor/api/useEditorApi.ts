@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react'
 
-import { updateTextAtPath } from '@/model/commands/textEdit'
+import { getBlockAtPath, updateTextAtPath } from '@/model/commands/textEdit'
 import type { ContentChange } from '../document/useDocumentSession'
 import { insertPlainTextAtSelection } from '../selection/insertPlainText'
 import {
@@ -13,6 +13,7 @@ import type { CaretDecorationController } from '../layout/CaretDecorationLayer'
 import type { BlockEditorModel } from '../useBlockEditorModel'
 import { useIsomorphicLayoutEffect } from '../useIsomorphicLayoutEffect'
 import {
+  findDocumentBlockElement,
   getTargetKey,
   readCachedDocumentSnapshot,
   toEditorEvent,
@@ -25,6 +26,7 @@ import type {
   DocumentEditorHandle,
   EditorDocumentSnapshot,
   EditorEvent,
+  EditorScrollToHeadingOptions,
   EditorSelectionSnapshot,
   EditorSelectionToken,
   EditorShortcutInfo,
@@ -461,6 +463,31 @@ export const useEditorApi = ({
     dismissCaretDecoration()
   }, [dismissCaretDecoration])
 
+  const scrollToHeading = useCallback(
+    (
+      path: readonly number[],
+      options?: EditorScrollToHeadingOptions,
+    ): boolean => {
+      if (!Array.isArray(path) || path.length === 0) return false
+      const block = getBlockAtPath(blocksRef.current, path)
+      if (!block || block.type !== 'heading') return false
+      const editor = editorRef.current
+      if (!editor) return false
+      const wrapper = findDocumentBlockElement(editor, block.id)
+      const heading = wrapper?.querySelector<HTMLElement>(
+        '.block-editor__heading',
+      )
+      if (!heading || typeof heading.scrollIntoView !== 'function') return false
+      heading.scrollIntoView({
+        behavior: options?.behavior === 'smooth' ? 'smooth' : 'auto',
+        block: options?.align === 'center' ? 'center' : 'start',
+        inline: 'nearest',
+      })
+      return true
+    },
+    [blocksRef, editorRef],
+  )
+
   const handleCaretDecorationAutoHide = useCallback(
     (reason: 'invalid' | 'no-space') => {
       dismissCaretDecoration(reason)
@@ -476,6 +503,7 @@ export const useEditorApi = ({
       insertText,
       setCaretDecoration,
       clearCaretDecoration,
+      scrollToHeading,
     }),
     [
       clearCaretDecoration,
@@ -483,6 +511,7 @@ export const useEditorApi = ({
       getSelectionSnapshot,
       getShortcuts,
       insertText,
+      scrollToHeading,
       setCaretDecoration,
     ],
   )

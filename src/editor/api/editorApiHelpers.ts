@@ -86,14 +86,22 @@ export const computeInsertedText = (
   return diffInsertedText(before, after)
 }
 
-export const toDocumentBlock = (block: EditorBlock): EditorDocumentBlock => {
+export const toDocumentBlock = (
+  block: EditorBlock,
+  path: readonly number[],
+): EditorDocumentBlock => {
   switch (block.type) {
     case 'paragraph':
     case 'quote':
-      return { type: block.type, text: getPlainTextFromHtml(block.html) }
+      return {
+        type: block.type,
+        path,
+        text: getPlainTextFromHtml(block.html),
+      }
     case 'heading':
       return {
         type: 'heading',
+        path,
         headingLevel: block.level,
         text: getPlainTextFromHtml(block.html),
       }
@@ -102,17 +110,19 @@ export const toDocumentBlock = (block: EditorBlock): EditorDocumentBlock => {
     case 'task-list':
       return {
         type: block.type,
+        path,
         text: block.items
           .map((item) => getPlainTextFromHtml(item.html))
           .join('\n'),
       }
     case 'code':
-      return { type: 'code', text: block.code }
+      return { type: 'code', path, text: block.code }
     case 'image':
-      return { type: 'image', text: block.alt ?? block.url }
+      return { type: 'image', path, text: block.alt ?? block.url }
     case 'table':
       return {
         type: 'table',
+        path,
         text: block.rows
           .map((row) =>
             row
@@ -122,11 +132,14 @@ export const toDocumentBlock = (block: EditorBlock): EditorDocumentBlock => {
           .join('\n'),
       }
     case 'divider':
-      return { type: 'divider', text: '' }
+      return { type: 'divider', path, text: '' }
     case 'details': {
-      const children = block.blocks.map(toDocumentBlock)
+      const children = block.blocks.map((child, index) =>
+        toDocumentBlock(child, [...path, index]),
+      )
       return {
         type: 'details',
+        path,
         text: [
           getPlainTextFromHtml(block.summaryHtml),
           ...children.map((child) => child.text),
@@ -137,6 +150,24 @@ export const toDocumentBlock = (block: EditorBlock): EditorDocumentBlock => {
       }
     }
   }
+}
+
+export const findDocumentBlockElement = (
+  editor: HTMLElement,
+  blockId: string,
+): HTMLElement | null => {
+  const wrappers = editor.querySelectorAll<HTMLElement>(
+    '[data-block-id], [data-details-inner-id]',
+  )
+  for (const wrapper of wrappers) {
+    if (
+      wrapper.dataset.blockId === blockId ||
+      wrapper.dataset.detailsInnerId === blockId
+    ) {
+      return wrapper
+    }
+  }
+  return null
 }
 
 export type DocumentSnapshotCache = {
@@ -154,7 +185,7 @@ export const readCachedDocumentSnapshot = (
     revision,
     snapshot: {
       revision,
-      blocks: blocks.map(toDocumentBlock),
+      blocks: blocks.map((block, index) => toDocumentBlock(block, [index])),
     },
   }
 }

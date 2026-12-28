@@ -10,6 +10,7 @@ export type {
   EditorDocumentSnapshot,
   EditorEvent,
   EditorMode,
+  EditorScrollToHeadingOptions,
   EditorSelectionSnapshot,
   EditorSelectionToken,
   EditorShortcut,

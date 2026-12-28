@@ -111,6 +111,37 @@ const mockFrames = () => {
   return frames
 }
 
+type ScrollIntoViewCall = {
+  element: HTMLElement
+  options: boolean | ScrollIntoViewOptions | undefined
+}
+
+const installScrollIntoViewSpy = () => {
+  const calls: ScrollIntoViewCall[] = []
+  const original = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    'scrollIntoView',
+  )
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    writable: true,
+    value(this: HTMLElement, options?: boolean | ScrollIntoViewOptions) {
+      calls.push({ element: this, options })
+    },
+  })
+  return {
+    calls,
+    restore: () => {
+      if (original) {
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original)
+      } else {
+        delete (HTMLElement.prototype as { scrollIntoView?: unknown })
+          .scrollIntoView
+      }
+    },
+  }
+}
+
 describe('编辑器反射句柄：选区快照', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -807,25 +838,30 @@ describe('编辑器反射句柄：文档快照', () => {
     ])
     expect(snapshot.blocks[0]).toEqual({
       type: 'heading',
+      path: [0],
       headingLevel: 1,
       text: '标题',
     })
     expect(snapshot.blocks[1]).toEqual({
       type: 'paragraph',
+      path: [1],
       text: '段落含 粗体',
     })
     expect(snapshot.blocks[2]).toEqual({
       type: 'unordered-list',
+      path: [2],
       text: '第一项\n第二项',
     })
     expect(snapshot.blocks[3]).toEqual({
       type: 'table',
+      path: [3],
       text: '甲\t乙\n丙\t丁',
     })
     expect(snapshot.blocks[4]).toEqual({
       type: 'details',
+      path: [4],
       text: '详情摘要\n详情子段',
-      children: [{ type: 'paragraph', text: '详情子段' }],
+      children: [{ type: 'paragraph', path: [4, 0], text: '详情子段' }],
     })
 
     const cached = ref.current!.getDocumentSnapshot()
@@ -834,6 +870,45 @@ describe('编辑器反射句柄：文档快照', () => {
     const shortcuts = ref.current!.getShortcuts()
     expect(ref.current!.getShortcuts()).toBe(shortcuts)
     expect(shortcuts.map((item) => item.id)).toContain('editor:save')
+  })
+
+  it('快照为多层嵌套详情的子块生成连续路径', () => {
+    const value = `<details open>
+<summary>外层摘要</summary>
+
+## 内层标题
+
+<details open>
+<summary>内层摘要</summary>
+
+内层段落
+
+</details>
+
+</details>`
+    const ref = createRef<DocumentEditorHandle>()
+    render(<DocumentEditor ref={ref} value={value} onChange={vi.fn()} />)
+
+    const snapshot = ref.current!.getDocumentSnapshot()
+    expect(snapshot.blocks).toHaveLength(1)
+    expect(snapshot.blocks[0]).toMatchObject({
+      type: 'details',
+      path: [0],
+    })
+    expect(snapshot.blocks[0].children).toHaveLength(2)
+    expect(snapshot.blocks[0].children![0]).toMatchObject({
+      type: 'heading',
+      path: [0, 0],
+      headingLevel: 2,
+      text: '内层标题',
+    })
+    expect(snapshot.blocks[0].children![1]).toMatchObject({
+      type: 'details',
+      path: [0, 1],
+    })
+    expect(snapshot.blocks[0].children![1].children).toEqual([
+      { type: 'paragraph', path: [0, 1, 0], text: '内层段落' },
+    ])
   })
 
   it('内容变化后 revision 推进并返回新的快照对象', () => {
@@ -856,6 +931,218 @@ describe('编辑器反射句柄：文档快照', () => {
     expect(after.revision).toBeGreaterThan(before.revision)
     expect(after.blocks[0].text).toBe('新原文')
     expect(before.blocks[0].text).toBe('原文')
+  })
+})
+
+describe('编辑器反射句柄：标题定位', () => {
+  let restoreScrollIntoView: (() => void) | null = null
+
+  afterEach(() => {
+    restoreScrollIntoView?.()
+    restoreScrollIntoView = null
+    vi.restoreAllMocks()
+    clearSelection()
+  })
+
+  const mockScrollIntoView = () => {
+    const mocked = installScrollIntoViewSpy()
+    restoreScrollIntoView = mocked.restore
+    return mocked.calls
+  }
+
+  it('有效标题按默认或指定选项滚动，支持详情内标题', () => {
+    const value = `# 一级标题
+
+段落
+
+## 二级标题
+
+<details open>
+<summary>详情摘要</summary>
+
+### 详情标题
+
+详情内段落
+
+</details>`
+    const ref = createRef<DocumentEditorHandle>()
+    render(<DocumentEditor ref={ref} value={value} onChange={vi.fn()} />)
+    const calls = mockScrollIntoView()
+
+    expect(ref.current!.scrollToHeading([0])).toBe(true)
+    expect(calls).toEqual([
+      {
+        element: screen.getByText('一级标题'),
+        options: { behavior: 'auto', block: 'start', inline: 'nearest' },
+      },
+    ])
+
+    expect(
+      ref.current!.scrollToHeading([2], {
+        behavior: 'smooth',
+        align: 'center',
+      }),
+    ).toBe(true)
+    expect(calls[1]).toEqual({
+      element: screen.getByText('二级标题'),
+      options: { behavior: 'smooth', block: 'center', inline: 'nearest' },
+    })
+
+    expect(ref.current!.scrollToHeading([3, 0])).toBe(true)
+    expect(calls[2]).toEqual({
+      element: screen.getByText('详情标题'),
+      options: { behavior: 'auto', block: 'start', inline: 'nearest' },
+    })
+  })
+
+  it('路径无效、越界或目标不是标题时返回 false 且不滚动', () => {
+    const value = `# 标题
+
+段落
+
+- 列表项
+
+<details open>
+<summary>详情摘要</summary>
+
+内层段落
+
+</details>`
+    const ref = createRef<DocumentEditorHandle>()
+    render(<DocumentEditor ref={ref} value={value} onChange={vi.fn()} />)
+    const calls = mockScrollIntoView()
+
+    const invalidPaths: readonly (readonly number[])[] = [
+      [],
+      [99],
+      [-1],
+      [1.5],
+      [Number.NaN],
+      [1],
+      [2],
+      [3],
+      [0, 0],
+      [3, 0],
+    ]
+    for (const path of invalidPaths) {
+      expect(ref.current!.scrollToHeading(path)).toBe(false)
+    }
+    expect(
+      ref.current!.scrollToHeading(null as unknown as readonly number[]),
+    ).toBe(false)
+    expect(calls).toHaveLength(0)
+  })
+
+  it('折叠详情内的标题返回 false，不改变详情展开状态', () => {
+    const value = `<details>
+<summary>折叠详情</summary>
+
+## 折叠内标题
+
+</details>`
+    const ref = createRef<DocumentEditorHandle>()
+    const { container } = render(
+      <DocumentEditor ref={ref} value={value} onChange={vi.fn()} />,
+    )
+    const calls = mockScrollIntoView()
+
+    expect(ref.current!.scrollToHeading([0, 0])).toBe(false)
+    expect(calls).toHaveLength(0)
+    expect(container.querySelector('details')).not.toHaveAttribute('open')
+    expect(screen.queryByText('折叠内标题')).toBeNull()
+  })
+
+  it.each([
+    { name: '阅读模式', mode: 'read' as const, readOnly: false, disabled: false },
+    { name: '只读', mode: 'edit' as const, readOnly: true, disabled: false },
+    { name: '禁用', mode: 'edit' as const, readOnly: false, disabled: true },
+  ])('$name下可定位标题', ({ mode, readOnly, disabled }) => {
+    const ref = createRef<DocumentEditorHandle>()
+    render(
+      <DocumentEditor
+        ref={ref}
+        value={'# 模式标题\n\n正文'}
+        onChange={vi.fn()}
+        mode={mode}
+        readOnly={readOnly}
+        disabled={disabled}
+      />,
+    )
+    const calls = mockScrollIntoView()
+
+    expect(ref.current!.scrollToHeading([0])).toBe(true)
+    expect(calls).toHaveLength(1)
+    expect(calls[0].element).toBe(screen.getByText('模式标题'))
+  })
+
+  it('滚动标题不改变正文、选区、焦点与历史', () => {
+    const ref = createRef<DocumentEditorHandle>()
+    const onChange = vi.fn()
+    const events = vi.fn()
+    render(
+      <DocumentEditor
+        ref={ref}
+        value={'# 标题\n\n正文'}
+        onChange={onChange}
+        onEditorEvent={events}
+      />,
+    )
+    const paragraph = screen.getByText('正文')
+    paragraph.focus()
+    paragraph.innerHTML = '正文改'
+    collapseCaretAt(paragraph, 3)
+    fireEvent.input(paragraph, { inputType: 'insertText', data: '改' })
+    events.mockClear()
+    onChange.mockClear()
+    applySelection(paragraph, 1, 2, { dispatch: true })
+    events.mockClear()
+
+    const selectionBefore = ref.current!.getSelectionSnapshot()
+    const snapshotBefore = ref.current!.getDocumentSnapshot()
+    const calls = mockScrollIntoView()
+
+    expect(ref.current!.scrollToHeading([0])).toBe(true)
+    expect(calls).toHaveLength(1)
+    expect(onChange).not.toHaveBeenCalled()
+    expect(events).not.toHaveBeenCalled()
+    expect(paragraph.textContent).toBe('正文改')
+    expect(document.activeElement).toBe(paragraph)
+    expect(ref.current!.getSelectionSnapshot()).toEqual(selectionBefore)
+    expect(ref.current!.getDocumentSnapshot()).toBe(snapshotBefore)
+
+    fireEvent.keyDown(paragraph, { key: 'z', ctrlKey: true })
+    expect(paragraph.textContent).toBe('正文')
+  })
+
+  it('多实例标题定位互不影响', () => {
+    const firstRef = createRef<DocumentEditorHandle>()
+    const secondRef = createRef<DocumentEditorHandle>()
+    render(
+      <>
+        <DocumentEditor
+          ref={firstRef}
+          value="# 第一个标题"
+          onChange={vi.fn()}
+        />
+        <DocumentEditor
+          ref={secondRef}
+          value="# 第二个标题"
+          onChange={vi.fn()}
+        />
+      </>,
+    )
+    const calls = mockScrollIntoView()
+    const firstHeading = screen.getByText('第一个标题')
+    const secondHeading = screen.getByText('第二个标题')
+
+    expect(firstRef.current!.scrollToHeading([0])).toBe(true)
+    expect(calls).toHaveLength(1)
+    expect(calls[0].element).toBe(firstHeading)
+
+    expect(secondRef.current!.scrollToHeading([0])).toBe(true)
+    expect(calls).toHaveLength(2)
+    expect(calls[1].element).toBe(secondHeading)
+    expect(calls[1].element).not.toBe(firstHeading)
   })
 })
 

@@ -372,6 +372,7 @@ describe('光标装饰：显示、内容与样式', () => {
     expect(ref.current!.getDocumentSnapshot().blocks[0]).toEqual({
       text: '正文内容',
       type: 'paragraph',
+      path: [0],
     })
   })
 

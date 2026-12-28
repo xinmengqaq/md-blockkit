@@ -5,6 +5,7 @@ export type {
   EditorDocumentBlock,
   EditorDocumentSnapshot,
   EditorEvent,
+  EditorScrollToHeadingOptions,
   EditorSelectionSnapshot,
   EditorSelectionToken,
   EditorShortcut,
