@@ -3,6 +3,8 @@ import './styles/syntax-highlight.css'
 
 export { DocumentEditor } from './editor/index'
 export type {
+  CodeLanguageMenuDecoration,
+  CodeLanguageMenuOption,
   DocumentEditorHandle,
   DocumentEditorProps,
   EditorBlockType,

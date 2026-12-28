@@ -68,7 +68,7 @@ describe('阅读模式', () => {
       screen.queryByRole('button', { name: '导入 Markdown' }),
     ).not.toBeInTheDocument()
     expect(screen.queryByLabelText('代码语言')).not.toBeInTheDocument()
-    expect(screen.getByText('ts')).toBeInTheDocument()
+    expect(screen.getByText('TypeScript')).toBeInTheDocument()
     expect(screen.queryByRole('separator')).not.toBeInTheDocument()
     expect(container.querySelector('details')).not.toHaveAttribute('open')
 
@@ -222,10 +222,10 @@ describe('阅读模式', () => {
       )
 
       expect(screen.queryByLabelText('代码语言')).toBeNull()
-      expect(screen.getByText('ts')).toBeInTheDocument()
+      expect(screen.getByText('TypeScript')).toBeInTheDocument()
       const header = container.querySelector('.block-editor__code-header')!
       const copyButton = screen.getByRole('button', { name: '复制代码' })
-      expect(header.children[0]).toHaveTextContent('ts')
+      expect(header.children[0]).toHaveTextContent('TypeScript')
       expect(header).toContainElement(copyButton)
       expect(copyButton).toHaveAttribute('aria-label', '复制代码')
       expect(copyButton).toHaveAttribute('title', '复制代码')

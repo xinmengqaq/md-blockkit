@@ -13,6 +13,8 @@ export type {
   EditorShortcutInfo,
 } from './api/types'
 export type {
+  CodeLanguageMenuDecoration,
+  CodeLanguageMenuOption,
   DocumentEditorProps,
   EditorMode,
   FileValidateAction,

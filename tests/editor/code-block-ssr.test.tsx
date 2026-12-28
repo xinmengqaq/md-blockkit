@@ -38,6 +38,9 @@ describe('CodeBlock 服务端渲染', () => {
   it('服务端预加载语言前后均输出转义纯文本，客户端加载后高亮', async () => {
     const beforePreload = renderToStaticMarkup(renderCodeBlock())
     expect(beforePreload).toContain('const a = 1')
+    expect(beforePreload).toContain('role="combobox"')
+    expect(beforePreload).toContain('JavaScript')
+    expect(beforePreload).not.toContain('role="listbox"')
     expect(beforePreload).not.toContain('token')
 
     const result = await preloadCodeLanguages(['js'])

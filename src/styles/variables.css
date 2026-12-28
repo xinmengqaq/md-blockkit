@@ -41,6 +41,16 @@
   --mbk-code-control-hover-text: #ffffff;
   --mbk-code-caret: #ffffff;
 
+  /* 代码块语言下拉栏 */
+  --mbk-code-language-menu-bg: var(--mbk-color-surface);
+  --mbk-code-language-menu-border: var(--mbk-color-border-strong);
+  --mbk-code-language-menu-radius: var(--mbk-radius-md);
+  --mbk-code-language-menu-shadow: 0 8px 24px rgb(43 42 40 / 12%);
+  --mbk-code-language-menu-max-height: 320px;
+  --mbk-code-language-option-radius: var(--mbk-radius-md);
+  --mbk-code-language-option-hover-bg: var(--mbk-color-surface-muted);
+  --mbk-code-language-option-selected-color: var(--mbk-color-accent);
+
   /* 代码 token 颜色 */
   --mbk-code-token-comment: #8d9a91;
   --mbk-code-token-punctuation: #d7d4ce;

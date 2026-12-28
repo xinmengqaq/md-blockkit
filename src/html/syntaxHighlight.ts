@@ -137,6 +137,12 @@ export const normalizeCodeLanguage = (language?: string | null) => {
   return CANONICAL_LANGUAGE_NAMES[alias] ?? alias
 }
 
+export const isPlainCodeLanguage = (language?: string | null) => {
+  const normalized = normalizeCodeLanguage(language)
+  if (!normalized) return false
+  return LANGUAGE_LOAD_TARGETS[normalized] === PLAIN_LANGUAGE_TARGET
+}
+
 const notifyHighlightListeners = () => {
   highlightListeners.forEach((listener) => listener())
 }

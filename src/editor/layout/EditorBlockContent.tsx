@@ -16,6 +16,7 @@ import { assertNever } from '@/model/assertNever'
 import { useEditorFeatureState } from '@/lazy/useEditorFeature'
 import { text } from '@/text'
 import { DetailsBlock } from '../blocks/DetailsBlock'
+import { getCodeLanguageLabel } from '../blocks/codeLanguageOptions'
 import { HeadingBlock } from '../blocks/HeadingBlock'
 import { ListBlock } from '../blocks/ListBlock'
 import { ParagraphBlock } from '../blocks/ParagraphBlock'
@@ -56,7 +57,7 @@ const CodeBlockPlaceholder = ({ block }: { block: CodeBlockType }) => {
     >
       <div className="block-editor__code-header">
         <span className="block-editor__code-language block-editor__code-language--text">
-          {block.language ?? ''}
+          {getCodeLanguageLabel(block.language)}
         </span>
       </div>
       <div

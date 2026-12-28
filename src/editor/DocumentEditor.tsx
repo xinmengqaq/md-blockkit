@@ -10,6 +10,7 @@ import {
 import { BlockEditorSurface } from './layout/BlockEditorSurface'
 import { EditorImageDialogs } from './interactions/EditorImageDialogs'
 import { ColorSwatchesContext, resolveColorSwatches } from './colorSwatches'
+import { CodeLanguageMenuContext } from './codeLanguageMenu'
 import { useBlockEditorInteractions } from './useBlockEditorInteractions'
 import { useEditorApi } from './api/useEditorApi'
 import { useEditorShortcuts } from './keymap/useEditorShortcuts'
@@ -54,6 +55,7 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
   shortcuts,
   showShortcutMenu = true,
   showSlashMenu = false,
+  codeLanguageMenuDecoration,
 }: DocumentEditorProps, ref) => {
   const [internalMode, setInternalMode] = useState<EditorMode>(defaultMode)
   const activeMode = mode ?? internalMode
@@ -139,34 +141,36 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
     <ColorSwatchesContext.Provider
       value={resolveColorSwatches(colorSwatches)}
     >
-      <BlockEditorSurface
-        className={className}
-        caretDecorationRef={editorApi.caretDecorationRef}
-        disabled={disabled}
-        hostReadOnly={readOnly}
-        imageUpload={imageUpload}
-        interactions={interactions}
-        minHeight={minHeight}
-        tableWidth={tableWidth}
-        tableMaxHeight={tableMaxHeight}
-        model={model}
-        onCaretDecorationAutoHide={editorApi.onCaretDecorationAutoHide}
-        onKeyDownCapture={handleKeyDownCapture}
-        onToggleMode={toggleMode}
-        placeholder={placeholder}
-        readOnly={effectiveReadOnly}
-        readingMode={readingMode}
-        retainImageUrl={imageDraftReferences.retainUrl}
-        shortcutCatalog={shortcutRuntime.catalog}
-        showModeToggle={showModeToggle && !readOnly}
-        showShortcutMenu={showShortcutMenu}
-        validateFile={validateFile}
-      />
-      <EditorImageDialogs
-        disabled={disabled}
-        imageUpload={imageUpload}
-        retainImageUrl={imageDraftReferences.retainUrl}
-      />
+      <CodeLanguageMenuContext.Provider value={codeLanguageMenuDecoration}>
+        <BlockEditorSurface
+          className={className}
+          caretDecorationRef={editorApi.caretDecorationRef}
+          disabled={disabled}
+          hostReadOnly={readOnly}
+          imageUpload={imageUpload}
+          interactions={interactions}
+          minHeight={minHeight}
+          tableWidth={tableWidth}
+          tableMaxHeight={tableMaxHeight}
+          model={model}
+          onCaretDecorationAutoHide={editorApi.onCaretDecorationAutoHide}
+          onKeyDownCapture={handleKeyDownCapture}
+          onToggleMode={toggleMode}
+          placeholder={placeholder}
+          readOnly={effectiveReadOnly}
+          readingMode={readingMode}
+          retainImageUrl={imageDraftReferences.retainUrl}
+          shortcutCatalog={shortcutRuntime.catalog}
+          showModeToggle={showModeToggle && !readOnly}
+          showShortcutMenu={showShortcutMenu}
+          validateFile={validateFile}
+        />
+        <EditorImageDialogs
+          disabled={disabled}
+          imageUpload={imageUpload}
+          retainImageUrl={imageDraftReferences.retainUrl}
+        />
+      </CodeLanguageMenuContext.Provider>
     </ColorSwatchesContext.Provider>
     </OverlayContext.Provider>
   )

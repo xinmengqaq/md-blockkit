@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import type { ImageDraft } from '@/images/types'
 import type { ColorSwatches } from './colorSwatches'
 import type { EditorEvent, EditorShortcut } from './api/types'
@@ -24,6 +26,26 @@ export type ValidateFile = (
 ) => FileValidateDecision | Promise<FileValidateDecision>
 
 export type EditorMode = 'edit' | 'read'
+
+export type CodeLanguageMenuOption = {
+  /** 写回代码块的语言值；空字符串表示纯文本（清除语言） */
+  value: string
+  /** 面向用户的显示名称，例如 TypeScript；未知语言保留原值 */
+  label: string
+  /** 是否为当前代码块正在使用的语言 */
+  selected: boolean
+}
+
+export type CodeLanguageMenuDecoration = {
+  /** 追加到语言触发器按钮的类名 */
+  triggerClassName?: string
+  /** 追加到语言下拉面板根节点的类名 */
+  menuClassName?: string
+  /** 追加到每个语言选项的类名，可按选项返回 */
+  optionClassName?: string | ((option: CodeLanguageMenuOption) => string)
+  /** 在选项名称后渲染装饰内容；返回 null / undefined / false 时不占位 */
+  renderOptionDecoration?: (option: CodeLanguageMenuOption) => ReactNode
+}
 
 export type DocumentEditorProps = {
   value: string
@@ -59,4 +81,6 @@ export type DocumentEditorProps = {
   showShortcutMenu?: boolean
   /** 空块首字输入 `/` 时显示块类型选择菜单，默认关闭 */
   showSlashMenu?: boolean
+  /** 代码块语言下拉栏的宿主装饰；不传时保持默认结构与样式 */
+  codeLanguageMenuDecoration?: CodeLanguageMenuDecoration
 }

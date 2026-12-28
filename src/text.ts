@@ -142,6 +142,8 @@ export const text = {
   code: {
     languageLabel: '代码语言',
     languagePlaceholder: '语言',
+    languageOptionsLabel: '代码语言选项',
+    plainLanguage: '纯文本',
     contentLabel: '代码内容',
     expand: '展开代码块',
     collapse: '收起代码块',
