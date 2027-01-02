@@ -1,0 +1,9 @@
+@import './layout.css';
+@import './chrome.css';
+@import './search.css';
+@import './import.css';
+@import './toolbars.css';
+@import './shortcuts.css';
+@import './blocks.css';
+@import '../blocks/image/image.css';
+@import '../blocks/table/table.css';

@@ -1,0 +1,57 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  background: var(--mbk-color-bg, #f5f5f2);
+  color: var(--mbk-color-text, #2b2a28);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  margin: 0;
+}
+
+.playground {
+  display: grid;
+  gap: 24px;
+  margin: 0 auto;
+  max-width: 960px;
+  padding: 32px 20px 64px;
+}
+
+.playground__editor {
+  min-width: 0;
+}
+
+.playground__editor-instance > .block-editor__utility-bar {
+  justify-content: flex-end;
+  margin-bottom: 12px;
+  position: static;
+}
+
+.playground__header h1 {
+  font-size: 28px;
+  margin: 0 0 8px;
+}
+
+.playground__header p {
+  color: var(--mbk-color-text-muted, #706d68);
+  margin: 0;
+}
+
+.playground__quote,
+.playground__status {
+  background: #e5f4ef;
+  border: 0;
+  border-radius: 6px;
+  color: #195d4b;
+  padding: 8px 12px;
+}
+
+.playground__status:enabled {
+  cursor: pointer;
+}

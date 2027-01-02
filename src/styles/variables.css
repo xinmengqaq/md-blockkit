@@ -1,0 +1,116 @@
+/* 变量统一加 --mbk- 前缀：留在 :root 便于宿主按需覆盖，又不会撞上宿主自己的 --color-* 等通用名 */
+:root {
+  --mbk-color-primary: #292826;
+  --mbk-color-primary-hover: #181715;
+  --mbk-color-primary-pressed: #0e0e0d;
+  --mbk-color-primary-soft: #f0efec;
+  --mbk-color-primary-subtle: #f8f8f6;
+  --mbk-color-accent: #a7543a;
+  --mbk-color-accent-hover: #88422f;
+  --mbk-color-accent-soft: #f8efeb;
+  --mbk-color-success: #28704c;
+  --mbk-color-success-soft: #eef6f1;
+  --mbk-color-warning: #95600f;
+  --mbk-color-warning-soft: #faf4e8;
+  --mbk-color-danger: #b63b3b;
+  --mbk-color-danger-soft: #fbefef;
+  --mbk-color-text: #2b2a28;
+  --mbk-color-text-muted: #706d68;
+  --mbk-color-text-subtle: #98948e;
+  --mbk-color-bg: #f5f5f2;
+  --mbk-color-surface: #ffffff;
+  --mbk-color-surface-subtle: #fafaf8;
+  --mbk-color-surface-muted: #f0f0ed;
+  --mbk-color-border: #dfded9;
+  --mbk-color-border-strong: #c9c7c1;
+  --mbk-color-focus-ring: rgb(167 84 58 / 18%);
+  --mbk-radius-sm: 3px;
+  --mbk-radius-md: 4px;
+  --mbk-radius-lg: 4px;
+  --mbk-space-md: 16px;
+  --mbk-shadow-lg: 0 22px 64px rgb(43 42 40 / 16%);
+
+  /* 代码块外壳与控件；默认保持现有深色外观，宿主可在 :root 或外层容器覆盖 */
+  --mbk-code-bg: #292826;
+  --mbk-code-header-bg: #373532;
+  --mbk-code-border: #292826;
+  --mbk-code-divider: #4a4844;
+  --mbk-code-text: #f5f5f2;
+  --mbk-code-muted: #c9c7c1;
+  --mbk-code-control-hover-bg: #45423e;
+  --mbk-code-control-hover-text: #ffffff;
+  --mbk-code-caret: #ffffff;
+
+  /* 代码块语言下拉栏 */
+  --mbk-code-language-menu-bg: var(--mbk-color-surface);
+  --mbk-code-language-menu-border: var(--mbk-color-border-strong);
+  --mbk-code-language-menu-radius: var(--mbk-radius-md);
+  --mbk-code-language-menu-shadow: 0 8px 24px rgb(43 42 40 / 12%);
+  --mbk-code-language-menu-max-height: 320px;
+  --mbk-code-language-option-radius: var(--mbk-radius-md);
+  --mbk-code-language-option-hover-bg: var(--mbk-color-surface-muted);
+  --mbk-code-language-option-selected-color: var(--mbk-color-accent);
+
+  /* 代码 token 颜色 */
+  --mbk-code-token-comment: #8d9a91;
+  --mbk-code-token-punctuation: #d7d4ce;
+  --mbk-code-token-constant: #ff8c8c;
+  --mbk-code-token-number: #e7b276;
+  --mbk-code-token-string: #9bd49b;
+  --mbk-code-token-operator: #8cc9dc;
+  --mbk-code-token-keyword: #d6a6e8;
+  --mbk-code-token-function: #f0cf78;
+  --mbk-code-token-variable: #efaa83;
+
+  --mbk-button-contrast: #ffffff;
+  --mbk-danger-hover: #963030;
+  --mbk-toast-shadow: rgb(43 42 40 / 22%);
+  --mbk-toast-text: #fff;
+  --mbk-toast-success: #28704c;
+  --mbk-toast-success-border: #3f8966;
+  --mbk-toast-error: #b63b3b;
+  --mbk-toast-error-border: #cf5a5a;
+  --mbk-toast-hover: rgb(255 255 255 / 16%);
+  --mbk-toast-focus: rgb(255 255 255 / 84%);
+  --mbk-modal-backdrop: rgb(43 42 40 / 38%);
+  --mbk-image-handle-shadow: rgb(43 42 40 / 28%);
+  --mbk-image-hint-bg: rgb(43 42 40 / 88%);
+  --mbk-image-hint-text: #ffffff;
+  --mbk-image-tools-shadow: rgb(43 42 40 / 14%);
+  --mbk-crop-bg: #1f1e1c;
+  --mbk-crop-border: #ffffff;
+  --mbk-crop-mask: rgb(0 0 0 / 48%);
+  --mbk-crop-grip: #ffffff;
+  --mbk-viewer-bg: rgb(18 17 16 / 94%);
+  --mbk-viewer-text: #ffffff;
+  --mbk-viewer-bar: rgb(29 28 26 / 96%);
+  --mbk-viewer-divider: rgb(255 255 255 / 14%);
+  --mbk-viewer-border: rgb(255 255 255 / 22%);
+  --mbk-viewer-hover: rgb(255 255 255 / 16%);
+  --mbk-viewer-paper: #ffffff;
+  --mbk-viewer-grid: #d8d8d8;
+  --mbk-crop-dialog-bg: #292826;
+  --mbk-paragraph-line-height: 1.8;
+  --mbk-heading-margin: 14px 0 4px;
+  --mbk-quote-line-height: 1.75;
+  --mbk-h1-font-size: 32px;
+  --mbk-h1-line-height: 1.35;
+  --mbk-h2-font-size: 26px;
+  --mbk-h2-line-height: 1.4;
+  --mbk-h3-font-size: 21px;
+  --mbk-h3-line-height: 1.45;
+  --mbk-h4-font-size: 18px;
+  --mbk-h4-line-height: 1.5;
+  --mbk-h5-font-size: 16px;
+  --mbk-h5-line-height: 1.5;
+  --mbk-h6-font-size: 15px;
+  --mbk-h6-line-height: 1.5;
+  --mbk-block-padding: 3px 0;
+  --mbk-handle-bg: transparent;
+  --mbk-handle-size: 28px;
+  --mbk-toolbar-box-shadow: 0 8px 24px rgb(43 42 40 / 12%);
+  --mbk-toolbar-padding: 4px 6px;
+  --mbk-table-cell-padding: 10px 12px;
+  --mbk-table-width: 100%;
+  --mbk-table-max-height: none;
+}

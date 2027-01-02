@@ -1,0 +1,73 @@
+/* 限定在代码块作用域内，避免覆盖宿主自己的 .token 代码高亮 */
+.block-editor__code .token.comment,
+.block-editor__code .token.prolog,
+.block-editor__code .token.doctype,
+.block-editor__code .token.cdata {
+  color: var(--mbk-code-token-comment);
+}
+
+.block-editor__code .token.punctuation {
+  color: var(--mbk-code-token-punctuation);
+}
+
+.block-editor__code .token.namespace {
+  opacity: 0.8;
+}
+
+.block-editor__code .token.property,
+.block-editor__code .token.tag,
+.block-editor__code .token.constant,
+.block-editor__code .token.symbol,
+.block-editor__code .token.deleted {
+  color: var(--mbk-code-token-constant);
+}
+
+.block-editor__code .token.boolean,
+.block-editor__code .token.number {
+  color: var(--mbk-code-token-number);
+}
+
+.block-editor__code .token.selector,
+.block-editor__code .token.attr-name,
+.block-editor__code .token.string,
+.block-editor__code .token.char,
+.block-editor__code .token.builtin,
+.block-editor__code .token.inserted {
+  color: var(--mbk-code-token-string);
+}
+
+.block-editor__code .token.operator,
+.block-editor__code .token.entity,
+.block-editor__code .token.url {
+  color: var(--mbk-code-token-operator);
+}
+
+.block-editor__code .token.atrule,
+.block-editor__code .token.attr-value,
+.block-editor__code .token.keyword {
+  color: var(--mbk-code-token-keyword);
+}
+
+.block-editor__code .token.function,
+.block-editor__code .token.class-name {
+  color: var(--mbk-code-token-function);
+}
+
+.block-editor__code .token.regex,
+.block-editor__code .token.important,
+.block-editor__code .token.variable {
+  color: var(--mbk-code-token-variable);
+}
+
+.block-editor__code .token.important,
+.block-editor__code .token.bold {
+  font-weight: 700;
+}
+
+.block-editor__code .token.italic {
+  font-style: italic;
+}
+
+.block-editor__code .token.entity {
+  cursor: help;
+}
