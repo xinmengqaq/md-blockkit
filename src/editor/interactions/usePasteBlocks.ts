@@ -1,3 +1,5 @@
+import { createParagraphBlock } from '@/model/blockModel'
+import { readTextFromClipboard } from './textClipboard'
 import type { ClipboardEvent } from 'react'
 
 import type { BlockEditorModel } from '../useBlockEditorModel'
@@ -28,6 +30,31 @@ export {
   insertBlocksAfter,
   replaceSelectedBlocks,
 } from './paste/pasteModel'
+
+const pastePlain = (model: BlockEditorModel, editable: HTMLElement, value: string) => {
+  if (!value) return
+  const html = plainTextToInlineHtml(value)
+  if (model.selectedBlockIds.length) {
+    replaceSelectedBlocks(model, [createParagraphBlock(html)])
+    return
+  }
+  const range = getRangeInEditable(editable)
+  if (range) insertInlineHtml(editable, range, html)
+}
+
+export const pastePlainAtCaret = async (model: BlockEditorModel, target: HTMLElement) => {
+  const editable = target.closest<HTMLElement>('[data-editor-input]')
+  if (!editable) return
+  const range = getRangeInEditable(editable)?.cloneRange()
+  if (!range) return
+  const revision = model.getContentRevision()
+  const value = await readTextFromClipboard()
+  const current = getRangeInEditable(editable)
+  if (!value || !current || !editable.isContentEditable || document.activeElement !== editable ||
+    model.getContentRevision() !== revision || current.compareBoundaryPoints(Range.START_TO_START, range) ||
+    current.compareBoundaryPoints(Range.END_TO_END, range)) return
+  pastePlain(model, editable, value)
+}
 
 const getBlockId = (target: HTMLElement) =>
   target.closest<HTMLElement>('[data-block-id]')?.dataset.blockId
@@ -110,7 +137,9 @@ const createLegacyPasteHandler = (
     }
     const blockId = getBlockId(target)
     if (!blockId) return
-    const pasted = getClipboardBlocks(event.clipboardData)
+    const pasted = getClipboardBlocks(event.clipboardData,
+      target.closest('[data-details-inner-id], [data-table-cell-input]') ? null : model.extensionClipboard.current,
+    )
     if (!pasted.length) return
     event.preventDefault()
     insertBlocksAfter(model, blockId, pasted)
@@ -134,7 +163,7 @@ export const createPasteBlocksHandler = (
   legacyImageFlow: boolean,
   handlers: ImagePasteHandlers = {},
 ) => {
-  return (event: ClipboardEvent<HTMLDivElement>) => {
+  return (event: ClipboardEvent<HTMLDivElement>, plain = false) => {
     if (readOnly || disabled) return
     const target = event.target as HTMLElement
     if (target.closest('textarea, input, .block-editor__code')) return
@@ -142,6 +171,12 @@ export const createPasteBlocksHandler = (
       event.preventDefault()
       const text = event.clipboardData.getData('text/plain').replace(/[\r\n]+/g, ' ')
       if (text) document.execCommand('insertText', false, text)
+      return
+    }
+    if (plain) {
+      event.preventDefault()
+      const editable = target.closest<HTMLElement>('[data-editor-input]')
+      if (editable) pastePlain(model, editable, event.clipboardData.getData('text/plain'))
       return
     }
     const imageFiles = getClipboardImageFiles(event.clipboardData)
@@ -162,7 +197,9 @@ export const createPasteBlocksHandler = (
       return
     }
 
-    const paste = getClipboardPaste(event.clipboardData)
+    const paste = getClipboardPaste(event.clipboardData,
+      target.closest('[data-details-inner-id], [data-table-cell-input]') ? null : model.extensionClipboard.current,
+    )
     if (!paste.blocks.length && !paste.inlineHtml) return
 
     const tableCell = target.closest<HTMLElement>('[data-table-cell-input]')

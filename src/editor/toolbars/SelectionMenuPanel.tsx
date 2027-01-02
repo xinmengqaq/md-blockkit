@@ -1,3 +1,5 @@
+import type { HostItem } from '../actions/hostActions'
+import { HostButtons } from '../actions/HostButtons'
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -52,6 +54,7 @@ type SelectionMenuPanelProps = {
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void
   onSubmenuKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void
   onCut: () => void
+  hostItems?: HostItem[]
   onCopy: () => void
   onDuplicate: () => void
   onMove: () => void
@@ -73,6 +76,7 @@ export const SelectionMenuPanel = ({
   onKeyDown,
   onSubmenuKeyDown,
   onCut,
+  hostItems,
   onCopy,
   onDuplicate,
   onMove,
@@ -92,6 +96,7 @@ export const SelectionMenuPanel = ({
         style={floatingStyles}
         onKeyDown={onKeyDown}
       >
+        {hostItems?.length ? <HostButtons menu="context" items={hostItems} /> : null}
         <button
           aria-label={text.contextMenu.cut}
           className="block-editor__menu-item"

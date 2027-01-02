@@ -7,6 +7,7 @@ export type MarkdownNode = {
   ordered?: boolean
   checked?: boolean | null
   lang?: string | null
+  position?: { start: { offset?: number } }
   url?: string
   alt?: string | null
   align?: Array<TextAlign | null>

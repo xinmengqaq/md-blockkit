@@ -254,6 +254,7 @@ export const useMultiBlockSelection = (
     if (
       firstBlock &&
       firstBlock.type !== 'image' &&
+      firstBlock.type !== 'extension' &&
       firstBlock.type !== 'divider'
     ) {
       focusBlock(firstId)

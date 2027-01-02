@@ -10,6 +10,7 @@ export type EditorBlockType =
   | 'table'
   | 'details'
   | 'divider'
+  | 'extension'
 
 export type EditorDocumentBlock = {
   type: EditorBlockType
@@ -19,6 +20,60 @@ export type EditorDocumentBlock = {
   children?: readonly EditorDocumentBlock[]
 }
 
+/** 仅在当前编辑器和内容版本内有效，不能用路径替代。 */
+export type EditorBlockRef = Readonly<{
+  instance: string
+  revision: number
+  id: string
+}>
+
+export type EditorBlockInfo = Omit<EditorDocumentBlock, 'children'> & {
+  readonly ref: EditorBlockRef
+  readonly markdown: string
+  readonly code?: string
+  readonly language?: string
+  readonly info?: string
+  children?: readonly EditorBlockInfo[]
+}
+
+export type EditorBlockInput =
+  | { markdown: string }
+  | { type: 'code'; code: string; language?: string; info?: string }
+
+export type EditorInsertionTarget = Readonly<{
+  block: EditorBlockRef
+  position: 'before' | 'after' | 'replace'
+}>
+
+declare const focusBrand: unique symbol
+export type EditorFocusTarget = { readonly [focusBrand]: true }
+
+export type EditorActionMenu =
+  'insert' | 'slash' | 'context' | 'selection' | 'code'
+
+export type EditorActionContext = {
+  editor: DocumentEditorHandle
+  menu: EditorActionMenu
+  block: EditorBlockInfo
+  blocks: readonly EditorBlockInfo[]
+  selectedText: string
+  insertionTarget: EditorInsertionTarget
+  focus: EditorFocusTarget | null
+}
+
+export type EditorAction = {
+  id: string
+  label: string
+  menus: readonly EditorActionMenu[]
+  when?: (
+    context: Pick<
+      EditorActionContext,
+      'menu' | 'block' | 'blocks' | 'selectedText'
+    >,
+  ) => boolean
+  run: (context: EditorActionContext) => void
+}
+
 export type EditorScrollToHeadingOptions = {
   behavior?: 'auto' | 'smooth'
   align?: 'start' | 'center'
@@ -26,7 +81,7 @@ export type EditorScrollToHeadingOptions = {
 
 export type EditorDocumentSnapshot = {
   revision: number
-  blocks: readonly EditorDocumentBlock[]
+  blocks: readonly EditorBlockInfo[]
 }
 
 export type EditorSelectionToken = string
@@ -123,6 +178,18 @@ export type EditorShortcutInfo = {
 
 export interface DocumentEditorHandle {
   getDocumentSnapshot(): EditorDocumentSnapshot
+  captureBlockTarget(block?: EditorBlockRef): EditorBlockRef | null
+  captureInsertionTarget(
+    block?: EditorBlockRef,
+    position?: 'before' | 'after',
+  ): EditorInsertionTarget | null
+  captureFocus(): EditorFocusTarget | null
+  restoreFocus(target: EditorFocusTarget): boolean
+  /** 省略目标时追加到文末。单块输入含多个 Markdown 块时返回 false。 */
+  insertBlock(input: EditorBlockInput, target?: EditorInsertionTarget): boolean
+  replaceBlock(target: EditorBlockRef, input: EditorBlockInput): boolean
+  /** 多块作为一次历史操作提交；目标过期时返回 false，不回退到文末。 */
+  insertMarkdown(markdown: string, target?: EditorInsertionTarget): boolean
   getSelectionSnapshot(): EditorSelectionSnapshot | null
   getShortcuts(): readonly EditorShortcutInfo[]
   insertText(

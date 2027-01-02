@@ -12,12 +12,11 @@ export type SlashMenuGroupKey = 'headings' | 'text' | 'content'
 
 export type SlashMenuItem = {
   key: string
-  choice: BlockTypeChoice
   label: string
   icon: LucideIcon
   group: SlashMenuGroupKey
   index: number
-}
+} & ({ choice: BlockTypeChoice } | { run: () => void })
 
 export type SlashMenuGroup = {
   key: SlashMenuGroupKey

@@ -1,6 +1,14 @@
 export { DocumentEditor } from './DocumentEditor'
 export type {
   DocumentEditorHandle,
+  EditorAction,
+  EditorActionContext,
+  EditorActionMenu,
+  EditorBlockInfo,
+  EditorBlockInput,
+  EditorBlockRef,
+  EditorFocusTarget,
+  EditorInsertionTarget,
   EditorBlockType,
   EditorDocumentBlock,
   EditorDocumentSnapshot,
@@ -16,6 +24,7 @@ export type {
   CodeLanguageMenuDecoration,
   CodeLanguageMenuOption,
   DocumentEditorProps,
+  EditorExtension,
   EditorMode,
   FileValidateAction,
   FileValidateDecision,

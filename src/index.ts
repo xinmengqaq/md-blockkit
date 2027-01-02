@@ -7,6 +7,15 @@ export type {
   CodeLanguageMenuOption,
   DocumentEditorHandle,
   DocumentEditorProps,
+  EditorExtension,
+  EditorAction,
+  EditorActionContext,
+  EditorActionMenu,
+  EditorBlockInfo,
+  EditorBlockInput,
+  EditorBlockRef,
+  EditorFocusTarget,
+  EditorInsertionTarget,
   EditorBlockType,
   EditorDocumentBlock,
   EditorDocumentSnapshot,
@@ -34,3 +43,5 @@ export {
 // 编辑器内部动画用的同一份实例。宿主据此做滚动联动、调 ticker 等全局设置，
 // ScrollTrigger 从 'gsap/ScrollTrigger' 取，注册到同一实例上即可共用时钟
 export { gsap } from './gsap'
+
+export type { EditorExtensionEntry } from './markdown/extensions'

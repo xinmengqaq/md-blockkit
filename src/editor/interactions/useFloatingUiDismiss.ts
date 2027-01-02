@@ -1,3 +1,4 @@
+import { isHostContent } from '../hostContent'
 import { type MutableRefObject, useCallback, useEffect } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
@@ -65,6 +66,7 @@ export const useFloatingUiDismiss = (
     }
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (
+        isHostContent(event.target) ||
         event.defaultPrevented ||
         !keymap.matches('editor:close-overlay', event) ||
         isComposingKeyboardEvent(event)

@@ -79,7 +79,10 @@ const serializeHtmlTable = (table: TableBlock) => {
   )
 }
 
-const serializeBlock = (block: EditorBlock): string => {
+export const codeInfo = (block: Extract<EditorBlock, { type: 'code' }>) =>
+  block.language ? block.language + (block.infoSuffix ?? '') : ''
+
+export const serializeBlock = (block: EditorBlock): string => {
   switch (block.type) {
     case 'paragraph':
       return htmlToMarkdown(block.html)
@@ -109,10 +112,12 @@ const serializeBlock = (block: EditorBlock): string => {
         .join('\n')
     }
     case 'code': {
-      const longest = (block.code.match(/`+/g) ?? []).reduce(
+      const info = codeInfo(block)
+      const tilde = info.includes('`')
+      const longest = (block.code.match(tilde ? /~+/g : /`+/g) ?? []).reduce(
         (length, run) => Math.max(length, run.length), 2)
-      const fence = '`'.repeat(longest + 1)
-      return `${fence}${block.language ?? ''}\n${block.code}\n${fence}`
+      const fence = (tilde ? '~' : '`').repeat(longest + 1)
+      return `${fence}${info}\n${block.code}\n${fence}`
     }
     case 'image':
       if (block.align === 'left' && (block.width ?? 100) === 100) {
@@ -133,6 +138,8 @@ const serializeBlock = (block: EditorBlock): string => {
       const body = serializeBlocksToMarkdown(block.blocks)
       return `<details${block.open ? ' open' : ''}>\n<summary>${summary}</summary>${body ? `\n\n${body}` : ''}\n</details>`
     }
+    case 'extension':
+      return ''
     case 'divider':
       return '---'
     default:
@@ -141,7 +148,7 @@ const serializeBlock = (block: EditorBlock): string => {
 }
 
 export const serializeBlocksToMarkdown = (blocks: EditorBlock[]) =>
-  blocks.map(serializeBlock).join('\n\n').trim()
+  blocks.filter((block) => block.type !== 'extension').map(serializeBlock).join('\n\n').trim()
 
 
 const snapshots = new WeakMap<EditorBlock[], string>()
@@ -198,6 +205,8 @@ const serializeBlockToHtml = (block: EditorBlock): string => {
       return serializeHtmlTable(block)
     case 'details':
       return `<details${block.open ? ' open' : ''}><summary>${sanitizeInlineAuthorHtml(block.summaryHtml)}</summary>${serializeBlocksToHtml(block.blocks)}</details>`
+    case 'extension':
+      return ''
     case 'divider':
       return '<hr>'
     default:

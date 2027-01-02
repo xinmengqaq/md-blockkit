@@ -240,9 +240,13 @@ const parseDefaultKeys = (definition: BuiltinShortcutDefinition) => {
 
 export const resolveShortcuts = (
   shortcuts?: readonly EditorShortcut[],
+  enableSearch = false,
+  readOnly = false,
 ): ResolvedShortcuts => {
   const builtinStates = new Map<string, BuiltinState>()
   builtinShortcutDefinitions.forEach((definition, index) => {
+    if (definition.id === 'editor:find' && !enableSearch) return
+    if (definition.id === 'editor:replace' && (!enableSearch || readOnly)) return
     const { publicKeys, defaultMatchKeys } = parseDefaultKeys(definition)
     builtinStates.set(definition.id, {
       definition,

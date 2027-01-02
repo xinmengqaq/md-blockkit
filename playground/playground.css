@@ -42,3 +42,16 @@ body {
   color: var(--mbk-color-text-muted, #706d68);
   margin: 0;
 }
+
+.playground__quote,
+.playground__status {
+  background: #e5f4ef;
+  border: 0;
+  border-radius: 6px;
+  color: #195d4b;
+  padding: 8px 12px;
+}
+
+.playground__status:enabled {
+  cursor: pointer;
+}

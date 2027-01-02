@@ -1,3 +1,4 @@
+import { codeInfo, serializeBlock } from '@/markdown/serializeMarkdown'
 import { getPlainTextFromHtml } from '@/html/plainText'
 import {
   readTextAtPath,
@@ -10,6 +11,7 @@ import {
 } from '../selection/selectionSnapshot'
 import type {
   EditorDocumentBlock,
+  EditorBlockInfo,
   EditorDocumentSnapshot,
   EditorEvent,
   EditorSelectionSnapshot,
@@ -86,9 +88,30 @@ export const computeInsertedText = (
   return diffInsertedText(before, after)
 }
 
-export const toDocumentBlock = (
+const toDocumentBlock = (
   block: EditorBlock,
   path: readonly number[],
+  instance: string,
+  revision: number,
+): EditorBlockInfo => {
+  const snapshot = describeBlock(block, path, instance, revision)
+  // 不改变 0.2.x 的枚举/JSON 结构，按需序列化 Markdown。
+  return Object.defineProperties(snapshot, {
+    ref: { value: Object.freeze({ instance, revision, id: block.id }) },
+    markdown: { get: () => serializeBlock(block) },
+    ...(block.type === 'code' && {
+      code: { value: block.code },
+      language: { value: block.language ?? '' },
+      info: { value: codeInfo(block) },
+    }),
+  }) as EditorBlockInfo
+}
+
+const describeBlock = (
+  block: EditorBlock,
+  path: readonly number[],
+  instance: string,
+  revision: number,
 ): EditorDocumentBlock => {
   switch (block.type) {
     case 'paragraph':
@@ -131,11 +154,12 @@ export const toDocumentBlock = (
           )
           .join('\n'),
       }
+    case 'extension':
     case 'divider':
-      return { type: 'divider', path, text: '' }
+      return { type: block.type, path, text: '' }
     case 'details': {
       const children = block.blocks.map((child, index) =>
-        toDocumentBlock(child, [...path, index]),
+        toDocumentBlock(child, [...path, index], instance, revision),
       )
       return {
         type: 'details',
@@ -179,13 +203,14 @@ export const readCachedDocumentSnapshot = (
   revision: number,
   blocks: readonly EditorBlock[],
   cache: DocumentSnapshotCache | null,
+  instance: string,
 ): DocumentSnapshotCache => {
   if (cache && cache.revision === revision) return cache
   return {
     revision,
     snapshot: {
       revision,
-      blocks: blocks.map((block, index) => toDocumentBlock(block, [index])),
+      blocks: blocks.map((block, index) => toDocumentBlock(block, [index], instance, revision)),
     },
   }
 }

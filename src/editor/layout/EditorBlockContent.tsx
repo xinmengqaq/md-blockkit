@@ -31,6 +31,8 @@ type ContentModel = Pick<BlockEditorModel,
   'revertHistoryGroup'> & { blocksRef: { readonly current: EditorBlock[] } }
 
 type EditorBlockContentProps = {
+  info?: import('../api/types').EditorBlockInfo
+  renderBlock?: BlockEditorModel['renderBlock']
   block: EditorBlock
   disabled: boolean
   embedded?: boolean
@@ -165,7 +167,18 @@ const focusInnerBlock = (
   })
 }
 
-export const EditorBlockContent = ({
+export const EditorBlockContent = (props: EditorBlockContentProps) => {
+  const { renderBlock, info, interactions, readOnly, disabled } = props
+  const native = <NativeBlockContent {...props} />
+  if (!renderBlock || !info) return native
+  const content = renderBlock(info, native, readOnly || disabled, interactions.editor)
+  if (content == null || content === native) return native
+  return <div className="block-editor__host-content">{content}</div>
+}
+
+const NativeBlockContent = ({
+  info,
+  renderBlock,
   block,
   disabled,
   embedded = false,
@@ -337,6 +350,7 @@ export const EditorBlockContent = ({
       if (!codeBlock.module) return <CodeBlockPlaceholder block={block} />
       return (
         <codeBlock.module.CodeBlock
+          hostItems={interactions.hostActions('code', [block.id])}
           block={block}
           disabled={disabled}
           keymap={interactions.keymap}
@@ -369,7 +383,7 @@ export const EditorBlockContent = ({
             const current = model.blocksRef.current
             const index = current.findIndex((item) => item.id === block.id)
             const next = index >= 0 ? current[index + 1] : undefined
-            if (next && next.type !== 'image' && next.type !== 'divider') {
+            if (next && next.type !== 'image' && next.type !== 'extension' && next.type !== 'divider') {
               model.focusBlock(next.id, 'start')
               return
             }
@@ -411,9 +425,11 @@ export const EditorBlockContent = ({
           readOnly={readOnly}
           readingMode={readingMode}
           onChange={model.replaceBlock}
-          renderInnerBlock={(innerBlock) => (
+          renderInnerBlock={(innerBlock, index) => (
             <EditorBlockContent
               block={innerBlock}
+              info={info?.children?.[index]}
+              renderBlock={renderBlock}
               disabled={disabled}
               embedded
               imageUpload={imageUpload}
@@ -429,6 +445,8 @@ export const EditorBlockContent = ({
         />
       )
     }
+    case 'extension':
+      return null // 扩展块只在顶层 EditorBlockRow 渲染
     case 'divider':
       return <hr className="block-editor__divider" />
     default:

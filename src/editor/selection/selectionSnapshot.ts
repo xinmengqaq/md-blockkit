@@ -127,7 +127,7 @@ export const locateEditableElement = (
   const path = findBlockPath(blocks, blockId)
   if (!path) return null
   const block = getBlockAtPath(blocks, path)
-  if (!block) return null
+  if (!block || block.type === 'extension') return null
   const target = locateTarget(editor, element)
   if (!target) return null
   if (readTextAtPath(blocks, path, target) === null) return null

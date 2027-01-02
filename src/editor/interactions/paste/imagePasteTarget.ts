@@ -34,6 +34,7 @@ export const getImagePasteTarget = (
     if (
       selectedBlocks.length === 1 &&
       selectedBlocks[0].type !== 'image' &&
+      selectedBlocks[0].type !== 'extension' &&
       selectedBlocks[0].type !== 'divider'
     ) {
       return {
@@ -44,6 +45,7 @@ export const getImagePasteTarget = (
     if (
       selectedBlocks.length === 1 &&
       (selectedBlocks[0].type === 'image' ||
+        selectedBlocks[0].type === 'extension' ||
         selectedBlocks[0].type === 'divider')
     ) {
       return {

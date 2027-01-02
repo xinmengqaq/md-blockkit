@@ -21,6 +21,21 @@ export type BuiltinShortcutDefinition = {
 }
 
 export const builtinShortcutDefinitions: readonly BuiltinShortcutDefinition[] = [
+  ...([
+    ['editor:find', ['Mod+F'], text.search.find],
+    ['editor:replace', ['Ctrl+H', 'Meta+Alt+F'], text.search.replace],
+    ['editor:select-all', ['Mod+A'], text.textMenu.selectAll],
+    ['editor:start', ['Mod+Home', 'Meta+ArrowUp'], text.textMenu.start],
+    ['editor:end', ['Mod+End', 'Meta+ArrowDown'], text.textMenu.end],
+    ['editor:paste-plain', ['Mod+Shift+V'], text.textMenu.pastePlain],
+  ] as const).map(([id, keys, label], i) => ({
+    id,
+    keys,
+    label,
+    group: text.shortcuts.groups.basic,
+    order: 50 + i,
+    showInMenu: true,
+  })),
   {
     id: 'editor:save',
     keys: ['Mod+S'],

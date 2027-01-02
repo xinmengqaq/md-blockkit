@@ -93,7 +93,7 @@ export const useBlockMutations = ({
   )
 
   const insertToolbarBlock = useCallback(
-    (blockId: string, type: EditorBlock['type'], position: 'before' | 'after' = 'after') => {
+    (blockId: string, type: BlockTypeChoice['type'], position: 'before' | 'after' = 'after') => {
       const block = createBlockByType(type)
       const current = blocksRef.current
       const next =

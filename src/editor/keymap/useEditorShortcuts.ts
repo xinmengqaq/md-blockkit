@@ -15,16 +15,21 @@ import {
 
 type UseEditorShortcutsOptions = {
   shortcuts?: readonly EditorShortcut[]
+  enableSearch?: boolean
   readOnly: boolean
   disabled: boolean
 }
 
 export const useEditorShortcuts = ({
   shortcuts,
+  enableSearch,
   readOnly,
   disabled,
 }: UseEditorShortcutsOptions) => {
-  const resolved = useMemo(() => resolveShortcuts(shortcuts), [shortcuts])
+  const resolved = useMemo(
+    () => resolveShortcuts(shortcuts, enableSearch, readOnly),
+    [shortcuts, enableSearch, readOnly],
+  )
   const resolvedRef = useRef(resolved)
   resolvedRef.current = resolved
   const stateRef = useRef({ readOnly, disabled })

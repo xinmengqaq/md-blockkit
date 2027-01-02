@@ -143,6 +143,7 @@ const blockText = (block: EditorBlock): string => {
     case 'image':
       return block.alt ?? block.url
     case 'table':
+    case 'extension':
     case 'divider':
       return ''
     case 'details':
@@ -201,7 +202,7 @@ export const convertBlockType = (
   nextType: BlockType,
 ) =>
   blocks.map((block) => {
-    if (block.id !== blockId || block.type === nextType) {
+    if (block.id !== blockId || block.type === 'extension' || block.type === nextType) {
       return block
     }
 
@@ -250,7 +251,7 @@ export const resetBlockToChoice = (
   choice: BlockTypeChoice,
 ): EditorBlock[] => {
   const index = blocks.findIndex((block) => block.id === blockId)
-  if (index < 0) return blocks
+  if (index < 0 || blocks[index].type === 'extension') return blocks
   const empty = createBlockByType(choice.type)
   const target: EditorBlock =
     empty.type === 'heading'
@@ -267,7 +268,7 @@ export const convertBlockChoice = (
   options?: { resetContent?: boolean },
 ) => {
   const source = blocks.find((block) => block.id === blockId)
-  if (!source) return blocks
+  if (!source || source.type === 'extension') return blocks
   if (options?.resetContent && source.type === 'paragraph') {
     const empty = choice.type === 'heading'
       ? createHeadingBlock(choice.level ?? 1)

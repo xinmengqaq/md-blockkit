@@ -240,3 +240,25 @@
     width: min(180px, 48vw);
   }
 }
+
+.block-editor__host-content {
+  display: flow-root;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.block-editor__code-header:has(.block-editor__host-action) {
+  flex-wrap: wrap;
+}
+
+.block-editor__code-header .block-editor__host-action,
+.block-editor__selection-toolbar .block-editor__host-action {
+  width: auto;
+  max-width: 100%;
+  padding-inline: 8px;
+  overflow-wrap: anywhere;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}

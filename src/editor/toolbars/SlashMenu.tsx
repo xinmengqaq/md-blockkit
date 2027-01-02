@@ -22,6 +22,7 @@ import { createMenuMiddleware } from './menuPositioning'
 const slashMenuMiddleware = createMenuMiddleware(6)
 
 type SlashMenuProps = {
+  hostItems: SlashMenuItem[]
   block: EditorBlock
   itemId: string | null
   menuId: string
@@ -33,6 +34,7 @@ type SlashMenuProps = {
 }
 
 export const SlashMenu = ({
+  hostItems,
   block,
   itemId,
   menuId,
@@ -94,9 +96,9 @@ export const SlashMenu = ({
             {group.label}
           </div>
           <div className="block-editor__slash-grid">
-            {group.items.map((item) => {
+            {(group.key === 'content' ? [...group.items, ...hostItems] : group.items).map((item) => {
               const Icon = item.icon
-              const selected = sameChoice(block, item.choice)
+              const selected = 'choice' in item && sameChoice(block, item.choice)
               const active = item.index === activeIndex
               return (
                 <div

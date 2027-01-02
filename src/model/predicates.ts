@@ -34,6 +34,7 @@ export const isBlockEmpty = (block: EditorBlock): boolean => {
         getPlainTextFromHtml(block.summaryHtml).trim().length === 0 &&
         block.blocks.every((child) => isBlockEmpty(child))
       )
+    case 'extension':
     case 'divider':
       return false
     default:

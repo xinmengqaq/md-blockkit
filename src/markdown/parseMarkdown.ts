@@ -21,7 +21,7 @@ const parseMarkdownContent = (markdown: string): EditorBlock[] => {
   if (!markdown.trim()) return []
   const tree = unified().use(remarkParse).use(remarkGfm).parse(markdown)
   const root = tree as unknown as MarkdownNode
-  return (root.children ?? []).flatMap((node) => nodeToBlocks(node))
+  return (root.children ?? []).flatMap((node) => nodeToBlocks(node, markdown))
 }
 
 const maskCode = (markdown: string) => {

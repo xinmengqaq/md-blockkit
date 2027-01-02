@@ -302,6 +302,7 @@ export const BlockContextMenu = ({
       block.type === 'image' && blockEmpty
     return (
       <BlockMenuPanel
+        hostItems={interactions.hostActions('context', [block.id])}
         frequentActions={frequentActions}
         hasFrequentActions={hasFrequentActions}
         disableCutCopy={disableCutCopy}
@@ -351,6 +352,7 @@ export const BlockContextMenu = ({
   const convertDisabled = conversionOptions.length === 0
   return (
     <SelectionMenuPanel
+      hostItems={interactions.hostActions('context', selectedIds)}
       conversionOptions={conversionOptions}
       submenu={submenu}
       convertDisabled={convertDisabled}

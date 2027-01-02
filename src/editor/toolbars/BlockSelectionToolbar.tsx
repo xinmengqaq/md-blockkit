@@ -1,3 +1,5 @@
+import type { HostItem } from '../actions/hostActions'
+import { HostButtons } from '../actions/HostButtons'
 import {
   autoUpdate,
   flip,
@@ -55,6 +57,7 @@ type BlockSelectionToolbarProps = {
   onClose: () => void
   onConfirmMove: () => void
   onConvert: (choice: BlockTypeChoice) => void
+  hostItems?: HostItem[]
   onCopy: () => void
   onCut: () => void
   onDelete: () => void
@@ -119,6 +122,7 @@ export const BlockSelectionToolbar = ({
   onClose,
   onConfirmMove,
   onConvert,
+  hostItems,
   onCopy,
   onCut,
   onDelete,
@@ -328,6 +332,7 @@ export const BlockSelectionToolbar = ({
           </>
         ) : (
           <>
+            {hostItems?.length ? <HostButtons menu="selection" items={hostItems} /> : null}
             <button
               aria-label={text.selection.copy}
               disabled={disabled}

@@ -19,6 +19,7 @@ const selectableBoundaryObjectTypes = new Set([
   'image',
   'table',
   'details',
+  'extension',
   'divider',
 ])
 
@@ -237,6 +238,23 @@ export const createEditorKeyboardHandlers = (
     const context = rootKeyContext(event)
     if (!context) return
     const { editorInput, summary, codeTextarea, blockId } = context
+    if (editorInput && !editorInput.closest('[data-table-cell-input]')) {
+      const blocks = model.blocksRef.current
+      if (keymap.matches('editor:select-all', event)) {
+        consume()
+        window.getSelection()?.removeAllRanges()
+        model.selectBlocks(blocks.map(block => block.id))
+        return
+      }
+      const start = keymap.matches('editor:start', event)
+      if (start || keymap.matches('editor:end', event)) {
+        consume()
+        model.clearBlockSelection()
+        const edge = start ? blocks[0] : blocks.at(-1)
+        if (edge) model.focusBlock(edge.id, start ? 'start' : 'end')
+        return
+      }
+    }
     if (
       model.selectedBlockIds.length &&
       keymap.matchesExplicit('block:delete-selected', event)

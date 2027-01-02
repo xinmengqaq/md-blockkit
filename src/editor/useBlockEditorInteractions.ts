@@ -28,6 +28,7 @@ import type {
 import { getMarkdownBlockShortcut } from './interactions/keyboard'
 import {
   createPasteBlocksHandler,
+  pastePlainAtCaret,
   type ImagePasteHandlers,
 } from './interactions/usePasteBlocks'
 import { createEditorKeyboardHandlers } from './interactions/useEditorKeyboard'
@@ -36,19 +37,25 @@ import { useFloatingUiDismiss } from './interactions/useFloatingUiDismiss'
 import { useSelectionClipboard } from './interactions/useSelectionClipboard'
 import type { EditorImageUpload } from './interactions/useEditorImageUpload'
 import type { EditorKeymap } from './keymap/resolve'
-import { slashMenuItems } from './actions/slashMenuItems'
+import { Box } from 'lucide-react'
+import { createHostActions } from './actions/hostActions'
+import type { DocumentEditorHandle, EditorAction } from './api/types'
+import { slashMenuItems as nativeSlashItems } from './actions/slashMenuItems'
 import type { SlashMenuItem } from './actions/slashMenuItems'
 import type { SlashMenuState } from './interactions/slashMenuTypes'
 import type { BlockEditorModel } from './useBlockEditorModel'
 import {
   SLASH_MENU_HISTORY_MERGE_WINDOW_MS,
   clearSlashFromBlock,
+  isSlashOnlyBlock,
   isSlashOnlyEditable,
   measureSlashMenuAnchor,
   resolveSlashTriggerTarget,
 } from './interactions/slashMenu'
 
 type BlockEditorInteractionOptions = ImagePasteHandlers & {
+  editor: DocumentEditorHandle
+  actions?: readonly EditorAction[]
   keymap: EditorKeymap
   onRequestLink?: import('./types').DocumentEditorProps['onRequestLink']
   imageUpload?: EditorImageUpload
@@ -150,7 +157,20 @@ export const useBlockEditorInteractions = (
     keymap,
   )
 
+  const hostActions = createHostActions(
+    options.editor, readOnly || disabled ? undefined : options.actions,
+    () => dismissFloatingUi(),
+  )
+  const hostSlashItems = model.slashMenu
+    ? hostActions('slash', [model.slashMenu.blockId], 'replace').map((action, index) => ({
+        key: action.id, label: action.label, icon: Box, group: 'content' as const,
+        index: nativeSlashItems.length + index, run: action.run,
+      }))
+    : []
+  const slashMenuItems = [...nativeSlashItems, ...hostSlashItems]
+
   const prefetchSlashMenuItem = (item: SlashMenuItem) => {
+    if ('run' in item) return
     if (item.choice.type === 'code') {
       prefetchEditorFeature('code-block')
     } else if (item.choice.type === 'table') {
@@ -191,6 +211,11 @@ export const useBlockEditorInteractions = (
     if (!source) {
       model.closeSlashMenu()
       return false
+    }
+    if ('run' in item) {
+      if (!isSlashOnlyBlock(source, state.itemId)) return false
+      item.run()
+      return true
     }
     model.closeSlashMenu()
 
@@ -246,7 +271,7 @@ export const useBlockEditorInteractions = (
     if (item.choice.type === 'divider') {
       const index = next.findIndex((block) => block.id === state.blockId)
       const after = next[index + 1]
-      if (!after || after.type === 'image' || after.type === 'divider') {
+      if (!after || after.type === 'image' || after.type === 'extension' || after.type === 'divider') {
         const paragraph = createParagraphBlock()
         next = [
           ...next.slice(0, index + 1),
@@ -491,6 +516,9 @@ export const useBlockEditorInteractions = (
 
   return {
     keymap,
+    hostActions,
+    hostSlashItems,
+    editor: options.editor,
     contextMenu: contextMenus.contextMenu,
     isContextMenuOpen: contextMenus.isContextMenuOpen,
     dismissContextMenu: contextMenus.dismissContextMenu,
@@ -504,6 +532,7 @@ export const useBlockEditorInteractions = (
     dispatchAction,
     getFrequentBlockActions,
     usageStore: usage.usageStore,
+    pastePlainAtCaret: (target: HTMLElement) => pastePlainAtCaret(model, target),
     pasteBlocks: createPasteBlocksHandler(
       model,
       readOnly,

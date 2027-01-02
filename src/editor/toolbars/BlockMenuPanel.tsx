@@ -1,3 +1,5 @@
+import type { HostItem } from '../actions/hostActions'
+import { HostButtons } from '../actions/HostButtons'
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -25,6 +27,7 @@ type BlockMenuPanelProps = {
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void
   onAction: (actionId: string) => void
   onCut: () => void
+  hostItems?: HostItem[]
   onCopy: () => void
   onPaste: () => void
   onDelete: () => void
@@ -43,6 +46,7 @@ export const BlockMenuPanel = ({
   onKeyDown,
   onAction,
   onCut,
+  hostItems,
   onCopy,
   onPaste,
   onDelete,
@@ -92,6 +96,7 @@ export const BlockMenuPanel = ({
           <div className="block-editor__menu-separator" role="separator" />
         </>
       ) : null}
+      {hostItems?.length ? <HostButtons menu="context" items={hostItems} /> : null}
       <button
         aria-label={text.contextMenu.cut}
         className="block-editor__menu-item"

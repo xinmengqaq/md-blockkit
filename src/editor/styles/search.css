@@ -1,0 +1,91 @@
+.block-editor__search-anchor {
+  position: sticky;
+  top: 8px;
+  z-index: 19;
+  height: 0;
+}
+
+.block-editor__search {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  width: min(380px, 100% - 32px);
+  box-sizing: border-box;
+  padding: 6px;
+  background: var(--mbk-color-surface);
+  border: 1px solid var(--mbk-color-border-strong);
+  border-radius: var(--mbk-radius-md);
+  box-shadow: var(--mbk-toolbar-box-shadow);
+  font-size: 13px;
+}
+
+.block-editor__search > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.block-editor__search > div + div {
+  margin: 5px 0 0 32px;
+}
+
+.block-editor__search input {
+  min-width: 0;
+  flex: 1;
+  background: var(--mbk-color-surface-muted);
+  border: 1px solid var(--mbk-color-border);
+  border-radius: 4px;
+  padding: 5px 8px;
+  font: inherit;
+  color: inherit;
+}
+
+.block-editor__search output {
+  min-width: 44px;
+  color: var(--mbk-color-text-muted);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.block-editor__search button {
+  height: 28px;
+  min-width: 28px;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  padding: 0 6px;
+  color: inherit;
+  font: inherit;
+}
+
+.block-editor__search button:disabled { opacity: 0.4; cursor: default; }
+.block-editor__search button:hover:not(:disabled),
+.block-editor__search button[aria-pressed='true'] {
+  background: var(--mbk-color-accent-soft);
+  color: var(--mbk-color-accent);
+}
+.block-editor__search :focus-visible { outline: 2px solid var(--mbk-color-accent); }
+.block-editor__search svg { width: 16px; height: 16px; }
+
+.block-editor__matches {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  overflow: clip;
+}
+
+.block-editor__matches > span {
+  position: absolute;
+  background: color-mix(in srgb, var(--mbk-color-accent) 19%, transparent);
+  border-radius: 2px;
+  scroll-margin-block: 128px 32px;
+}
+
+.block-editor__matches > [data-current] {
+  outline: 1px solid var(--mbk-color-accent);
+  background: color-mix(in srgb, var(--mbk-color-accent) 36%, transparent);
+}

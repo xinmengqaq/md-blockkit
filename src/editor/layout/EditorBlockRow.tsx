@@ -1,3 +1,6 @@
+import { createBlockId } from '@/model/ids'
+import { insertBlockBefore, insertBlockAfter } from '@/model/commands'
+import { ExtensionContent } from './ExtensionContent'
 import { Plus } from 'lucide-react'
 import { sameChoice } from '../actions/definitions'
 import { useRef } from 'react'
@@ -97,10 +100,7 @@ export const EditorBlockRow = ({
   }
 
   const toggleInsertMenu = (position: InsertionTarget['position']) => {
-    if (
-      insertMenu?.blockId === block.id &&
-      insertMenu.position === position
-    ) {
+    if (insertMenu?.blockId === block.id && insertMenu.position === position) {
       model.closeInsertMenu(false)
       return
     }
@@ -147,6 +147,41 @@ export const EditorBlockRow = ({
     )
   }
 
+  const native = (
+    <EditorBlockContent
+      block={block}
+      info={model.renderBlock ? interactions.editor.getDocumentSnapshot().blocks[index] : undefined}
+      renderBlock={model.renderBlock}
+      disabled={disabled}
+      imageUpload={imageUpload}
+      interactions={interactions}
+      model={model}
+      placeholder={placeholder}
+      readOnly={readOnly}
+      readingMode={readingMode}
+      selectedImageBlockId={selectedImageBlockId}
+      onSelectImage={(blockId, anchor) => {
+        model.clearBlockSelection()
+        model.closeInsertMenu(false)
+        model.closeSlashMenu()
+        model.setToolbarBlockId(null)
+        interactions.dismissContextMenu()
+        onSelectImage(blockId, anchor)
+      }}
+      onViewImage={onViewImage}
+    />
+  )
+  const content =
+    block.type === 'extension' ? (
+      <ExtensionContent
+        block={block}
+        model={model}
+        readOnly={readOnly || disabled}
+      />
+    ) : (
+      native
+    )
+
   const deleteBlock = () => {
     if (block.type === 'image') {
       imageUpload.setRemoveBlock(block)
@@ -169,7 +204,9 @@ export const EditorBlockRow = ({
             block={block}
             disabled={disabled}
             disableDelete={
-              model.toolbarBlockId === block.id && model.blocks.length === 1 && isEmptyEditorBlock(block)
+              model.toolbarBlockId === block.id &&
+              model.blocks.length === 1 &&
+              isEmptyEditorBlock(block)
             }
             disableMoveDown={index === model.blocks.length - 1}
             disableMoveUp={index === 0}
@@ -180,10 +217,10 @@ export const EditorBlockRow = ({
               const targetChoice = sameChoice(block, choice)
                 ? ({ type: 'paragraph' } as const)
                 : choice
-              void interactions.dispatchAction(
-                convertActionId(targetChoice),
-                { scope: 'block', blockId: block.id },
-              )
+              void interactions.dispatchAction(convertActionId(targetChoice), {
+                scope: 'block',
+                blockId: block.id,
+              })
             }}
             onDelete={deleteBlock}
             onDuplicate={() => {
@@ -264,36 +301,40 @@ export const EditorBlockRow = ({
           </button>
         </>
       ) : null}
-      <div className="block-editor__block-content">
-        <EditorBlockContent
-          block={block}
-          disabled={disabled}
-          imageUpload={imageUpload}
-          interactions={interactions}
-          model={model}
-          placeholder={placeholder}
-          readOnly={readOnly}
-          readingMode={readingMode}
-          selectedImageBlockId={selectedImageBlockId}
-          onSelectImage={(blockId, anchor) => {
-            model.clearBlockSelection()
-            model.closeInsertMenu(false)
-            model.closeSlashMenu()
-            model.setToolbarBlockId(null)
-            interactions.dismissContextMenu()
-            onSelectImage(blockId, anchor)
-          }}
-          onViewImage={onViewImage}
-        />
-      </div>
+      <div className="block-editor__block-content">{content}</div>
+
       {index === model.blocks.length - 1
         ? renderDragTarget(index + 1, true)
         : null}
-      {index === model.blocks.length - 1 ? renderMoveTarget(index + 1, true) : null}
+      {index === model.blocks.length - 1
+        ? renderMoveTarget(index + 1, true)
+        : null}
       {!readOnly && insertMenu?.blockId === block.id ? (
         <BlockInsertMenu
           disabled={disabled}
           placement={insertMenu.position}
+          hostItems={interactions.hostActions('insert', [block.id], insertMenu.position)}
+          extensions={model.extensions}
+          onInsertExtension={(definition) => {
+            if (disabled) return
+            const extension = {
+              id: createBlockId(),
+              type: 'extension' as const,
+              name: definition.name,
+              data: definition.create?.() ?? '',
+            }
+            const insert =
+              insertMenu.position === 'before'
+                ? insertBlockBefore
+                : insertBlockAfter
+            const current = model.blocksRef.current
+            const next = insert(current, block.id, extension)
+            if (next === current) return
+            model.clearBlockSelection()
+            model.commit(next)
+            model.closeInsertMenu()
+            model.focusBlock(extension.id)
+          }}
           onClose={closeInsertMenuFromMenu}
           onSelect={(choice) => {
             void interactions.dispatchAction(insertActionId(choice), {

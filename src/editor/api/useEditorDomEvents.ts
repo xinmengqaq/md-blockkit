@@ -1,3 +1,4 @@
+import { isHostContent } from '../hostContent'
 import type { RefObject } from 'react'
 
 import { isComposingKeyboardEvent } from '@/composition'
@@ -76,7 +77,7 @@ export const useEditorDomEvents = ({
 
     const targetInside = (event: Event) => {
       const target = event.target
-      return target instanceof Node && editor.contains(target)
+      return target instanceof Node && editor.contains(target) && !isHostContent(target)
     }
 
     const handleSelectionChange = () => {
@@ -109,7 +110,7 @@ export const useEditorDomEvents = ({
     const handleBlur = (event: FocusEvent) => {
       if (!targetInside(event)) return
       const related = event.relatedTarget
-      if (related instanceof Node && editor.contains(related)) return
+      if (related instanceof Node && editor.contains(related) && !isHostContent(related)) return
       if (!focusedRef.current) return
       focusedRef.current = false
       const result = readCurrent()

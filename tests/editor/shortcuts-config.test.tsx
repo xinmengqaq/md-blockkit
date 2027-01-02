@@ -58,6 +58,10 @@ const expectedBuiltins: EditorShortcutInfo[] = [
     showInMenu: true,
     source: 'builtin',
   },
+  { id: 'editor:select-all', keys: ['Mod+A'], label: '全选文档', group: '基础编辑', order: 52, showInMenu: true, source: 'builtin' },
+  { id: 'editor:start', keys: ['Mod+Home', 'Meta+ArrowUp'], label: '移到文档开头', group: '基础编辑', order: 53, showInMenu: true, source: 'builtin' },
+  { id: 'editor:end', keys: ['Mod+End', 'Meta+ArrowDown'], label: '移到文档末尾', group: '基础编辑', order: 54, showInMenu: true, source: 'builtin' },
+  { id: 'editor:paste-plain', keys: ['Mod+Shift+V'], label: '无格式粘贴', group: '基础编辑', order: 55, showInMenu: true, source: 'builtin' },
   {
     id: 'block:move',
     keys: ['Alt+ArrowUp', 'Alt+ArrowDown'],
@@ -203,6 +207,10 @@ const expectedDrawerGroups = [
       ['撤销', 'Ctrl + Z'],
       ['重做', 'Ctrl + Shift + Z / Ctrl + Y'],
       ['关闭当前浮层', 'Esc'],
+      ['全选文档', 'Ctrl + A'],
+      ['移到文档开头', 'Ctrl + Home / Meta + ↑'],
+      ['移到文档末尾', 'Ctrl + End / Meta + ↓'],
+      ['无格式粘贴', 'Ctrl + Shift + V'],
     ],
   },
   {

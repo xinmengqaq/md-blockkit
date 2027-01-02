@@ -282,6 +282,7 @@ export const useBlockDragReorder = (options: BlockDragReorderOptions) => {
         if (firstId && firstBlock) {
           if (
             firstBlock.type !== 'image' &&
+            firstBlock.type !== 'extension' &&
             firstBlock.type !== 'divider'
           ) {
             currentOptions.focusBlock?.(firstId, 'start')

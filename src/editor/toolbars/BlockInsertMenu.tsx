@@ -1,3 +1,6 @@
+import type { HostItem } from '../actions/hostActions'
+import { Box } from 'lucide-react'
+import type { EditorExtension } from '../types'
 import { insertSpecs } from '../actions/definitions'
 import { insertActionId } from '../actions/ids'
 import { useEffect, useState } from 'react'
@@ -7,22 +10,42 @@ import { useEnterMotion } from '@/motion'
 import type { BlockTypeChoice } from '@/model/types'
 
 type BlockInsertMenuProps = {
+  hostItems: HostItem[]
+  extensions?: readonly EditorExtension[]
+  onInsertExtension: (extension: EditorExtension) => void
   disabled: boolean
   placement?: 'before' | 'after'
   onSelect: (choice: BlockTypeChoice) => void
   onClose: () => void
 }
 
-const menuItems = insertSpecs.map(({ choice, icon, menuLabel }) => ({
-  ...choice, icon, id: insertActionId(choice), label: menuLabel,
+const nativeItems = insertSpecs.map(({ choice, icon, menuLabel }) => ({
+  ...choice,
+  icon,
+  id: insertActionId(choice),
+  label: menuLabel,
 }))
 
 export const BlockInsertMenu = ({
   disabled,
+  extensions,
+  hostItems,
+  onInsertExtension,
   placement = 'after',
   onSelect,
   onClose,
 }: BlockInsertMenuProps) => {
+  const menuItems = [
+    ...nativeItems,
+    ...(extensions ?? [])
+      .filter((item) => !item.hideFromMenu)
+      .map((extension) => ({
+        id: `extension:${extension.name}`,
+        label: extension.label,
+        extension,
+      })),
+    ...hostItems,
+  ]
   const [activeIndex, setActiveIndex] = useState(0)
   const menuRef = useEnterMotion<HTMLDivElement>('popover', {
     origin: placement === 'before' ? 'bottom-left' : 'top-left',
@@ -55,18 +78,26 @@ export const BlockInsertMenu = ({
       }}
     >
       {menuItems.map((item, index) => {
-        const Icon = item.icon
+        const Icon = 'icon' in item ? item.icon : Box
         return (
           <button
             key={item.id}
             className={index === activeIndex ? 'is-active' : undefined}
             disabled={disabled}
             onFocus={() => setActiveIndex(index)}
-            onClick={() => onSelect({ type: item.type, level: item.level })}
+            onClick={() =>
+              'run' in item ? item.run() : 'extension' in item
+                ? onInsertExtension(item.extension)
+                : onSelect({ type: item.type, level: item.level })
+            }
             role="menuitem"
             type="button"
           >
-            <Icon aria-hidden="true" />
+            {'extension' in item && item.extension.icon ? (
+              item.extension.icon
+            ) : (
+              <Icon aria-hidden="true" />
+            )}
             <span>{item.label}</span>
           </button>
         )

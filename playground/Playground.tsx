@@ -1,6 +1,12 @@
 import { useCallback, useState } from 'react'
 
-import { DocumentEditor, releaseImageDraft, type ImageDraft } from '../src'
+import {
+  DocumentEditor,
+  releaseImageDraft,
+  type EditorExtension,
+  type EditorExtensionEntry,
+  type ImageDraft,
+} from '../src'
 
 const SAMPLE = `# 文档标题
 
@@ -16,8 +22,26 @@ const hello = 'world'
 \`\`\`
 `
 
+const status: EditorExtension = {
+  name: 'review',
+  label: '审阅状态',
+  create: () => '待审阅',
+  render: ({ data, update, readOnly }) => (
+    <button
+      type="button"
+      className="playground__status"
+      disabled={readOnly}
+      onClick={() => update(data === '待审阅' ? '已通过' : '待审阅')}
+    >
+      审阅状态 · {data}
+    </button>
+  ),
+}
+
 export const Playground = () => {
   const [value, setValue] = useState(SAMPLE)
+  const [entries, setEntries] = useState<EditorExtensionEntry[]>([])
+  const [revision, setRevision] = useState(0)
   const [drafts, setDrafts] = useState(() => new Map<string, ImageDraft>())
 
   const registerDraft = useCallback((draft: ImageDraft) => {
@@ -46,7 +70,19 @@ export const Playground = () => {
       </header>
       <section className="playground__editor">
         <DocumentEditor
+          key={revision}
+          extensions={[status]}
+          extensionEntries={entries}
+          onExtensionChange={setEntries}
+          renderBlock={(block, content) =>
+            block.type === 'quote' ? (
+              <div className="playground__quote">{content}</div>
+            ) : (
+              content
+            )
+          }
           className="playground__editor-instance"
+          enableSearch
           imageDrafts={drafts}
           onChange={setValue}
           onImageDraftCreate={registerDraft}
@@ -56,6 +92,17 @@ export const Playground = () => {
           value={value}
         />
       </section>
+      <details>
+        <summary>
+          查看 Markdown（不含独立扩展块）· 扩展 {entries.length} 个
+        </summary>
+        <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          {value}
+        </pre>
+        <button type="button" onClick={() => setRevision((n) => n + 1)}>
+          从正文和扩展重新打开
+        </button>
+      </details>
     </main>
   )
 }

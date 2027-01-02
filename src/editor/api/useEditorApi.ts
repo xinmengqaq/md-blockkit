@@ -21,6 +21,7 @@ import {
   type PendingInput,
   type QueuedEvent,
 } from './editorApiHelpers'
+import { createBlockCommands } from './blockCommands'
 import { useEditorDomEvents } from './useEditorDomEvents'
 import type {
   DocumentEditorHandle,
@@ -339,6 +340,7 @@ export const useEditorApi = ({
       revision,
       blocksRef.current,
       documentSnapshotCacheRef.current,
+      instanceIdRef.current!,
     )
     documentSnapshotCacheRef.current = next
     return next.snapshot
@@ -495,8 +497,18 @@ export const useEditorApi = ({
     [dismissCaretDecoration],
   )
 
+  const blockCommands = useMemo(() => createBlockCommands(
+    instanceIdRef.current!,
+    () => editorRef.current && !readOnlyRef.current && !disabledRef.current &&
+      modeRef.current !== 'read' && !composingRef.current && pendingExternalValueRef.current === null
+      ? modelRef.current : null,
+    readCurrent,
+    flushEventQueue,
+  ), [editorRef, flushEventQueue, pendingExternalValueRef, readCurrent])
+
   const handle: DocumentEditorHandle = useMemo(
     () => ({
+      ...blockCommands,
       getDocumentSnapshot,
       getSelectionSnapshot,
       getShortcuts,
@@ -506,6 +518,7 @@ export const useEditorApi = ({
       scrollToHeading,
     }),
     [
+      blockCommands,
       clearCaretDecoration,
       getDocumentSnapshot,
       getSelectionSnapshot,

@@ -19,6 +19,7 @@ type EditorFloatingLayersProps = {
   }
   shortcutCatalog: readonly EditorShortcutInfo[]
   showShortcutMenu: boolean
+  onFind?: (value: string) => void
   onViewImage: (blockId: string) => void
 }
 
@@ -30,6 +31,7 @@ export const EditorFloatingLayers = ({
   selectedImage,
   shortcutCatalog,
   showShortcutMenu,
+  onFind,
   onViewImage,
 }: EditorFloatingLayersProps) => {
   const selection = selectedImage.selection
@@ -68,6 +70,7 @@ export const EditorFloatingLayers = ({
     <>
       {overlays && showSelectionToolbar ? (
         <overlays.BlockSelectionToolbar
+          hostItems={interactions.hostActions('selection', model.selectedBlockIds)}
           anchorRef={model.editorRef}
           clipboardStatus={interactions.selectionClipboardStatus}
           canMove={
@@ -109,6 +112,10 @@ export const EditorFloatingLayers = ({
       ) : null}
       {overlays && contextMenu?.kind === 'text' ? (
         <overlays.TextContextMenu
+          hostItems={interactions.hostActions('context', [
+            contextMenu.selection.editable.closest<HTMLElement>('[data-details-inner-id]')?.dataset.detailsInnerId ??
+            contextMenu.selection.editable.closest<HTMLElement>('[data-block-id]')?.dataset.blockId ?? '',
+          ], 'after', contextMenu.selection.range.toString())}
           menu={contextMenu}
           onClearFormat={interactions.clearTextFormatting}
           onClose={() =>
@@ -118,6 +125,11 @@ export const EditorFloatingLayers = ({
             })
           }
           onCopy={interactions.copyTextSelection}
+          onFind={onFind && (() => {
+            const value = contextMenu.selection.range.toString()
+            interactions.dismissContextMenu({ keepSelection: true })
+            onFind(value)
+          })}
           onCut={interactions.cutTextSelection}
           onPaste={interactions.pasteTextSelection}
           onRemoveLink={interactions.removeTextLink}

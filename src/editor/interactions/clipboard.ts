@@ -8,8 +8,10 @@ import {
   serializeBlocksToHtml,
   serializeBlocksToMarkdown,
 } from '@/markdown/serializeMarkdown'
-import { createParagraphBlock } from '@/model/blockModel'
+import { cloneBlockWithNewIds, createParagraphBlock } from '@/model/blockModel'
 import type { EditorBlock } from '@/model/types'
+
+export type ExtensionClipboard = { token: string; blocks: EditorBlock[] }
 
 type ClipboardSource = Pick<DataTransfer, 'getData' | 'types'>
 
@@ -268,7 +270,10 @@ export type ClipboardPaste = {
   plainText: string
 }
 
-export const getClipboardBlocks = (clipboard: ClipboardSource) => {
+export const getClipboardBlocks = (clipboard: ClipboardSource, local?: ExtensionClipboard | null) => {
+  if (local && clipboard.getData('text/html').includes(`data-mbk-copy="${local.token}"`)) {
+    return local.blocks.map(cloneBlockWithNewIds)
+  }
   const types = Array.from(clipboard.types)
   if (types.includes('text/markdown')) {
     const markdown = clipboard.getData('text/markdown').trim()
@@ -290,10 +295,11 @@ export const getClipboardBlocks = (clipboard: ClipboardSource) => {
 
 export const getClipboardPaste = (
   clipboard: ClipboardSource,
+  local?: ExtensionClipboard | null,
 ): ClipboardPaste => {
   const types = Array.from(clipboard.types)
   const plainText = clipboard.getData('text/plain')
-  const blocks = getClipboardBlocks(clipboard)
+  const blocks = getClipboardBlocks(clipboard, local)
   const singleParagraph =
     blocks.length === 1 && blocks[0]?.type === 'paragraph' ? blocks[0] : null
 
@@ -360,9 +366,12 @@ export const readClipboardSource = async (): Promise<ClipboardSource | null> => 
 
 export const writeBlocksToClipboard = async (
   blocks: EditorBlock[],
+  local?: ExtensionClipboard,
 ): Promise<boolean> => {
+  if (!local && blocks.some((block) => block.type === 'extension')) return false
   const markdown = serializeBlocksToMarkdown(blocks)
-  const html = serializeBlocksToHtml(blocks)
+  const body = serializeBlocksToHtml(blocks)
+  const html = local ? `<div data-mbk-copy="${local.token}">${body}</div>` : body
   if (!markdown && !html) return false
   const clipboard = navigator.clipboard
   if (!clipboard) return false
@@ -382,6 +391,7 @@ export const writeBlocksToClipboard = async (
       // 某些浏览器不支持多类型 ClipboardItem 写入，退回纯文本 Markdown
     }
   }
+  if (local) return false
   if (typeof clipboard.writeText === 'function') {
     try {
       await clipboard.writeText(markdown)

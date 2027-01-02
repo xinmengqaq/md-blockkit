@@ -36,6 +36,7 @@ const applyToBlock = (
       }
     case 'code':
     case 'image':
+    case 'extension':
     case 'divider':
       return block
     case 'details':
@@ -147,6 +148,7 @@ export const getDeleteFocusTarget = (
   if (!target) return null
   const selectOnly =
     target.type === 'image' ||
+    target.type === 'extension' ||
     target.type === 'divider' ||
     target.type === 'details'
   return {

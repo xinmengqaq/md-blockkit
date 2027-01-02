@@ -62,6 +62,7 @@ export type ListBlock = EditorBlockBase & {
 export type CodeBlock = EditorBlockBase & {
   type: 'code'
   language?: string
+  infoSuffix?: string
   code: string
 }
 
@@ -100,7 +101,16 @@ export type DetailsBlock = {
   blocks: EditorBlock[]
 }
 
+export type ExtensionBlock = {
+  id: string
+  type: 'extension'
+  name: string
+  data: string
+  unplaced?: boolean
+}
+
 export type EditorBlock =
+  | ExtensionBlock
   | TextBlock
   | HeadingBlock
   | ListBlock

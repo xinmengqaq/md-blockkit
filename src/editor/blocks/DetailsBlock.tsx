@@ -1,7 +1,9 @@
+import { ActiveMatch } from '../search/ActiveMatch'
 import { ChevronRight } from 'lucide-react'
 import {
   type KeyboardEvent,
   type ReactNode,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -22,7 +24,7 @@ type DetailsBlockProps = {
     block: DetailsBlockType,
     options?: HistoryCommitOptions,
   ) => void
-  renderInnerBlock: (block: EditorBlock) => ReactNode
+  renderInnerBlock: (block: EditorBlock, index: number) => ReactNode
 }
 
 export const DetailsBlock = ({
@@ -34,7 +36,8 @@ export const DetailsBlock = ({
   renderInnerBlock,
 }: DetailsBlockProps) => {
   const locked = readOnly || disabled
-  const [expanded, setExpanded] = useState(Boolean(block.open))
+  const [open, setExpanded] = useState(Boolean(block.open))
+  const expanded = useContext(ActiveMatch)?.ancestors.includes(block.id) || open
   const composition = useCompositionTracking(block.summaryHtml, locked)
   const { ref: summaryRef, dangerouslySetInnerHTML } =
     useSyncedEditableHtml<HTMLSpanElement>(block.summaryHtml)
@@ -68,13 +71,13 @@ export const DetailsBlock = ({
   const body =
     innerBlocks.length > 0 ? (
       <div className="block-editor__details-body">
-        {innerBlocks.map((child) => (
+        {innerBlocks.map((child, index) => (
           <div
             key={child.id}
             className="block-editor__details-block"
             data-details-inner-id={child.id}
           >
-            {renderInnerBlock(child)}
+            {renderInnerBlock(child, index)}
           </div>
         ))}
       </div>

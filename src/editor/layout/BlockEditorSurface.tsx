@@ -1,3 +1,7 @@
+import { isHostContent } from '../hostContent'
+import { useRef, type ClipboardEvent } from 'react'
+import { ActiveMatch } from '../search/ActiveMatch'
+import { useSearch } from '../search/useSearch'
 import { text } from '@/text'
 import {
   type CSSProperties,
@@ -41,6 +45,7 @@ type BlockEditorSurfaceProps = Pick<
   | 'className'
   | 'validateFile'
   | 'showShortcutMenu'
+  | 'enableSearch'
 > & {
   hostReadOnly?: boolean
   readingMode?: boolean
@@ -63,6 +68,7 @@ export const BlockEditorSurface = ({
   showModeToggle = false,
   onToggleMode,
   showShortcutMenu = true,
+  enableSearch = false,
   shortcutCatalog,
   onKeyDownCapture,
   disabled = false,
@@ -79,6 +85,16 @@ export const BlockEditorSurface = ({
   caretDecorationRef,
   onCaretDecorationAutoHide,
 }: BlockEditorSurfaceProps) => {
+  const search = useSearch(model, interactions.keymap, enableSearch && !disabled, readOnly)
+  const plainPaste = useRef<EventTarget | null>(null)
+  const openSearch = search.open
+  const copySelected = (event: ClipboardEvent<HTMLDivElement>) => {
+    if (readOnly || disabled || !model.selectedBlockIds.length || event.defaultPrevented) return
+    if (!(event.target as HTMLElement).closest('[data-editor-input]')) return
+    event.preventDefault()
+    if (event.type === 'cut') void interactions.cutSelectedBlocks()
+    else void interactions.copySelectedBlocks()
+  }
   const selectedImage = useSelectedEditorImage(
     model.blocks,
     disabled || readOnly,
@@ -162,11 +178,39 @@ export const BlockEditorSurface = ({
       style={rootStyle}
       {...imageDrop.dropHandlers}
       {...handlers}
-      onKeyDownCapture={onKeyDownCapture}
-      onInputCapture={interactions.handleInputCapture}
-      onCompositionStartCapture={interactions.handleCompositionStartCapture}
-      onCompositionEndCapture={interactions.handleCompositionEndCapture}
-      onPaste={interactions.pasteBlocks}
+      tabIndex={enableSearch && readOnly && !disabled ? 0 : undefined}
+      onKeyDownCapture={(event) => {
+        plainPaste.current = null
+        if (isHostContent(event.target) || (event.target as Element).closest('.block-editor__extension')) return
+        if ((event.target as Element).closest('.block-editor__search')) {
+          search.onKeyDown(event)
+          return
+        }
+        onKeyDownCapture(event)
+        search.onKeyDown(event)
+        if (event.defaultPrevented || disabled || readOnly || event.nativeEvent.isComposing) return
+        if ((event.target as Element).closest('[data-editor-input]') && interactions.keymap.matches('editor:paste-plain', event)) {
+          if (interactions.keymap.usesDefaultKeys('editor:paste-plain')) {
+            plainPaste.current = event.target
+          } else {
+            event.preventDefault()
+            interactions.pastePlainAtCaret(event.target as HTMLElement)
+          }
+        }
+      }}
+      onKeyUpCapture={() => { plainPaste.current = null }}
+      onBlurCapture={() => { plainPaste.current = null }}
+      onInputCapture={(event) => { if (!isHostContent(event.target)) interactions.handleInputCapture(event) }}
+      onCompositionStartCapture={(event) => { if (!isHostContent(event.target)) interactions.handleCompositionStartCapture() }}
+      onCompositionEndCapture={(event) => { if (!isHostContent(event.target)) interactions.handleCompositionEndCapture() }}
+      onCopy={copySelected}
+      onCut={copySelected}
+      onPaste={(event) => {
+        if (isHostContent(event.target)) return
+        const plain = plainPaste.current === event.target
+        plainPaste.current = null
+        interactions.pasteBlocks(event, plain)
+      }}
     >
       {selectionDrag.selectionRect ? (
         <div
@@ -194,18 +238,21 @@ export const BlockEditorSurface = ({
           feedback={imageUpload.feedback}
         />
       ) : null}
-      {!hostReadOnly && (!readingMode || showModeToggle) ? (
+      {enableSearch || (!hostReadOnly && (!readingMode || showModeToggle)) ? (
         <EditorUtilityBar
           disabled={disabled}
           interactions={interactions}
           model={model}
           onToggleMode={onToggleMode}
-          readingMode={readingMode}
+          readingMode={readOnly}
+          onFind={openSearch && (() => openSearch())}
           showModeToggle={showModeToggle}
           showShortcutMenu={showShortcutMenu}
           validateFile={validateFile}
         />
       ) : null}
+      {search.content}
+      <ActiveMatch.Provider value={search.active}>
       <div
         className="block-editor__document"
         style={minHeight === undefined ? undefined : { minHeight }}
@@ -239,12 +286,14 @@ export const BlockEditorSurface = ({
           />
         ))}
       </div>
+      </ActiveMatch.Provider>
       <CaretDecorationLayer
         ref={caretDecorationRef}
         onAutoHide={onCaretDecorationAutoHide}
       />
       {slashMenu && slashMenuBlock && !readOnly && !disabled ? (
         <SlashMenu
+          hostItems={interactions.hostSlashItems}
           activeIndex={slashMenu.activeIndex}
           anchorRect={slashMenu.anchorRect}
           block={slashMenuBlock}
@@ -263,6 +312,7 @@ export const BlockEditorSurface = ({
           model={model}
           selectedImage={selectedImage}
           shortcutCatalog={shortcutCatalog}
+          onFind={openSearch && ((value) => openSearch(false, value))}
           showShortcutMenu={showShortcutMenu}
           onViewImage={(blockId) => {
             if (canOpenViewer) setViewerBlockId(blockId)

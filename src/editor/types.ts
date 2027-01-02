@@ -2,7 +2,14 @@ import type { ReactNode } from 'react'
 
 import type { ImageDraft } from '@/images/types'
 import type { ColorSwatches } from './colorSwatches'
-import type { EditorEvent, EditorShortcut } from './api/types'
+import type { EditorExtensionEntry } from '@/markdown/extensions'
+import type {
+  EditorAction,
+  EditorBlockInfo,
+  DocumentEditorHandle,
+  EditorEvent,
+  EditorShortcut,
+} from './api/types'
 
 export type FileValidatePurpose = 'image' | 'markdown'
 
@@ -47,7 +54,35 @@ export type CodeLanguageMenuDecoration = {
   renderOptionDecoration?: (option: CodeLanguageMenuOption) => ReactNode
 }
 
+export type EditorExtension = {
+  name: string
+  label: string
+  icon?: ReactNode
+  hideFromMenu?: boolean
+  create?: () => string
+  render: (props: {
+    data: string
+    readOnly: boolean
+    update: (data: string) => void
+  }) => ReactNode
+}
+
 export type DocumentEditorProps = {
+  /** 切换同内容文档时也重置历史和所有异步目标。 */
+  documentKey?: string | number
+  actions?: readonly EditorAction[]
+  renderBlock?: (
+    block: EditorBlockInfo,
+    content: ReactNode,
+    readOnly: boolean,
+    editor: DocumentEditorHandle,
+  ) => ReactNode
+  extensions?: readonly EditorExtension[]
+  extensionEntries?: readonly EditorExtensionEntry[]
+  onExtensionChange?: (
+    entries: EditorExtensionEntry[],
+    markdown: string,
+  ) => void
   value: string
   onChange: (value: string) => void
   readOnly?: boolean
@@ -79,6 +114,8 @@ export type DocumentEditorProps = {
   onCaretDecorationEnd?: (reason: 'invalid' | 'no-space') => void
   shortcuts?: EditorShortcut[]
   showShortcutMenu?: boolean
+  /** 启用编辑器内查找和替换，默认不接管浏览器查找。 */
+  enableSearch?: boolean
   /** 空块首字输入 `/` 时显示块类型选择菜单，默认关闭 */
   showSlashMenu?: boolean
   /** 代码块语言下拉栏的宿主装饰；不传时保持默认结构与样式 */

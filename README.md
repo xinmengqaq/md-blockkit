@@ -9,7 +9,7 @@
 [![React](https://img.shields.io/badge/react-%3E%3D18-61DAFB?logo=react&logoColor=222)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/typescript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-[快速开始](#快速开始) · [按需加载](#按需加载) · [组件参数](#组件参数) · [文件校验](#文件校验) · [图片与上传](#图片与上传) · [外观定制](#外观定制) · [快捷键](#快捷键) · [更新日志](./CHANGELOG.md)
+[快速开始](#快速开始) · [按需加载](#按需加载) · [组件参数](#组件参数) · [宿主扩展](#宿主扩展) · [文件校验](#文件校验) · [图片与上传](#图片与上传) · [外观定制](#外观定制) · [快捷键](#快捷键) · [更新日志](./CHANGELOG.md)
 
 <img src="./img/preview.png" alt="md-blockkit 编辑界面" width="100%" />
 
@@ -102,7 +102,7 @@ await preloadCodeLanguages(['ts', 'python'])
 - **阅读与图片**：可切换阅读模式隐藏编辑控件；阅读时仍可复制文字和代码、点击链接、展开详情、横向滚动表格和查看大图。图片和表格支持原地调整。
 - **文件与图片**：[导入 Markdown](#导入-markdown) 前预览将发生的转换；粘贴或拖入图片后，可调整宽度、对齐、替代文本和裁剪范围。
 - **宽屏嵌入**：表格列宽默认按内容分配，空间不足时在自身区域内横向滚动而非压缩列宽；长代码行自动换行，不撑宽宿主页面；多个编辑器可在同一页面独立使用。
-- **宿主接口**：通过 `ref` 读取文档与选区快照、插入纯文本并显示光标装饰；支持编辑事件与快捷键定制。
+- **宿主接口**：通过 `ref` 读取快照、插入文本或 Markdown、替换块和恢复选区。支持[自定义块展示与菜单动作](#宿主扩展)、编辑事件、光标装饰和快捷键。
 
 ## 组件参数
 
@@ -122,6 +122,7 @@ await preloadCodeLanguages(['ts', 'python'])
 | `defaultMode` | `'edit' \| 'read'` | 默认 `'edit'`。非受控模式下的初始模式 |
 | `onModeChange` | `(mode: EditorMode) => void` | 请求切换模式时调用；不传时非受控模式仍可内部切换 |
 | `showModeToggle` | `boolean` | 默认 `false`。为 `true` 且非 `readOnly` 时在工具条显示进入/退出阅读模式按钮 |
+| `enableSearch` | `boolean` | 默认 `false`，保留浏览器查找。设为 `true` 启用[查找与替换](#查找与替换)；阅读模式和 `readOnly` 只允许查找 |
 | `placeholder` | `string` | 默认 `'输入正文'`。自定义空白处的输入提示 |
 | `minHeight` | `number` | 默认沿用样式中的最小高度（620px）。传入时以 px 控制文档初始/最小高度，并在可编辑状态下自动补空段落块覆盖内部空白，点击任意空行即可输入；内容超出后继续增高。`readOnly`、阅读模式或 `disabled` 时不生成空块 |
 | `onEditorEvent` | `(event: EditorEvent) => void` | 通知输入、选区、组合输入、焦点和文档变化；`source` 区分输入、删除、粘贴、剪切、撤销、重做、命令和外部替换 |
@@ -144,6 +145,14 @@ await preloadCodeLanguages(['ts', 'python'])
   showModeToggle
 />
 ```
+
+### 查找与替换
+
+传入 `<DocumentEditor value={doc} onChange={setDoc} enableSearch />` 后，点工具条的放大镜，或选中文字后右键选择「查找所选文字」。查找框内按 `Enter` / `Shift+Enter` 循环定位下一处 / 上一处，点 `Aa` 区分大小写，按 `Esc` 关闭。
+
+查找按文字匹配，包含代码、表格和折叠详情，不跨块、列表项或单元格。链接只匹配显示文字，不搜索链接目标、图片地址或 Markdown 格式标记。
+
+展开替换栏后，按 `Enter` 替换当前项并定位下一处。替换文字留空可删除匹配内容。**「全部替换」也会修改代码和折叠内容**，可回到正文一步撤销。
 
 ### 详情块与提示框
 
@@ -184,6 +193,95 @@ await preloadCodeLanguages(['ts', 'python'])
 两个开关彼此独立。文件校验、Markdown 导入报告和草稿释放通知不受这两个开关影响。详见[更新日志](./CHANGELOG.md)。
 
 </details>
+
+## 宿主扩展
+
+**只改变已有块的展示**，用 `renderBlock`。**需要写入 Markdown**，用 `actions` 或组件 `ref` 调用块命令。若内容不属于 Markdown，可用 `extensions` 注册独立扩展块，通过 `onExtensionChange(entries, markdown)` 一起保存扩展记录与正文，再用 `extensionEntries` 和 `value` 恢复。
+
+### 自定义展示与菜单动作
+
+下面的「插入示例」同时出现在「＋」和斜杠菜单中。插入后，TypeScript 代码块会在原生编辑区上方显示完整信息串。
+
+```tsx
+import { useState } from 'react'
+import { DocumentEditor, type EditorAction } from 'md-blockkit'
+import 'md-blockkit/style.css'
+
+const actions: EditorAction[] = [
+  {
+    id: 'insert-example',
+    label: '插入示例',
+    menus: ['insert', 'slash'],
+    run({ editor, insertionTarget }) {
+      editor.insertBlock(
+        { type: 'code', info: 'ts title="示例"', code: 'const count = 1' },
+        insertionTarget,
+      )
+    },
+  },
+]
+
+export function ArticleEditor() {
+  const [doc, setDoc] = useState('')
+  return (
+    <DocumentEditor
+      value={doc}
+      onChange={setDoc}
+      actions={actions}
+      showSlashMenu
+      renderBlock={(block, native) => {
+        if (block.type !== 'code' || block.language !== 'ts') return native
+        return <section><strong>{block.info}</strong>{native}</section>
+      }}
+    />
+  )
+}
+```
+
+`renderBlock(block, native, readOnly, editor)` 也适用于详情中的原生子块。返回 `native`、`null` 或 `undefined` 使用原生展示；也可以包裹 `native` 或返回自己的交互组件。内容高度随组件展开和收起而变化。自定义区域的按键由宿主处理，保留的原生编辑区仍响应编辑器快捷键。自定义写入控件应遵守 `readOnly`。
+
+| `menus` 取值 | 入口与目标 |
+| --- | --- |
+| `insert` | 「＋」菜单，按点击位置插到块前或块后 |
+| `slash` | 开启 `showSlashMenu` 后，在空块首字输入 `/`。使用 `insertionTarget` 提交会替换触发块 |
+| `context` | 块、多块或文字右键菜单；文字菜单提供 `selectedText` |
+| `selection` | 块选区工具栏，默认插到最后一个选中块之后 |
+| `code` | 原生代码块操作区，目标是对应代码块 |
+
+每个动作使用唯一的 `id`。可用 `when({ menu, block, blocks, selectedText })` 决定是否显示，例如 `when: ({ block }) => block.language === 'ts'`。`blocks` 按文档顺序排列，`block` 是其中第一块。`run` 还会收到 `editor`、`insertionTarget` 和可为空的焦点凭证 `focus`。只读、阅读或禁用状态下不显示宿主动作。
+
+### 读写块与异步弹窗
+
+通过 `useRef<DocumentEditorHandle>(null)` 创建引用并传给 `<DocumentEditor ref={ref} ... />`。`ref.current`、渲染回调和菜单动作提供相同的编辑接口。`DocumentEditorHandle`、`EditorBlockInfo`、`EditorAction` 等类型可从 `md-blockkit` 或 `md-blockkit/editor` 导入。
+
+- `getDocumentSnapshot()` 返回 `{ revision, blocks }`。块提供 `type`、`path`、`text`、`markdown`、`ref`，详情子块在 `children` 中。代码块另有语言 `language`、完整信息串 `info` 和正文 `code`。请直接读取新增字段，对象展开或 JSON 序列化不会包含它们。
+- `insertBlock(input, target?)` 和 `replaceBlock(block.ref, input)` 接受单块 `{ markdown }` 或 `{ type: 'code', code, language?, info? }`。如同时提供 `language` 和 `info`，语言必须一致。多块请用 `insertMarkdown(markdown, target?)`，整次插入可一步撤销。
+- 省略插入目标会追加到文末。指定位置用 `captureInsertionTarget(block.ref, 'before' | 'after')`，默认在块后。`captureBlockTarget()` 和 `captureInsertionTarget()` 不传块引用时使用当前选区所在的块。捕获失败返回 `null`，不要把它改成 `undefined` 后继续提交。
+
+在宿主弹窗拿走焦点**之前**捕获目标。下面的 `choose` 由宿主提供，弹窗关闭后返回 Markdown，取消时返回 `null`：
+
+```ts
+import type { DocumentEditorHandle } from 'md-blockkit'
+
+async function insertFromDialog(
+  editor: DocumentEditorHandle,
+  choose: () => Promise<string | null>,
+) {
+  const target = editor.captureInsertionTarget()
+  if (!target) return false
+  const focus = editor.captureFocus()
+  try {
+    const markdown = await choose()
+    return markdown !== null && editor.insertMarkdown(markdown, target)
+  } finally {
+    if (focus) editor.restoreFocus(focus)
+  }
+}
+```
+
+失焦本身不会让块目标过期。**任何内容版本变化**（包括其他块修改、撤销或重做）都会使旧块引用和插入目标失效。写入失败返回 `false`，不会改写其他位置；应提示用户重新选择目标。`restoreFocus` 仅在原编辑区域仍可用且原块未变化时恢复文字选区或代码光标。`insertText` 仍需当前选区的 `expectedToken`，不适用于跨弹窗的块操作。
+
+在同一位置切换文档时，传入稳定的 `documentKey`（字符串或数字，例如文章 ID）。切换该值会重新挂载编辑器，重置历史并使旧目标失效，即使两份 Markdown 完全相同。不要用每次输入都变化的正文作为键。
 
 ## 文件校验
 
@@ -414,7 +512,7 @@ export function App() {
 
 支持 `#rgb`、`#rrggbb`、`#rrggbbaa`、`rgb()` 和 `hsl()`，不合法的值会被过滤。
 
-块右键菜单的「常用」宫格会按成功执行过的动作使用频率自动排序，记录保存在浏览器本地，不包含正文内容；没有历史时菜单只显示固定的剪切、复制、粘贴和删除。
+块右键菜单的「常用」宫格会按成功执行过的动作使用频率自动排序，记录保存在浏览器本地，不包含正文内容；没有历史时不显示「常用」宫格。
 
 ### 主题
 
@@ -505,6 +603,10 @@ gsap.to('.hero', {
 | `Ctrl+S` | 触发 `onSaveShortcut`（需传入回调） |
 | `Ctrl+Z` | 撤销 |
 | `Ctrl+Shift+Z` / `Ctrl+Y` | 重做 |
+| `Ctrl+F` / `Ctrl+H` | 启用 `enableSearch` 后查找 / 替换；macOS 替换用 `Cmd+Option+F` |
+| `Ctrl+A` | 在正文中选中当前编辑器的全部块 |
+| `Ctrl+Home` / `Ctrl+End` | 在正文中移到文首 / 文末；macOS 也可用 `Cmd+↑` / `Cmd+↓` |
+| `Ctrl+Shift+V` | 无格式粘贴，按纯文本插入，不解析 Markdown |
 | `Ctrl+B` / `Ctrl+I` / `Ctrl+U` | 加粗 / 斜体 / 下划线 |
 | `Ctrl+Shift+X` | 删除线 |
 | `Ctrl+K` | 链接 |
@@ -514,6 +616,8 @@ gsap.to('.hero', {
 | `Tab` / `Shift+Tab` | 调整列表缩进或切换表格单元格 |
 | 列宽手柄聚焦时 `←` / `→` | 每次调整 10 px |
 | `Esc` | 关闭浮层或取消当前操作 |
+
+选中文字后，右键菜单可「复制为纯文本」或「复制为 Markdown」，普通复制仍保留原有行为。代码输入框和表格单元格保留各自的全选与光标导航操作。
 
 ## 开发
 

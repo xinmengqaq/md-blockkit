@@ -1,4 +1,4 @@
-import { BookOpen, ImageUp, Keyboard, Pencil } from 'lucide-react'
+import { BookOpen, ImageUp, Keyboard, Pencil, Search } from 'lucide-react'
 
 import { prefetchEditorFeature } from '@/lazy/features'
 import { parseMarkdownToBlocks } from '@/markdown/parseMarkdown'
@@ -16,6 +16,7 @@ type EditorUtilityBarProps = {
   readingMode?: boolean
   showModeToggle?: boolean
   showShortcutMenu?: boolean
+  onFind?: () => void
   onToggleMode?: () => void
   validateFile?: ValidateFile
 }
@@ -27,6 +28,7 @@ export const EditorUtilityBar = ({
   readingMode = false,
   showModeToggle = false,
   showShortcutMenu = true,
+  onFind,
   onToggleMode,
   validateFile,
 }: EditorUtilityBarProps) => {
@@ -81,16 +83,25 @@ export const EditorUtilityBar = ({
       </button>
     ) : null
 
+  const findButton = onFind && (
+    <button type="button" title={text.search.find} aria-label={text.search.find}
+      disabled={disabled} onMouseDown={event => event.preventDefault()} onClick={onFind}>
+      <Search aria-hidden="true" />
+    </button>
+  )
+
   if (readingMode) {
-    return modeButton ? (
-      <div className="block-editor__utility-bar">{modeButton}</div>
+    return modeButton || findButton ? (
+      <div className="block-editor__utility-bar">{findButton}{modeButton}</div>
     ) : null
   }
 
   return (
     <div className="block-editor__utility-bar">
       <MarkdownImportControl
-        currentContent={() => serializeSnapshot(model.blocksRef.current)}
+        currentContent={() => model.blocksRef.current.some((block) => block.type === 'extension')
+          ? JSON.stringify(model.blocksRef.current)
+          : serializeSnapshot(model.blocksRef.current)}
         disabled={disabled}
         documentRevision={model.documentRevision}
         validateFile={validateFile}
@@ -105,6 +116,7 @@ export const EditorUtilityBar = ({
       >
         <ImageUp aria-hidden="true" />
       </button>
+      {findButton}
       {showShortcutMenu ? (
         <button
           aria-expanded={model.shortcutDrawerOpen}

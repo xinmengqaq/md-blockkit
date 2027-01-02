@@ -1,3 +1,4 @@
+import { inlineHtmlToMarkdown } from '@/html/inlineMarkdown'
 import { text } from '@/text'
 import { normalizeEditorLink } from '@/html/link'
 import {
@@ -324,11 +325,26 @@ export const useEditorContextMenus = ({
     ],
   )
 
-  const copyTextSelection = useCallback(() => {
+  const copyTextSelection = useCallback((format?: 'plain' | 'markdown') => {
     if (readOnly || disabled) return
     const current = contextMenuRef.current
     if (!current || current.kind !== 'text') return
     const payload = getSelectionClipboardPayload(current.selection)
+    if (format) {
+      const { range, editable } = resolveEditorSelection(current.selection)
+      const wrapper = document.createElement('div')
+      let fragment: Node = range.cloneContents()
+      for (let node = range.commonAncestorContainer; node !== editable && node.parentNode; node = node.parentNode) {
+        if (!(node instanceof HTMLElement)) continue
+        const parent = node.cloneNode(false)
+        parent.appendChild(fragment)
+        fragment = parent
+      }
+      wrapper.append(fragment)
+      wrapper.querySelectorAll('br').forEach(br => br.replaceWith('\n'))
+      payload.text = format === 'markdown' ? inlineHtmlToMarkdown(wrapper.innerHTML) : wrapper.textContent ?? ''
+      payload.html = ''
+    }
     dismissContextMenu({ keepSelection: true, restoreFocus: true })
     void writeTextToClipboard(payload)
   }, [disabled, dismissContextMenu, readOnly])
@@ -365,7 +381,7 @@ export const useEditorContextMenus = ({
       if (readOnly || disabled) return false
       const source = await readClipboardSource()
       if (!source) return false
-      const paste = getClipboardPaste(source)
+      const paste = getClipboardPaste(source, model.extensionClipboard.current)
       if (!paste.blocks.length) return false
       const selectedIds = model.selectedBlockIds
       if (selectedIds.length && selectedIds.includes(blockId)) {

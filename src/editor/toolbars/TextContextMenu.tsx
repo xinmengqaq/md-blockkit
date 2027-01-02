@@ -1,3 +1,5 @@
+import type { HostItem } from '../actions/hostActions'
+import { HostButtons } from '../actions/HostButtons'
 import {
   autoUpdate,
   useFloating,
@@ -8,6 +10,9 @@ import {
   ClipboardPaste,
   Code2,
   Copy,
+  FileText,
+  FileCode,
+  Search,
   Highlighter,
   Italic,
   Link,
@@ -52,7 +57,9 @@ type TextContextMenuProps = {
     property: 'color' | 'background-color',
     value: string,
   ) => void
-  onCopy: () => void
+  hostItems?: HostItem[]
+  onCopy: (format?: 'plain' | 'markdown') => void
+  onFind?: () => void
   onCut: () => void
   onPaste: () => void
 }
@@ -80,7 +87,9 @@ export const TextContextMenu = ({
   onSetLink,
   onRemoveLink,
   onSetStyle,
+  hostItems,
   onCopy,
+  onFind,
   onCut,
   onPaste,
 }: TextContextMenuProps) => {
@@ -356,13 +365,26 @@ export const TextContextMenu = ({
           role="menuitem"
           title={text.textMenu.copy}
           type="button"
-          onClick={onCopy}
+          onClick={() => onCopy()}
         >
           <Copy aria-hidden="true" />
           <span className="block-editor__menu-label">
             {text.textMenu.copy}
           </span>
         </button>
+        <button className="block-editor__menu-item" role="menuitem" type="button" onClick={() => onCopy('plain')}>
+          <FileText aria-hidden="true" />
+          <span className="block-editor__menu-label">{text.textMenu.copyPlain}</span>
+        </button>
+        <button className="block-editor__menu-item" role="menuitem" type="button" onClick={() => onCopy('markdown')}>
+          <FileCode aria-hidden="true" />
+          <span className="block-editor__menu-label">{text.textMenu.copyMarkdown}</span>
+        </button>
+        {hostItems?.length ? <HostButtons menu="context" items={hostItems} /> : null}
+        {onFind && <button className="block-editor__menu-item" role="menuitem" type="button" onClick={onFind}>
+          <Search aria-hidden="true" />
+          <span className="block-editor__menu-label">{text.search.selection}</span>
+        </button>}
         <button
           aria-label={text.textMenu.paste}
           className="block-editor__menu-item"

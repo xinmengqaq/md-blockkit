@@ -1,3 +1,4 @@
+import { isHostContent } from '../hostContent'
 import {
   useCallback,
   useEffect,
@@ -141,6 +142,7 @@ export const useImageFileDrop = ({
   )
 
   const handleDragOver = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (isHostContent(event.target)) return
     if (!enabled) return
     const transfer = event.dataTransfer as unknown as FileTransferLike
     if (!transfer || !isImageFileDrag(transfer)) {
@@ -155,6 +157,7 @@ export const useImageFileDrop = ({
   }
 
   const handleDragEnter = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (isHostContent(event.target)) return
     if (!enabled) return
     const transfer = event.dataTransfer as unknown as FileTransferLike
     if (!transfer || !isImageFileDrag(transfer)) return
@@ -170,6 +173,7 @@ export const useImageFileDrop = ({
   }
 
   const handleDrop = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (isHostContent(event.target)) return
     if (!enabled) return
     const transfer = event.dataTransfer as unknown as FileTransferLike
     const files = transfer ? getDroppedImageFiles(transfer) : []

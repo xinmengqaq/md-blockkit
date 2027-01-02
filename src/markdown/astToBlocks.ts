@@ -72,7 +72,14 @@ const tableFromHtml = (html: string): TableBlock | null => {
     : null
 }
 
-export const nodeToBlocks = (node: MarkdownNode): EditorBlock[] => {
+// remark 会解码实体并折叠语言和参数之间的分隔符，围栏参数需原样保留。
+const codeInfoSuffix = (node: MarkdownNode, markdown: string) => {
+  const offset = node.position?.start.offset
+  if (offset === undefined || !node.lang) return undefined
+  return /^(?:`{3,}|~{3,})[ \t]*\S+([^\r\n]*)/.exec(markdown.slice(offset))?.[1] || undefined
+}
+
+export const nodeToBlocks = (node: MarkdownNode, markdown: string): EditorBlock[] => {
   switch (node.type) {
     case 'heading':
       return [
@@ -141,6 +148,7 @@ export const nodeToBlocks = (node: MarkdownNode): EditorBlock[] => {
           id: createBlockId(),
           type: 'code',
           language: node.lang ?? undefined,
+          infoSuffix: codeInfoSuffix(node, markdown),
           code: node.value ?? '',
         },
       ]

@@ -2,6 +2,7 @@ import { isBlockEmpty } from './predicates'
 import type { BlockTypeChoice, EditorBlock } from './types'
 
 export type ConversionDenyReason =
+  | 'extension-content'
   | 'table-content'
   | 'image-content'
   | 'table-target'
@@ -18,6 +19,7 @@ export const canConvertBlock = (
   block: EditorBlock,
   choice: BlockTypeChoice,
 ): ConversionSupport => {
+  if (block.type === 'extension') return { allowed: false, reason: 'extension-content' }
   if (block.type === choice.type) {
     return { allowed: true }
   }

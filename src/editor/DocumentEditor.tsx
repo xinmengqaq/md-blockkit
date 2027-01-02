@@ -25,9 +25,14 @@ import './styles/index.css'
 
 const EMPTY_IMAGE_DRAFTS: ReadonlyMap<string, ImageDraft> = new Map()
 
-export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(({
+const EditorSession = forwardRef<DocumentEditorHandle, DocumentEditorProps>(({
   value,
   onChange,
+  renderBlock,
+  actions,
+  extensions,
+  extensionEntries,
+  onExtensionChange,
   readOnly = false,
   disabled = false,
   mode,
@@ -54,6 +59,7 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
   onCaretDecorationEnd,
   shortcuts,
   showShortcutMenu = true,
+  enableSearch = false,
   showSlashMenu = false,
   codeLanguageMenuDecoration,
 }: DocumentEditorProps, ref) => {
@@ -71,8 +77,11 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
   const toggleMode = useCallback(() => {
     requestMode(readingMode ? 'edit' : 'read')
   }, [readingMode, requestMode])
-  const model = useBlockEditorModel(value, onChange, disabled)
+  const model = useBlockEditorModel(value, onChange, disabled, {
+    renderBlock, extensions, extensionEntries, onExtensionChange,
+  })
   const shortcutRuntime = useEditorShortcuts({
+    enableSearch,
     shortcuts,
     readOnly: effectiveReadOnly,
     disabled,
@@ -117,6 +126,8 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
     onSaveShortcut,
     {
       keymap: shortcutRuntime.keymap,
+      actions,
+      editor: editorApi.handle,
       onRequestLink,
       pasteImages: imageUpload.pasteImageFiles,
       onImagePasteRejected: () =>
@@ -163,6 +174,7 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
           shortcutCatalog={shortcutRuntime.catalog}
           showModeToggle={showModeToggle && !readOnly}
           showShortcutMenu={showShortcutMenu}
+          enableSearch={enableSearch}
           validateFile={validateFile}
         />
         <EditorImageDialogs
@@ -175,5 +187,11 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
     </OverlayContext.Provider>
   )
 })
+
+EditorSession.displayName = 'EditorSession'
+
+export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(
+  (props, ref) => <EditorSession key={props.documentKey} {...props} ref={ref} />,
+)
 
 DocumentEditor.displayName = 'DocumentEditor'

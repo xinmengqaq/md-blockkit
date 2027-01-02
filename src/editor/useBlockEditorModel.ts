@@ -1,5 +1,7 @@
+import type { ExtensionClipboard } from './interactions/clipboard'
 import { useCallback, useRef } from 'react'
 
+import type { DocumentEditorProps } from './types'
 import { isBlockEmpty } from '@/model/blockModel'
 import { useBlockMutations } from './document/useBlockMutations'
 import {
@@ -18,8 +20,19 @@ export const useBlockEditorModel = (
   value: string,
   onChange: (value: string) => void,
   disabled = false,
+  host: Pick<
+    DocumentEditorProps,
+    'extensions' | 'renderBlock' | 'extensionEntries' | 'onExtensionChange'
+  > = {},
 ) => {
-  const session = useDocumentSession(value, onChange, disabled)
+  const session = useDocumentSession(
+    value,
+    onChange,
+    disabled,
+    host.extensionEntries,
+    host.onExtensionChange,
+  )
+  const extensionClipboard = useRef<ExtensionClipboard | null>(null)
   const chrome = useEditorChrome()
   const focus = useBlockFocus()
   const selection = useMultiBlockSelection(session, focus.focusBlock)
@@ -67,6 +80,7 @@ export const useBlockEditorModel = (
   const applyExternalValue = useCallback(
     (nextValue: string) => {
       const parsed = session.applyExternalValue(nextValue)
+      extensionClipboard.current = null
       chrome.resetChrome()
       selection.clearBlockSelection()
       return parsed
@@ -86,6 +100,9 @@ export const useBlockEditorModel = (
   })
 
   return {
+    extensionClipboard,
+    extensions: host.extensions,
+    renderBlock: host.renderBlock,
     blocks: session.blocks,
     blocksRef: session.blocksRef,
     editorRef: focus.editorRef,

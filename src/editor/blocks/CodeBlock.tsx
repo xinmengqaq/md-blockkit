@@ -1,7 +1,11 @@
+import type { HostItem } from '../actions/hostActions'
+import { HostButtons } from '../actions/HostButtons'
+import { ActiveMatch } from '../search/ActiveMatch'
 import { Check, ChevronDown, ChevronUp, Copy } from 'lucide-react'
 import {
   memo,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -31,6 +35,7 @@ import { CodeLanguageMenu } from './CodeLanguageMenu'
 import type { CodeBlock as CodeBlockType } from '@/model/types'
 
 type CodeBlockProps = {
+  hostItems?: HostItem[]
   block: CodeBlockType
   disabled: boolean
   readOnly: boolean
@@ -135,6 +140,7 @@ const useCodeLanguageRevision = (language?: string) => {
 }
 
 const CodeBlockComponent = ({
+  hostItems,
   block,
   disabled,
   readOnly,
@@ -144,7 +150,8 @@ const CodeBlockComponent = ({
 }: CodeBlockProps) => {
   const textareaId = useId()
   const languageMenuId = useId()
-  const [expanded, setExpanded] = useState(false)
+  const [open, setExpanded] = useState(false)
+  const expanded = useContext(ActiveMatch)?.id === block.id || open
   const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle')
   const copyTimerRef = useRef<number | null>(null)
   const focusRestoreTimerRef = useRef<number | null>(null)
@@ -395,6 +402,7 @@ const CodeBlockComponent = ({
               </button>
             </div>
           )}
+          {hostItems?.length ? <HostButtons menu="code" items={hostItems} /> : null}
           {readingMode ? (
             <button
               aria-label={text.code.copy}
@@ -571,6 +579,7 @@ const CodeBlockComponent = ({
 export const CodeBlock = memo(
   CodeBlockComponent,
   (previous, next) =>
+    (!previous.hostItems?.length && !next.hostItems?.length) &&
     previous.block === next.block &&
     previous.disabled === next.disabled &&
     previous.readOnly === next.readOnly &&

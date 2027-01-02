@@ -1,3 +1,4 @@
+import { isHostContent } from '../hostContent'
 import {
   useCallback,
   type FocusEvent as ReactFocusEvent,
@@ -149,6 +150,7 @@ export const useEditorSurfaceHandlers = ({
       if (draftId) model.focusBlock(draftId, 'start')
     },
     onClickCapture: (event: ReactMouseEvent<HTMLDivElement>) => {
+      if (isHostContent(event.target)) return
       if (blockDrag.consumeClickSuppression()) {
         event.preventDefault()
         event.stopPropagation()
@@ -160,6 +162,7 @@ export const useEditorSurfaceHandlers = ({
       model.handleEditorFocusChange(true)
     },
     onFocusCapture: (event: ReactFocusEvent<HTMLDivElement>) => {
+      if (isHostContent(event.target)) return
       model.breakHistoryGroup()
       const target = event.target as HTMLElement
       const block = target.closest<HTMLElement>('[data-block-id]')
@@ -178,8 +181,9 @@ export const useEditorSurfaceHandlers = ({
       }
     },
     onContextMenu: (event: ReactMouseEvent<HTMLDivElement>) =>
-      handleContextMenu(event),
+      !isHostContent(event.target) && handleContextMenu(event),
     onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      if (isHostContent(event.target)) return
       if (event.defaultPrevented) return
       if (isComposingKeyboardEvent(event.nativeEvent)) return
       if (event.key === 'Escape' && isContextMenuOpen()) {
@@ -229,6 +233,7 @@ export const useEditorSurfaceHandlers = ({
       editorKeyDown(event)
     },
     onMouseDown: (event: ReactMouseEvent<HTMLDivElement>) => {
+      if (isHostContent(event.target)) return
       const target = event.target as HTMLElement
       if (target.closest('.block-editor__slash-menu')) return
       if (!target.closest('.block-editor__image-toolbar')) {
@@ -258,6 +263,7 @@ export const useEditorSurfaceHandlers = ({
       selectionDrag.onPointerCancel()
     },
     onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (isHostContent(event.target)) return
       if (
         (event.target as HTMLElement).closest('.block-editor__slash-menu')
       ) {
